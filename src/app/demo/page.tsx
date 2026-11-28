@@ -1,2 +1,3 @@
 import {Overview} from "@/features/workspace/Overview";
-export default function Page(){return <Overview base="/demo"/>;}
+import {DemoFollowUps} from "@/features/workspace/DemoFollowUps";
+export default function Page(){return <Overview base="/demo"><DemoFollowUps/></Overview>;}

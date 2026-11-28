@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ArrowUpRight, ChevronDown, CirclePlay, GitBranch, Headphones, Layers3, ListChecks, Sparkles, TrendingUp } from "lucide-react";
 import { brand } from "@/config/brand";
-import { navigation, plans, questions, segments } from "@/config/landing";
+import { navigation, questions, segments } from "@/config/landing";
 import { Signature } from "@/components/layout/Signature";
 import { AccessProvider, NoticeButton } from "@/components/marketing/Access";
 import { SiteHeader } from "@/components/marketing/SiteHeader";
@@ -52,8 +52,6 @@ export default function Home(){
       <section id="recursos" tabIndex={-1} className="wrap marketing-block"><h2>Recursos da plataforma</h2><div className="feature-list">{features.map(([name,detail,Icon],i)=><article key={name} id={i===0?"saints-ai":undefined} tabIndex={i===0?-1:undefined}><Icon size={22} strokeWidth={1.5}/><h3>{name}</h3><p>{detail}</p></article>)}</div></section>
       <section id="como-funciona" tabIndex={-1} className="wrap marketing-block"><div className="section-lead"><h2>Como funciona</h2><p>O percurso previsto para quando as contas estiverem disponíveis.</p></div><ol className="step-list">{steps.map((s,i)=><li key={s}><span>{String(i+1).padStart(2,"0")}</span>{s}</li>)}</ol></section>
       <section id="solucoes" tabIndex={-1} className="wrap marketing-block split-block"><div><span className="overline">Soluções</span><h2>A Saints no<br/>seu negócio.</h2></div><div className="accordion">{segments.map(([name,description])=><details key={name} name="segmentos"><summary>{name}<ChevronDown size={17}/></summary><p>{description}</p></details>)}</div></section>
-      <section id="planos" tabIndex={-1} className="wrap marketing-block"><div className="section-lead"><h2>Planos</h2><p>Prévia das opções de assinatura. Valores ilustrativos, sujeitos a validação. A contratação ainda está em preparação.</p></div>
-        <div className="plan-list">{plans.map(([name,price,description])=><article key={name}><h3>{name}</h3><strong>{price}</strong>{price.startsWith("R$") && <small>/mês</small>}<p>{description}</p></article>)}</div><Link prefetch={false} className="button secondary demo-entry" href="/pricing">Comparar planos <ArrowUpRight size={16}/></Link></section>
       <section id="duvidas" className="wrap marketing-block split-block"><h2>Perguntas<br/>frequentes.</h2><div className="accordion">{questions.map(([q,a])=><details key={q}><summary>{q}<ChevronDown size={17}/></summary><p>{a}</p></details>)}</div></section>
       <section className="final-cta"><h2>Seu próximo passo começa aqui.</h2><NoticeButton notice="signup" className="button primary">Começar gratuitamente <ArrowRight size={16}/></NoticeButton></section>
     </main>

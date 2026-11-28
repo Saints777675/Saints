@@ -50,7 +50,7 @@ export function SavedModel({organization,model,part}:{organization:{id:string;na
     <p role="status">{message}</p>
     {(!part||part==="settings")&&(organization.role==="owner"||organization.role==="admin") && <div className="sa-row">
       {!confirm?<Button variant="secondary" disabled={pending} onClick={()=>setConfirm(true)}>Excluir modelo</Button>:
-        <><Button disabled={pending} onClick={()=>void apply("DELETE")}>Confirmar exclusão do modelo</Button><Button variant="secondary" onClick={()=>setConfirm(false)}>Cancelar</Button></>}
+        <><p>A exclusão também remove as oportunidades deste modelo.</p><Button disabled={pending} onClick={()=>void apply("DELETE")}>Confirmar exclusão do modelo</Button><Button variant="secondary" onClick={()=>setConfirm(false)}>Cancelar</Button></>}
     </div>}
     <div className="sa-links"><Link href={base} prefetch={false}>Voltar aos modelos salvos</Link></div>
   </>;

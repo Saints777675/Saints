@@ -1,5 +1,19 @@
 # Histórico de mudanças
 
+## 2026-11-28 · Piloto do primeiro orçamento à oferta
+
+- Preparado acesso social por Google e GitHub com PKCE e ativação por configuração.
+- Adicionados conclusão, reagendamento, encerramento e reabertura de negociações. A agenda usa o fuso do workspace e exibe negociações abertas.
+- A Saints IA prepara uma oferta editável a partir de uma oportunidade. A versão confirmada pode ser consultada no CRM.
+- A demonstração inclui acompanhamento fictício na mesma aba. Os planos aparecem na página dedicada.
+
+## 2026-11-28 · CRM piloto para prestadores de serviços
+
+- Ligados os modelos do CRM ao cadastro de oportunidades com contato, etapa e data de retorno.
+- Adicionada agenda de hoje, atrasos e oportunidades sem próximo passo no painel.
+- Adicionada migration incremental com vínculo ao CRM e à organização, RLS e revisão de gravação.
+- A demonstração mantém o percurso fictício na mesma aba e oferece acesso à oportunidade pelo painel.
+
 ## 2026-11-28 · Responsividade da prévia
 
 - Ajustados o espaço útil em tablets, a altura dos menus em telas baixas e o acesso por toque aos controles.

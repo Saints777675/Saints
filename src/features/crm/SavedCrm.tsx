@@ -6,10 +6,13 @@ import { listOrganizations } from "@/server/modules/organizations/access";
 import { ApiError } from "@/server/core/api";
 import { SavedModel } from "./SavedModel";
 import type { CrmPart } from "./saved-navigation";
+import { listOpportunities } from "@/server/modules/crm/opportunities";
+import { OpportunityBoard } from "./OpportunityBoard";
+import { modelWorkflow,openOffer } from "@/server/modules/crm/workflow";
 
 const unavailable = <p className="sa-card" role="status">O catálogo está temporariamente indisponível. Atualize a página em instantes.</p>;
 
-export async function SavedCrm({organization,record,part,page}:{organization?:string;record?:string;part?:CrmPart;page?:string}){
+export async function SavedCrm({organization,record,part,page,opportunity}:{organization?:string;record?:string;part?:CrmPart;page?:string;opportunity?:string}){
   if(record && !z.uuid().safeParse(record).success) notFound();
   let organizations:Awaited<ReturnType<typeof listOrganizations>>;
   try {organizations=await listOrganizations();}
@@ -24,7 +27,16 @@ export async function SavedCrm({organization,record,part,page}:{organization?:st
     });
     if(model===undefined) return unavailable;
     if(!model) notFound();
-    return <SavedModel organization={context} model={model} part={part}/>;
+    const selected=z.uuid().safeParse(opportunity).data;
+    const board=!part || part==="pipeline";
+    const [opportunities,history,saved]=board ? await Promise.all([
+      listOpportunities(context.id,record,selected).catch(()=>null),
+      modelWorkflow(context.id,record,selected).catch(()=>null),
+      selected?openOffer({org:context.id,model:record,opportunity:selected}).catch(()=>undefined):undefined,
+    ]) : [];
+    return <><SavedModel organization={context} model={model} part={part}/>
+      {opportunities===null?unavailable:opportunities&&<OpportunityBoard organization={context.id} crm={record} stages={model.configuration.stages} items={opportunities.map(item=>({...item,request:crypto.randomUUID()}))} selected={selected} writable={context.role!=="viewer"} history={history??null} savedOffer={saved?.offer} timeZone={context.timeZone}/>}
+    </>;
   }
   const current=crmPage.safeParse(page);
   if(!current.success) notFound();

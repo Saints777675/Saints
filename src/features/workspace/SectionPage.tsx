@@ -9,12 +9,12 @@ import { PlanComparison } from "@/features/public/PlanComparison";
 import { Feedback } from "./Feedback";
 import { Settings } from "./Settings";
 const sections={automations:Automations,support:Support,sales:Sales,administration:Administration};
-export function SectionPage({section,demo,view,organization,page}:{section:string;demo:boolean;view?:string;organization?:string;page?:string}){
+export function SectionPage({section,demo,view,organization,page,opportunity}:{section:string;demo:boolean;view?:string;organization?:string;page?:string;opportunity?:string}){
  if(!section || !tools.some(([,key])=>key===section)) notFound();
  if(section==="crm"){
    if(view===undefined||view==="new"||view==="templates")return <CrmEntry demo={demo} view={view}/>;
    if(demo)notFound();
-   return <SavedCrm organization={organization} record={view==="saved"?undefined:view} page={page}/>;
+   return <SavedCrm organization={organization} record={view==="saved"?undefined:view} page={page} opportunity={opportunity}/>;
  }
  if(section==="settings"){
    if(view&&!["profile","workspace","security","privacy","appearance"].includes(view))notFound();

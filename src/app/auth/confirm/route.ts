@@ -4,7 +4,8 @@ import { siteOrigin } from "@/config/site";
 export async function GET(req:NextRequest){
   const hash=req.nextUrl.searchParams.get("token_hash"), type=req.nextUrl.searchParams.get("type"), code=req.nextUrl.searchParams.get("code");
   const recovery=type==="recovery" || req.nextUrl.searchParams.get("flow")==="recovery";
-  let target=recovery?"/forgot-password?invalid=1":"/verify-email?invalid=1";
+  const oauth=req.nextUrl.searchParams.get("flow")==="oauth";
+  let target=recovery?"/forgot-password?invalid=1":oauth?"/login?invalid=1":"/verify-email?invalid=1";
   if(authEnabled()){
     const client=await authClient();
     if(hash && (type==="recovery"||type==="signup"||type==="email")){
@@ -12,7 +13,7 @@ export async function GET(req:NextRequest){
       if(!error) target=type==="recovery"?"/reset-password":"/onboarding";
     }else if(code){
       const {error}=await client.auth.exchangeCodeForSession(code);
-      if(!error) target=recovery?"/reset-password":"/onboarding";
+      if(!error) target=recovery?"/reset-password":oauth?"/app":"/onboarding";
     }
   }
   const response=NextResponse.redirect(new URL(target,siteOrigin()??req.url));

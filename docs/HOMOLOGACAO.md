@@ -1,5 +1,18 @@
 # Homologação da Saints
 
+## Roteiro do piloto de CRM
+
+1. Com uma conta de teste, entre na Saints, crie um modelo e cadastre um pedido de orçamento com contato, etapa e data de retorno.
+2. Encerre a sessão, entre novamente e encontre a oportunidade na agenda. Conclua ou reagende o retorno e confirme a atualização no painel.
+3. Abra a oportunidade na Saints IA, monte uma oferta, revise os campos e confirme a gravação.
+4. Reencontre oportunidade, histórico e oferta no CRM. Use uma segunda organização para conferir que o registro não aparece na agenda nem abre pelo link direto.
+
+Para cada tarefa, registre se a pessoa concluiu sem ajuda, onde parou e o que esperava encontrar. Use um aparelho físico quando disponível. Na homologação hospedada, inclua a entrega de e-mail real e a restauração em projeto isolado com dados fictícios.
+
+### Ativação do acesso social e e-mail
+
+Em um projeto Supabase autorizado, habilite os provedores Google e GitHub e configure neles o callback do Supabase. Permita a origem HTTPS da Saints com caminho `/auth/confirm?flow=oauth`. Defina `SAINTS_OAUTH_PROVIDERS=google,github` apenas para os provedores habilitados. Teste login, conta existente com o mesmo e-mail, callback inválido, logout e revogação. Configure o SMTP transacional e o remetente verificado no Supabase para confirmação e recuperação. As chaves e credenciais ficam no provedor e no ambiente. [Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [GitHub](https://supabase.com/docs/guides/auth/social-sign-in/auth-github) · [SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+
 Use [.env.example](../.env.example) como referência para `.env.local` em desenvolvimento e para as variáveis do ambiente hospedado. Rode a verificação do perfil antes do build. Gere um novo build ao mudar de perfil, pois metadados, sitemap e robots são pré-renderizados.
 
 | Perfil | Configuração |

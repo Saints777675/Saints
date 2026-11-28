@@ -1,5 +1,33 @@
 import { expect,test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { workspaceDate } from "../src/features/crm/follow-ups";
+
+test("demonstração conecta oportunidade e retorno no celular, tablet e desktop",async({page},info)=>{
+  for(const width of [390,768,1440]){
+    await page.setViewportSize({width,height:850});
+    await page.goto("/demo/crm/new");
+    await page.getByLabel("Nome do CRM").fill("Serviços de manutenção");
+    await page.getByRole("button",{name:"Gerar prévia"}).click();
+    await page.getByRole("button",{name:"Confirmar CRM"}).click();
+    const create=page.getByRole("button",{name:"Nova oportunidade"});
+    await create.focus();
+    await page.keyboard.press("Enter");
+    await page.getByLabel("Título",{exact:true}).fill("Orçamento para manutenção");
+    await page.getByLabel("Contato",{exact:true}).fill("Rafa Exemplo");
+    await page.getByLabel("Etapa",{exact:true}).selectOption("1");
+    await page.getByLabel("Próximo retorno").fill(workspaceDate());
+    await page.getByRole("button",{name:"Salvar oportunidade"}).click();
+    await page.goto("/demo");
+    const group=page.getByRole("heading",{name:"Retornos de hoje"}).locator("..");
+    await group.getByRole("link",{name:"Orçamento para manutenção"}).click();
+    await expect(page.getByRole("heading",{name:"Orçamento para manutenção"})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(width===390 && info.project.name==="Chrome"){
+      expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+      await page.screenshot({path:info.outputPath("crm-piloto-390.png")});
+    }
+  }
+});
 
 test("rotas privadas exigem sessão e cadastro apresenta PF/PJ",async({page,request})=>{
  await page.goto("/app/crm");

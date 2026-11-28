@@ -1,5 +1,15 @@
 # Arquitetura do backend Saints V2.1
 
+## CRM piloto
+
+A migration de acompanhamento adiciona o desfecho da negociação, histórico de retornos e oferta vinculada. `record_crm_follow_up` usa um invólucro público invocador e uma função privada com privilégios restritos. A função valida a associação e o papel pelo identificador da sessão, bloqueia a linha para escrita concorrente, confere a revisão e grava o evento junto da atualização. Repetir o mesmo identificador de evento com a mesma ação devolve o resultado já confirmado. A agenda considera negociações abertas, conforme o fuso da organização.
+
+A oferta tem uma versão salva por oportunidade. A assistente prepara localmente a estrutura e usa apenas uma oportunidade permitida pela sessão. Valores, itens e condições são preenchidos e revisados pela pessoa antes da gravação. A oferta pode ser aberta no CRM. As ofertas e o histórico usam RLS e a mesma chave composta de organização, modelo e oportunidade.
+
+`crm_opportunities` vincula cada oportunidade à organização e ao CRM por chave estrangeira composta. Guarda título, contato, etapa, próximo retorno e revisão. A etapa precisa existir no modelo ao gravar. Se uma etapa for removida posteriormente, a oportunidade continua visível e a próxima edição pede uma etapa válida. A exclusão confirmada do modelo remove as oportunidades associadas.
+
+A leitura exige associação à organização. A gravação exige papel owner, admin ou member e valida a revisão na edição. As ações do formulário usam o serviço do módulo e atualizam o painel e o modelo. A agenda consulta até 20 itens por categoria e organização. O modelo mostra as 100 oportunidades atualizadas mais recentemente e pode carregar diretamente a oportunidade indicada pelo painel. A data de retorno é civil. A classificação usa `organizations.time_zone`, com valor inicial `America/Sao_Paulo`.
+
 ## Decisões arquiteturais
 
 | ADR | Decisão | Consequência |

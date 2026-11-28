@@ -1,0 +1,58 @@
+import "server-only";
+import { z } from "zod";
+import { ApiError, parse } from "@/server/core/api";
+import { listOrganizations, organizationAccess } from "@/server/modules/organizations/access";
+import { workspaceDate } from "@/features/crm/follow-ups";
+
+const fields = z.object({
+  title:z.string().trim().min(1).max(90), contact:z.string().trim().min(1).max(90),
+  stage:z.string().trim().min(1).max(40), next_contact:z.iso.date().nullable(),
+});
+const row = fields.extend({id:z.uuid(),organization_id:z.uuid(),crm_id:z.uuid(),revision:z.int().positive(),outcome:z.enum(["open","won","lost"])});
+const columns = "id,organization_id,crm_id,title,contact,stage,next_contact,revision,outcome";
+export type Opportunity = z.infer<typeof row>;
+
+export async function listOpportunities(organizationId:string, crmId:string, selected?:string) {
+  const {client} = await organizationAccess(organizationId,"read");
+  const scoped=()=>client.from("crm_opportunities").select(columns).eq("organization_id",organizationId).eq("crm_id",crmId);
+  const {data,error} = await scoped().order("updated_at",{ascending:false}).order("id").limit(100);
+  if(error) throw new ApiError("unavailable");
+  const items=row.array().parse(data);
+  if(!selected || items.some(item=>item.id===selected)) return items;
+  const target=await scoped().eq("id",selected).maybeSingle();
+  if(target.error) throw new ApiError("unavailable");
+  return target.data?[row.parse(target.data),...items]:items;
+}
+
+export async function saveOpportunity(organizationId:string, crmId:string, input:unknown, version?:{id:string;revision:number}) {
+  const {client} = await organizationAccess(organizationId,"write");
+  const crm = parse(z.uuid(),crmId);
+  const values = parse(fields.strict(),input);
+  const table = client.from("crm_opportunities");
+  const result = version
+    ? await table.update(values).eq("organization_id",organizationId).eq("crm_id",crm)
+      .eq("id",parse(z.uuid(),version.id)).eq("revision",parse(z.int().positive().max(2147483647),version.revision)).select(columns).maybeSingle()
+    : await table.insert({...values,organization_id:organizationId,crm_id:crm}).select(columns).single();
+  if(result.error?.code==="23514" || result.error?.code==="22008") throw new ApiError("invalid");
+  if(result.error?.code==="23503") throw new ApiError("not_found");
+  if(result.error?.code==="42501") throw new ApiError("forbidden");
+  if(result.error) throw new ApiError("unavailable");
+  if(!result.data) throw new ApiError("conflict");
+  return row.parse(result.data);
+}
+
+export async function listFollowUps() {
+  const organizations = await listOrganizations();
+  const results = await Promise.all(organizations.map(async org => {
+    const {client} = await organizationAccess(org.id,"read");
+    const today = workspaceDate(org.timeZone);
+    const scoped = () => client.from("crm_opportunities").select(columns).eq("organization_id",org.id).eq("outcome","open");
+    const queries = [scoped().eq("next_contact",today),scoped().lt("next_contact",today),scoped().is("next_contact",null)];
+    const groups = await Promise.all(queries.map(query => query.order("next_contact").order("id").limit(20)));
+    return groups.flatMap(group => {
+      if(group.error) throw new ApiError("unavailable");
+      return row.array().parse(group.data).map(item => ({...item,today,workspace:org.name}));
+    });
+  }));
+  return results.flat();
+}

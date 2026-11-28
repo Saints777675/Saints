@@ -1,5 +1,12 @@
 # Saints · MVP demonstrativo
 
+## Validação do CRM piloto
+
+- Build, tipagem e lint passaram. O Playwright executou 44 testes em Chrome, Edge, Firefox e WebKit no Windows, incluindo o percurso demonstrativo em 390, 768 e 1440 px. A revisão visual em 390 px também usou toque simulado.
+- A suíte autenticada passou em seis cenários com provedor simulado. Incluiu os redirecionamentos de Google e GitHub, a retomada de um orçamento em uma nova sessão, o reagendamento e a gravação de uma oferta revisada. O PostgreSQL embarcado verificou isolamento entre organizações, papel viewer, rejeição de revisões desatualizadas e reenvio de ações sem duplicar o histórico.
+- Na medição anterior de laboratório com Lighthouse 13.6.0 em modo móvel, Chromium e build local, a landing obteve 96 em desempenho e 100 em acessibilidade, com LCP de 2,57 s. A criação de CRM da demonstração obteve 99 e 100, com LCP de 0,91 s. CLS foi zero nas duas páginas.
+- A homologação com Supabase hospedado, OAuth, e-mail e restauração, a avaliação em aparelhos físicos e as sessões com participantes aguardam execução. A composição de ofertas usa as regras da Saints e os dados da oportunidade. A ativação de um modelo externo, pagamentos e envios operacionais permanecem pendentes. [Roteiro do piloto](HOMOLOGACAO.md)
+
 | Entrega | Implementação local |
 | --- | --- |
 | 3 | Cadastro PF/PJ, login, confirmação de e-mail, recuperação, logout, onboarding e proteção de rotas no servidor. |
@@ -25,12 +32,12 @@ A configuração de contas e e-mails exige um projeto Saints. As políticas são
 ## Verificação local
 
 - `pnpm lint`, `pnpm typecheck` e `pnpm build` passaram.
-- `pnpm test --reporter=line` passou com 40 testes em Chrome, Edge, Firefox e WebKit no Windows. A suíte cobre proteção de rotas sem sessão, PF/PJ, CRM, assistente, operações, políticas, consentimento e navegação pelo teclado na prévia da landing com JavaScript desativado. O axe retornou zero violações nos cenários automatizados cobertos.
+- `pnpm test --reporter=line` passou com 44 testes em Chrome, Edge, Firefox e WebKit no Windows. A suíte cobre proteção de rotas sem sessão, PF/PJ, CRM, assistente, operações, políticas, consentimento e navegação pelo teclado na prévia da landing com JavaScript desativado. O axe retornou zero violações nos cenários automatizados cobertos.
 - A revisão visual pelo Chromium verificou a landing e o workspace nas larguras de 390 e 1440 px, sem overflow horizontal.
 - A landing foi verificada entre 320 e 2560 px. CRM, configurações e planos passaram em 320, 768, 1440 e 2560 px. A emulação de Pixel 7, iPhone 13 e iPad de 7ª geração verificou a landing, o foco por toque e o formulário de prévia do CRM. A verificação em aparelhos físicos permanece pendente.
-- `pnpm test:db` aplica as quatro migrations em PostgreSQL embarcado. Verifica provisionamento de organizações existentes, leitura e escrita isoladas, papel `viewer`, acesso anônimo, limites de configuração e revisões concorrentes.
+- `pnpm test:db` aplica as seis migrations em PostgreSQL embarcado. Verifica provisionamento de organizações existentes, leitura e escrita isoladas, papel `viewer`, acesso anônimo, limites de configuração, revisões concorrentes, histórico sem duplicação e isolamento de ofertas.
 - `pnpm test:auth` inicia um provedor simulado em loopback. A suíte cobre cadastro PF/PJ, confirmação por token e por código PKCE, renovação e revogação da sessão, onboarding, recuperação, logout, feedback, CRM persistido e assistente privada. As verificações incluem origem inválida, payload excessivo e revisão desatualizada.
-- `pnpm test:unit` passou com oito testes de templates de CRM, ambiente e simulações.
+- `pnpm test:unit` passou com nove testes de templates de CRM, ambiente, simulações e classificação dos retornos.
 - `pnpm smoke:preview` passou nas seis verificações HTTP da prévia de produção local, incluindo `/healthz`, rastreamento desativado e redirecionamento anônimo de `/app`.
 - `pnpm audit --prod` retornou zero vulnerabilidades conhecidas no catálogo consultado.
 

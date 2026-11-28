@@ -37,6 +37,7 @@
 .sa-metrics strong {display:block;font-size:32px}.sa-metrics span,.sa-card small {color:var(--secondary)}
 .sa-list li {padding:9px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
 .sa-table {overflow:auto}.sa-table table {width:100%;text-align:left}.sa-table :is(th,td){padding:clamp(6px,2vw,12px);border-bottom:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
+.sa-table th {overflow-wrap:normal}
 .sa-deal {border-top:1px solid var(--border);padding:14px 0;overflow-wrap:anywhere}
 .sa-deal label {display:block;margin:10px 0}
 .sa-pre {white-space:pre-wrap;overflow-wrap:anywhere}

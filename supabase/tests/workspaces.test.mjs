@@ -44,6 +44,8 @@ test("PostgreSQL RLS protege workspaces com duas contas e acesso anônimo",async
 
   await db.exec(await readFile(new URL("../migrations/20261128144510_organization_core.sql",import.meta.url),"utf8"));
   await db.exec(await readFile(new URL("../migrations/20261128144512_organization_crm.sql",import.meta.url),"utf8"));
+  await db.exec(await readFile(new URL("../migrations/20261128150000_crm_opportunities.sql",import.meta.url),"utf8"));
+  await db.exec(await readFile(new URL("../migrations/20261128153000_crm_pilot_workflow.sql",import.meta.url),"utf8"));
   const organizations=(await db.query("select id,workspace_owner_id from organizations")).rows;
   assert.equal(organizations.length,2);
   const id=organizations.find(row=>row.workspace_owner_id===alice).id;
@@ -55,6 +57,22 @@ test("PostgreSQL RLS protege workspaces com duas contas e acesso anônimo",async
   const contract={name:"Modelo",segment:"Serviços",goal:"",fields:["Contato"],stages:["Lead"],entities:["Contatos"],views:["Lista"],tasks:[],metrics:[]};
   const created=await db.query("insert into crm_configurations (organization_id,name,configuration) values ($1,$2,$3) returning id,revision",[id,contract.name,contract]);
   const record=created.rows[0].id;
+  const insertOpportunity="insert into crm_opportunities (organization_id,crm_id,title,contact,stage,next_contact) values ($1,$2,'Orçamento','Rafa',$3,date '2026-11-28') returning id,revision";
+  const [{id:opportunity,revision}]=(await db.query(insertOpportunity,[id,record,"Lead"])).rows;
+  assert.equal(revision,1);
+  await assert.rejects(db.query(insertOpportunity,[id,record,"Etapa inválida"]),{code:"23514"});
+  assert.deepEqual((await db.query("update crm_opportunities set next_contact=null where id=$1 and revision=1 returning revision",[opportunity])).rows,[{revision:2}]);
+  assert.equal((await db.query("update crm_opportunities set title='Antigo' where id=$1 and revision=1",[opportunity])).affectedRows,0);
+  const recordAction="select public.record_crm_follow_up($1,$2,$3,$4,$5,$6,$7,$8)";
+  const request=[id,record,opportunity,"20000000-0000-4000-8000-000000000001",2,"reschedule","2026-11-29","Novo horário"];
+  await db.query(recordAction,request);
+  await db.query(recordAction,request);
+  assert.deepEqual((await db.query("select actor_id,actor_name,note from crm_follow_up_events")).rows,[{actor_id:alice,actor_name:"Pessoa A",note:"Novo horário"}]);
+  await assert.rejects(db.query(recordAction,[...request.slice(0,3),"20000000-0000-4000-8000-000000000002",2,"complete",null,""]),{code:"40001"});
+  await db.query(recordAction,[...request.slice(0,3),"20000000-0000-4000-8000-000000000003",3,"won",null,""]);
+  assert.deepEqual((await db.query("select outcome,next_contact,revision from crm_opportunities")).rows,[{outcome:"won",next_contact:null,revision:4}]);
+  const insertOffer="insert into crm_offers (organization_id,crm_id,opportunity_id,title,scope,items,amount_cents,expires_on,terms) values ($1,$2,$3,'Oferta','Escopo','Item',30050,date '2026-12-01','Condições')";
+  await db.query(insertOffer,[id,record,opportunity]);
   assert.equal(created.rows[0].revision,1);
   await assert.rejects(db.query("insert into crm_configurations (organization_id,name,configuration) values ($1,$2,$3)",[id,contract.name,contract]),{code:"23505"});
   for(const fields of [[], [123], Array.from({length:9},(_,i)=>"Campo "+i)]){
@@ -66,15 +84,28 @@ test("PostgreSQL RLS protege workspaces com duas contas e acesso anônimo",async
   assert.equal((await db.query("update crm_configurations set configuration=$1 where id=$2 and revision=1",[contract,record])).affectedRows,0);
   await assert.rejects(db.query("update crm_configurations set organization_id=$1 where id=$2",[otherId,record]),{code:"42501"});
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[bob]);
+  assert.equal((await db.query("select id from crm_follow_up_events")).rows.length,0);
+  assert.equal((await db.query("select id from crm_offers")).rows.length,0);
+  await assert.rejects(db.query(recordAction,request),{code:"42501"});
+  await assert.rejects(db.query(insertOffer,[id,record,opportunity]),{code:"42501"});
+  assert.equal((await db.query("select id from crm_opportunities")).rows.length,0);
+  assert.equal((await db.query("update crm_opportunities set title='Outro' where id=$1",[opportunity])).affectedRows,0);
+  await assert.rejects(db.query(insertOpportunity,[otherId,record,"Lead"]),{code:"23514"});
   assert.equal((await db.query("select id from crm_configurations")).rows.length,0);
   assert.equal((await db.query("delete from crm_configurations where id=$1",[record])).affectedRows,0);
   await assert.rejects(db.query("insert into crm_configurations (organization_id,name,configuration) values ($1,$2,$3)",[id,contract.name,contract]),{code:"42501"});
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[viewer]);
+  assert.equal((await db.query("select id from crm_follow_up_events")).rows.length,2);
+  assert.equal((await db.query("select id from crm_offers")).rows.length,1);
+  await assert.rejects(db.query(recordAction,request),{code:"42501"});
+  assert.deepEqual((await db.query("select id from crm_opportunities")).rows,[{id:opportunity}]);
+  assert.equal((await db.query("update crm_opportunities set title='Outro' where id=$1",[opportunity])).affectedRows,0);
   assert.deepEqual((await db.query("select id from crm_configurations")).rows,[{id:record}]);
   await assert.rejects(db.query("update organization_members set role='owner' where user_id=$1",[viewer]),{code:"42501"});
   assert.equal((await db.query("update crm_configurations set configuration=$1 where id=$2",[contract,record])).affectedRows,0);
   assert.equal((await db.query("delete from crm_configurations where id=$1",[record])).affectedRows,0);
   await db.exec("reset role; set role anon");
   await assert.rejects(db.query("select id from crm_configurations"),{code:"42501"});
+  await assert.rejects(db.query("select id from crm_opportunities"),{code:"42501"});
  }finally{await db.close();}
 });

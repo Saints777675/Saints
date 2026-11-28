@@ -144,7 +144,16 @@ test("confirma via PKCE e renova a sessão no proxy", async ({ page, request, ba
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ page, request, baseURL }) => {
+for(const provider of ["Google","GitHub"]){
+  test("entra por "+provider+" no provedor simulado usando PKCE",async({page})=>{
+    await page.goto("/login");
+    await page.getByRole("link",{name:"Continuar com "+provider}).click();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page.getByLabel("Seu nome")).toHaveValue("Prestador Exemplo");
+  });
+}
+
+test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ page, browser, request, baseURL }) => {
   test.setTimeout(90_000);
   expect((await request.get("/api/v1/organizations")).status()).toBe(401);
 
@@ -174,9 +183,48 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
   expect((await page.request.get(endpoint + "?page=0")).status()).toBe(400);
   expect((await (await page.request.get(endpoint + "?page=2")).json()).data.models).toEqual([]);
 
-  await page.goto("/app/crm/saved");
-  await page.getByRole("link", { name: model.name }).click();
+  await page.getByRole("link", { name: "Abrir modelo salvo" }).click();
   await expect(page.getByRole("heading", { name: model.name })).toBeVisible();
+  await page.getByLabel("Título", {exact:true}).fill("Orçamento de manutenção");
+  await page.getByLabel("Contato", {exact:true}).fill("Rafa Exemplo");
+  await page.getByRole("button", {name:"Salvar oportunidade"}).click();
+  await expect(page.getByRole("heading", {name:"Orçamento de manutenção"})).toBeVisible();
+  await page.goto("/app");
+  await page.getByRole("link", {name:"Orçamento de manutenção"}).click();
+  await expect(page.getByRole("textbox", {name:"Título",exact:true}).last()).toBeVisible();
+  await page.getByLabel("Próximo retorno").last().fill("2000-01-01");
+  await page.getByRole("button", {name:"Salvar oportunidade"}).last().click();
+  await expect(page.getByText(/01\/01\/2000/)).toBeVisible();
+  await page.goto("/app");
+  const late=page.getByRole("heading",{name:"Retornos atrasados"}).locator("..");
+  await expect(late.getByRole("link",{name:"Orçamento de manutenção"})).toBeVisible();
+  const fresh=await browser.newContext({baseURL});
+  try {
+    const reopened=await fresh.newPage();
+    await login(reopened,email,pass);
+    await expect(reopened.getByRole("link",{name:"Orçamento de manutenção"})).toBeVisible();
+  } finally { await fresh.close(); }
+  await late.getByRole("link",{name:"Orçamento de manutenção"}).click();
+  await page.getByText("Acompanhar Orçamento de manutenção",{exact:true}).click();
+  await page.getByLabel("Ação de acompanhamento").selectOption("reschedule");
+  await page.getByLabel("Nova data do retorno").fill("2099-01-01");
+  await page.getByLabel("Nota opcional").fill("Cliente pediu novo contato.");
+  await page.getByRole("button",{name:"Registrar ação"}).click();
+  await page.getByText("Histórico de retornos",{exact:true}).click();
+  await expect(page.getByText("Cliente pediu novo contato.")).toBeVisible();
+  await page.getByRole("link",{name:"Montar oferta com Saints IA"}).click();
+  await page.getByRole("button",{name:"Preparar rascunho"}).click();
+  await page.getByLabel("Itens da oferta").fill("Uma revisão preventiva");
+  await page.getByLabel("Valor total em reais").fill("300,50");
+  await page.getByLabel("Validade").fill("2099-01-05");
+  await page.getByRole("textbox",{name:"Condições",exact:true}).fill("Prazo após aprovação do orçamento.");
+  await page.getByRole("checkbox",{name:"Revisei os itens, o valor e as condições."}).check();
+  await page.getByRole("button",{name:"Salvar oferta no CRM"}).click();
+  await page.getByRole("link",{name:"Consultar oferta no CRM"}).click();
+  await expect(page.getByText("Uma revisão preventiva",{exact:true})).toBeVisible();
+  await page.goto("/app");
+  await expect(page.getByRole("link",{name:"Orçamento de manutenção"})).toHaveCount(0);
+  await page.goBack();
   const navigation = page.getByRole("navigation", { name: "Seções do modelo" });
   await navigation.getByRole("link", { name: "Contatos" }).click();
   await expect(page.getByRole("heading", { name: "Contatos" })).toBeVisible();
