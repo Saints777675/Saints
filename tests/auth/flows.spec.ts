@@ -147,11 +147,30 @@ test("confirma via PKCE e renova a sessão no proxy", async ({ page, request, ba
 for(const provider of ["Google","GitHub"]){
   test("entra por "+provider+" no provedor simulado usando PKCE",async({page})=>{
     await page.goto("/login");
-    await page.getByRole("link",{name:"Continuar com "+provider}).click();
+    await page.getByRole("button",{name:"Continuar com "+provider}).click();
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByLabel("Seu nome")).toHaveValue("Prestador Exemplo");
   });
 }
+
+test("mantém a demonstração fechada e protege a entrada de OAuth", async ({request}) => {
+  for (const path of ["/demo", "/demo/crm/new", "/app"]) {
+    const response = await request.get(path, {maxRedirects:0});
+    expect(response.status()).toBe(307);
+    expect(new URL(response.headers().location, "http://127.0.0.1:3183").pathname).toBe("/login");
+    expect(response.headers()["cache-control"]).toContain("no-store");
+  }
+  for (const path of ["/login", "/register", "/forgot-password", "/verify-email"]) {
+    const response = await request.get(path);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(response.headers()["referrer-policy"]).toBe("no-referrer");
+  }
+  const social = "/auth/social/google";
+  expect((await request.get(social, {maxRedirects:0})).status()).toBe(405);
+  const denied = await request.post(social, {headers:{origin:"https://outro.example"},maxRedirects:0});
+  expect(denied.status()).toBe(403);
+  expect(denied.headers()["set-cookie"]).toBeUndefined();
+});
 
 test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ page, browser, request, baseURL }) => {
   test.setTimeout(90_000);

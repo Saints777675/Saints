@@ -1,5 +1,9 @@
 # Saints · MVP demonstrativo
 
+A demonstração pública foi encerrada. Landing, cadastro e login oferecem o acesso ao workspace privado. A suíte interna conserva os percursos anteriores por meio da configuração local de testes. A validação com parceiros exige uma conta real num Supabase Saints configurado.
+
+Na revisão de acesso privado, passaram lint, tipagem, build, 44 testes de navegador, 7 de autenticação com provedor simulado e 10 unitários. O PostgreSQL embarcado verificou os papéis e o acesso entre organizações. A verificação da versão compilada confirmou que `/demo` e `/app` redirecionam visitantes para login e que essas respostas dispensam cache. O OAuth recusou a inicialização por GET e por POST de outra origem.
+
 ## Validação do CRM piloto
 
 - Build, tipagem e lint passaram. O Playwright executou 44 testes em Chrome, Edge, Firefox e WebKit no Windows, incluindo o percurso demonstrativo em 390, 768 e 1440 px. A revisão visual em 390 px também usou toque simulado.
@@ -19,7 +23,7 @@
 
 ## Executar
 
-Use `pnpm install --frozen-lockfile` e `pnpm dev`. A demonstração pública fica em `/demo`. Os módulos demonstrativos mantêm suas alterações em memória e usam dados fictícios. O formulário de feedback da demonstração gera uma prévia local. Em um workspace autenticado, a confirmação exige a gravação no banco.
+Use `pnpm install --frozen-lockfile` e `pnpm dev`. Acesse `/login` com o Supabase configurado. Os testes internos de `/demo` usam exemplos fictícios no navegador. Em um workspace autenticado, a confirmação de feedback exige a gravação no banco.
 
 Para validar a integração real, use o perfil `staging` e siga o roteiro de configuração do ambiente, dos redirecionamentos de conta e das migrations. [Homologação da Saints](HOMOLOGACAO.md)
 

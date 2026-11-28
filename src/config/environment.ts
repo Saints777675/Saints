@@ -32,7 +32,7 @@ export function authConfiguration(env: Environment = process.env) {
   const provider = parseSiteOrigin(env.NEXT_PUBLIC_SUPABASE_URL);
   const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!origin || !provider || !key || !isPublishableKey(key)) return undefined;
-  return { provider, key, cookieOptions: { httpOnly: true, secure: origin.startsWith("https:") } };
+  return { provider, key, cookieOptions: { httpOnly: true, sameSite: "lax" as const, secure: origin.startsWith("https:") } };
 }
 
 export function indexingAllowed(env: Environment = process.env) {
@@ -40,12 +40,18 @@ export function indexingAllowed(env: Environment = process.env) {
     && Boolean(parseSiteOrigin(env.SITE_URL)?.startsWith("https:"));
 }
 
+export function internalDemoEnabled(env: Environment = process.env) {
+  const origin = parseSiteOrigin(env.SITE_URL);
+  return env.SAINTS_INTERNAL_DEMO === "1" && env.SITE_ENVIRONMENT === "local" &&
+    Boolean(origin && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname));
+}
+
 export function checkEnvironment(stage: Stage, env: Environment = process.env) {
   const issues: string[] = [];
   const origin = parseSiteOrigin(env.SITE_URL);
   const provider = parseSiteOrigin(env.NEXT_PUBLIC_SUPABASE_URL);
   const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const mustUseAuth = stage === "staging" || stage === "production";
+  const mustUseAuth = stage !== "local";
 
   if (env.SITE_ENVIRONMENT && env.SITE_ENVIRONMENT !== stage) {
     issues.push("SITE_ENVIRONMENT deve corresponder ao perfil verificado.");
@@ -56,7 +62,10 @@ export function checkEnvironment(stage: Stage, env: Environment = process.env) {
   if ((mustUseAuth || env.NEXT_PUBLIC_SUPABASE_URL || key) && !authConfiguration(env)) {
     issues.push("Para ativar contas, defina SITE_URL, NEXT_PUBLIC_SUPABASE_URL e uma chave publicável válida.");
   } else if (mustUseAuth && !provider?.startsWith("https:")) {
-    issues.push("Homologação e produção exigem HTTPS para NEXT_PUBLIC_SUPABASE_URL.");
+    issues.push("Ambientes hospedados exigem HTTPS para NEXT_PUBLIC_SUPABASE_URL.");
+  }
+  if (env.SAINTS_INTERNAL_DEMO === "1" && (stage !== "local" || !internalDemoEnabled(env))) {
+    issues.push("A demonstração interna exige o perfil local e uma origem de loopback.");
   }
   if (key && !isPublishableKey(key)) {
     issues.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY aceita apenas chave publicável ou anon legada.");

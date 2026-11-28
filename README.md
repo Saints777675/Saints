@@ -1,6 +1,6 @@
 # Saints
 
-A landing page está em `/`, o workspace de demonstração em `/demo` e o Design System em `/design-system`. A demonstração abre em português e dispensa variáveis de ambiente. A área privada usa Supabase Auth e salva modelos de CRM por organização.
+A landing está em `/` e o acesso ao workspace começa em `/login`. A área privada usa Supabase Auth e salva os dados do CRM por organização. A demonstração integral roda apenas com a configuração local de testes.
 
 ## Executar
 

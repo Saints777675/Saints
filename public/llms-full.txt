@@ -1,6 +1,6 @@
 # Saints
 
-A Saints apresenta atendimento, vendas, CRM e automações em um workspace. A versão demonstrativa usa dados fictícios. Os exemplos podem ser testados localmente em /demo.
+A Saints reúne atendimento, vendas, CRM e automações em um workspace. O acesso ao workspace exige uma conta.
 
 O criador de CRM sugere configurações validadas a partir de templates. O funil permite organizar oportunidades de exemplo. A Saints AI responde perguntas sobre os módulos com uma base de conhecimento local. As automações, respostas de atendimento e classificações de documentos são simuladas.
 

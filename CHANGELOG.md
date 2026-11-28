@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-11-28 · Acesso privado da Saints
+
+- Encerrada a publicação da demonstração. A landing leva diretamente ao cadastro e ao login. As rotas de demonstração respondem com redirecionamento para o login fora do ambiente interno de testes.
+- O início do login social usa POST de mesma origem e mantém a troca PKCE. Login, cadastro, recuperação e callbacks têm políticas contra cache e envio de referência. O cliente Supabase do servidor solicita dados sem cache.
+- O CRM autenticado apresenta erro de armazenamento quando a conexão falha e mantém a criação vinculada a uma organização. Os ambientes hospedados exigem configuração do Supabase.
+
 ## 2026-11-28 · Piloto do primeiro orçamento à oferta
 
 - Preparado acesso social por Google e GitHub com PKCE e ativação por configuração.

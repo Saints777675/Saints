@@ -14,10 +14,40 @@ export function AccountForm({mode,enabled}:{mode:string;enabled:boolean}){
  {mode!=="forgot-password" && <Field name="password" label="Senha" help={registration || reset?"De 10 a 128 caracteres.":""} type="password" autoComplete={mode==="login"?"current-password":"new-password"} required/>}
  {(registration||reset) && <Field name="confirm" label="Confirme sua senha" help="" type="password" autoComplete="new-password" required/>}
  {registration && <Checkbox name="terms" required>Aceito os <a href="/terms" target="_blank" rel="noreferrer">Termos de Uso</a>.</Checkbox>}
- <p role="status">{message || (!enabled && "Contas indisponíveis neste ambiente. A demonstração pública está aberta.")}</p>
+ <p role="status">{message || (!enabled && "Contas indisponíveis neste ambiente.")}</p>
  <Button type="submit" disabled={!enabled||pending}>{pending?"Aguarde…":registration?"Criar conta":reset?"Alterar senha":mode==="login"?"Entrar":"Solicitar recuperação"}</Button>
  </form>;
 }
+export function SocialSignIn({providers}: {providers: readonly {id: string; label: string}[]}) {
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function begin(provider: {id: string; label: string}) {
+    setPending(true);
+    setMessage(`Conectando ao ${provider.label}…`);
+    try {
+      const response = await fetch("/auth/social/" + provider.id, {
+        method: "POST", mode: "same-origin", referrerPolicy: "same-origin", redirect: "error",
+      });
+      if (!response.ok) throw new Error("OAuth indisponível");
+      const {url} = await response.json();
+      window.location.assign(url);
+    } catch {
+      setPending(false);
+      setMessage("O acesso social está indisponível. Tente novamente ou entre por e-mail.");
+    }
+  }
+
+  return <>
+    <div className="sa-links">{providers.map(provider =>
+      <Button key={provider.id} variant="secondary" disabled={pending} onClick={() => void begin(provider)}>
+        Continuar com {provider.label}
+      </Button>
+    )}</div>
+    {message && <p role="status">{message}</p>}
+  </>;
+}
+
 export function WorkspaceForm({profile,name="",segment="",objective=""}:{profile:string;name?:string;segment?:string;objective?:string}){
  const [message,action,pending]=useActionState(saveWorkspace,"");
  return <form action={action} className="sa-form"><Field name="display_name" label="Seu nome" defaultValue={profile} required maxLength={100} help=""/><Field name="name" label="Nome do workspace" defaultValue={name} required maxLength={100} help=""/>

@@ -7,7 +7,7 @@ const email = z.email().max(254);
 const password = z.string().min(10).max(128);
 const short = z.string().trim().min(2).max(100);
 export async function submitAccount(mode:string,_state:string,form:FormData):Promise<string>{
-  if(!authEnabled()) return "O acesso a contas aguarda configuração. Explore a demonstração.";
+  if(!authEnabled()) return "O acesso a contas está indisponível neste ambiente.";
   const client=await authClient();
   const value=(key:string)=>String(form.get(key)??"");
   const address=value("email").trim();

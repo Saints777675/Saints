@@ -16,8 +16,8 @@ export const segments = [
 ] as const;
 
 export const questions = [
-  ["Preciso de uma conta para explorar?", "A demonstração abre nesta página e usa exemplos fictícios. Você pode navegar livremente."],
-  ["O que posso experimentar agora?", "Alterne entre a visão geral, o CRM, as automações e a prévia da Saints AI. As mudanças ficam apenas nesta página."],
-  ["A Saints envia mensagens ou executa automações?", "Nesta demonstração, os fluxos são ilustrativos. Nenhuma mensagem é enviada e nenhum serviço externo é acionado."],
+  ["Preciso de uma conta para usar a Saints?", "Sim. Entre na sua conta para acessar seu workspace e os dados da sua organização."],
+  ["Como começo a organizar meus orçamentos?", "Depois de entrar, crie um CRM e cadastre a primeira oportunidade com a data do próximo retorno."],
+  ["A Saints envia mensagens ou executa automações?", "Os fluxos de automação do workspace são simulações. A Saints ainda não envia mensagens a clientes."],
   ["Posso contratar um plano?", "Os cinco planos apresentam hipóteses de oferta. A contratação e a cobrança ainda estão em preparação."],
 ] as const;

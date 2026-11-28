@@ -11,14 +11,17 @@ Para cada tarefa, registre se a pessoa concluiu sem ajuda, onde parou e o que es
 
 ### Ativação do acesso social e e-mail
 
-Em um projeto Supabase autorizado, habilite os provedores Google e GitHub e configure neles o callback do Supabase. Permita a origem HTTPS da Saints com caminho `/auth/confirm?flow=oauth`. Defina `SAINTS_OAUTH_PROVIDERS=google,github` apenas para os provedores habilitados. Teste login, conta existente com o mesmo e-mail, callback inválido, logout e revogação. Configure o SMTP transacional e o remetente verificado no Supabase para confirmação e recuperação. As chaves e credenciais ficam no provedor e no ambiente. [Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [GitHub](https://supabase.com/docs/guides/auth/social-sign-in/auth-github) · [SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+1. Em um projeto Supabase da Saints, aplique as migrations em ordem. Configure a origem usada para acessar a aplicação em `SITE_URL`, a URL do projeto em `NEXT_PUBLIC_SUPABASE_URL` e sua chave publicável em `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+2. Em cada aplicativo OAuth, registre o callback informado pelo Supabase, no formato `https://<projeto>.supabase.co/auth/v1/callback`. Cadastre os Client IDs e Client Secrets de Google e GitHub em Auth → Providers do Supabase. Na lista de redirecionamentos do Supabase, inclua a origem exata da Saints com `/auth/confirm?flow=oauth`. Exponha os botões dos provedores configurados com `SAINTS_OAUTH_PROVIDERS=google,github`. [Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [GitHub](https://supabase.com/docs/guides/auth/social-sign-in/auth-github)
+3. Habilite cadastro por e-mail com confirmação, SMTP transacional e remetente verificado. Configure os redirecionamentos de confirmação e recuperação abaixo. O SMTP padrão do Supabase tem restrições de destinatários. [SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+4. Com contas autorizadas, verifique aceite, login, recuperação, logout e tentativa de abrir outra organização. Confira a vinculação de identidades que compartilham um e-mail. Armazene os segredos dos provedores no Supabase e use apenas a chave publicável da aplicação.
 
 Use [.env.example](../.env.example) como referência para `.env.local` em desenvolvimento e para as variáveis do ambiente hospedado. Rode a verificação do perfil antes do build. Gere um novo build ao mudar de perfil, pois metadados, sitemap e robots são pré-renderizados.
 
 | Perfil | Configuração |
 | --- | --- |
-| `local` | HTTP em loopback ou HTTPS. A demonstração funciona sem o Supabase. |
-| `preview` | Origem HTTPS. O Supabase é opcional. Indexação desativada. |
+| `local` | HTTP em loopback ou HTTPS. A tela de login só aceita contas com o Supabase configurado. |
+| `preview` | Origem HTTPS e Supabase configurado. Indexação desativada. |
 | `staging` | Origem HTTPS da Saints, endpoint HTTPS do projeto de homologação e chave publicável. Indexação desativada. |
 | `production` | Origem HTTPS e projeto Supabase próprio. A indexação pública requer `SITE_INDEXING_ENABLED=true`. |
 
@@ -28,7 +31,7 @@ Execute `pnpm env:check local`, `pnpm env:check preview` ou `pnpm env:check stag
 
 1. Execute `pnpm build` e `pnpm start --port 3000`.
 2. Em outro terminal, execute `pnpm smoke:preview http://127.0.0.1:3000`. Para uma prévia hospedada, forneça sua origem HTTPS.
-3. O teste verifica `/healthz`, landing, demonstração, login, bloqueio de rastreamento e redirecionamento anônimo de `/app`. A rota de saúde indica disponibilidade do servidor. A validação do provedor e do banco ocorre nas etapas de conta e dados.
+3. O teste verifica `/healthz`, landing, login, bloqueio de rastreamento e redirecionamento anônimo de `/demo` e `/app`. A rota de saúde indica disponibilidade do servidor. A validação do provedor e do banco ocorre nas etapas de conta e dados. A suíte de navegador habilita a demonstração apenas em loopback com `SAINTS_INTERNAL_DEMO=1` e `SITE_ENVIRONMENT=local`.
 
 ## Verificação com um projeto Supabase de homologação
 

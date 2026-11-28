@@ -1,8 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { authConfiguration } from "@/config/environment";
+import { authConfiguration, internalDemoEnabled } from "@/config/environment";
 import { supabaseFetch } from "@/lib/supabase-fetch";
 export async function proxy(request:NextRequest) {
+  if (request.nextUrl.pathname.split("/")[1] === "demo") {
+    const response = internalDemoEnabled()
+      ? NextResponse.next()
+      : NextResponse.redirect(new URL("/login", request.url));
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
   let response=NextResponse.next({request});
   const auth = authConfiguration();
   if(auth){
@@ -20,4 +27,4 @@ export async function proxy(request:NextRequest) {
   response.headers.set("Cache-Control","private, no-store");
   return response;
 }
-export const config={matcher:["/app/:path*","/onboarding","/reset-password"]};
+export const config={matcher:["/app/:path*","/demo/:path*","/onboarding","/reset-password"]};

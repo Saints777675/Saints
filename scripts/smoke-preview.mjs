@@ -13,8 +13,16 @@ if (!origin) {
       assert.equal(response.headers.get("x-content-type-options"), "nosniff");
       assert.match(await response.text(), /<meta name="robots" content="noindex, nofollow"\s*\/?\s*>/i);
     }],
-    ["/demo", response => assert.equal(response.status, 200)],
-    ["/login", response => assert.equal(response.status, 200)],
+    ["/demo", response => {
+      assert.equal(response.status, 307);
+      assert.equal(new URL(response.headers.get("location"), origin).pathname, "/login");
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+    }],
+    ["/login", response => {
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+      assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    }],
     ["/robots.txt", async response => {
       assert.equal(response.status, 200);
       assert.match(await response.text(), /^Disallow: \/\r?$/m);

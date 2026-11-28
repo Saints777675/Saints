@@ -1,44 +1,40 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-test("navegação, prévia local e avisos de acesso", async ({ page }) => {
+test("navegação, acesso privado e status dos recursos", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
   await page.goto("/");
   await page.getByRole("button",{name:"Rejeitar opcionais"}).click();
   await expect(page.getByRole("heading", {level: 1})).toContainText("Multiplique o potencial.");
-  const signup = page.getByRole("button", {name:"Começar gratuitamente"}).first();
+  const hero = page.locator(".hero-actions");
+  const signup = hero.getByRole("link", {name:"Criar conta"});
+  await expect(hero.getByRole("link", {name:"Entrar"})).toHaveAttribute("href","/login");
+  await expect(page.locator('a[href^="/demo"]')).toHaveCount(0);
+  await expect(page.getByRole("radiogroup", {name:"Vistas da demonstração"})).toHaveCount(0);
   await signup.click();
-  await expect(page.getByRole("dialog")).toContainText("cadastro está em preparação");
-  await page.keyboard.press("Escape");
-  await expect(signup).toBeFocused();
-  await signup.click();
-  await page.getByRole("dialog").getByRole("link", {name:"Explorar demonstração"}).click();
-  await expect(page).toHaveURL(/#plataforma$/);
-  const preview = page.getByRole("radiogroup", {name:"Vistas da demonstração"});
-  for (const name of ["CRM","Automações","Saints AI","Visão geral"]) {
-    await preview.getByText(name,{exact:true}).click();
-    await expect(preview.getByRole("radio",{name,exact:true})).toBeChecked();
-    await expect(page.locator(".preview-content:visible h3")).toHaveText(name);
-  }
+  await expect(page).toHaveURL(/\/register$/);
+  await page.goto("/");
   await page.getByText("Imobiliárias",{exact:true}).click();
   await expect(page.getByText(/imóveis visitados/)).toBeVisible();
   await page.getByText("Posso contratar um plano?",{exact:true}).click();
-  await expect(page.getByText(/A contratação e a cobrança/)).toBeVisible();
-  await page.getByRole("button",{name:"Status dos recursos"}).click();
-  await expect(page.getByRole("dialog")).toContainText("Contas, contratação e operações com dados reais estão em preparação.");
+  await expect(page.getByText(/^Os cinco planos apresentam/)).toBeVisible();
+  const status = page.getByRole("button",{name:"Status dos recursos"});
+  await status.click();
+  await expect(page.getByRole("dialog")).toContainText("Entre na sua conta para abrir o workspace.");
   await page.keyboard.press("Escape");
+  await expect(status).toBeFocused();
   await page.getByRole("link",{name:"Privacidade",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Privacidade"})).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test.describe("demonstração sem JavaScript", () => {
+test.describe("demonstração interna sem JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
   test("permite trocar a vista pelo teclado", async ({page}) => {
-    await page.goto("/");
+    await page.goto("/demo");
     const options = page.getByRole("radiogroup",{name:"Vistas da demonstração"});
     const overview = options.getByRole("radio",{name:"Visão geral"});
     await expect(overview).toBeChecked();

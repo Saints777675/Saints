@@ -6,4 +6,4 @@ export function generateMetadata(){
  const origin=siteOrigin();
  return {title:"Planos · Saints",description:"Compare os cinco planos ilustrativos da Saints.",robots:{index:canIndex(),follow:canIndex()},alternates:origin?{canonical:origin+"/pricing"}:undefined};
 }
-export default function Page(){return <PublicFrame title="Planos Saints"><PlanComparison/><div className="sa-links"><Link prefetch={false} href="/demo/plans">Ver exemplo no workspace</Link></div></PublicFrame>;}
+export default function Page(){return <PublicFrame title="Planos Saints"><PlanComparison/><div className="sa-links"><Link prefetch={false} href="/app/plans">Abrir planos no workspace</Link></div></PublicFrame>;}

@@ -41,8 +41,7 @@ test("rotas privadas exigem sessão e cadastro apresenta PF/PJ",async({page,requ
  await page.getByLabel("Tipo de conta").selectOption("PJ");
  await expect(page.getByLabel("Nome do responsável")).toBeVisible();
  await expect(page.getByLabel("CNPJ (opcional)")).toBeVisible();
- await page.getByRole("link",{name:"Explorar demonstração"}).click();
- await expect(page.getByRole("heading",{name:"Visão geral"})).toBeVisible();
+ await expect(page.locator('a[href^="/demo"]')).toHaveCount(0);
 });
 
 test("CRM gera prévia, salva oportunidade e altera etapa",async({page})=>{

@@ -1,22 +1,33 @@
 import { NextRequest,NextResponse } from "next/server";
-import { authClient,authEnabled } from "@/lib/auth";
+import { authClient } from "@/lib/auth";
+import { authConfiguration } from "@/config/environment";
 import { siteOrigin } from "@/config/site";
 import { configuredSocialProviders } from "@/features/account/social";
 
-export async function GET(request:NextRequest,{params}:{params:Promise<{provider:string}>}){
-  const {provider}=await params;
-  const origin=siteOrigin();
-  const allowed=configuredSocialProviders().find(option=>option.id===provider);
-  let target=new URL("/login?invalid=1",origin??request.url);
-  if(origin&&allowed&&authEnabled()){
-    const client=await authClient();
-    const {data,error}=await client.auth.signInWithOAuth({provider:allowed.id,options:{
-      redirectTo:new URL("/auth/confirm?flow=oauth",origin).href,skipBrowserRedirect:true,
-    }});
-    if(!error&&data.url)target=new URL(data.url);
+const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
+
+export async function POST(request: NextRequest, {params}: {params: Promise<{provider: string}>}) {
+  const origin = siteOrigin();
+  if (!origin || request.headers.get("origin") !== origin) {
+    return new NextResponse(null, {status: 403, headers});
   }
-  const response=NextResponse.redirect(target);
-  response.headers.set("Cache-Control","private, no-store");
-  response.headers.set("Referrer-Policy","no-referrer");
-  return response;
+
+  const {provider} = await params;
+  const allowed = configuredSocialProviders().find(option => option.id === provider);
+  const auth = authConfiguration();
+  const invalid = () => new NextResponse(null, {status: 503, headers});
+  if (!allowed || !auth) return invalid();
+
+  const client = await authClient();
+  const {data, error} = await client.auth.signInWithOAuth({
+    provider: allowed.id,
+    options: {
+      redirectTo: new URL("/auth/confirm?flow=oauth", origin).href,
+      skipBrowserRedirect: true,
+    },
+  });
+  if (error || !data.url) return invalid();
+  const target = new URL(data.url);
+  if (target.origin !== auth.provider || target.pathname !== "/auth/v1/authorize") return invalid();
+  return NextResponse.json({url: target.href}, {headers});
 }
