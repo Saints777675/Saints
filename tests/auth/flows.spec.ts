@@ -224,7 +224,7 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
   await expect(page.getByText("Uma revisão preventiva",{exact:true})).toBeVisible();
   await page.goto("/app");
   await expect(page.getByRole("link",{name:"Orçamento de manutenção"})).toHaveCount(0);
-  await page.goBack();
+  await page.goto(`/app/crm/${model.id}?organization=${organization}`);
   const navigation = page.getByRole("navigation", { name: "Seções do modelo" });
   await navigation.getByRole("link", { name: "Contatos" }).click();
   await expect(page.getByRole("heading", { name: "Contatos" })).toBeVisible();
