@@ -1,14 +1,13 @@
 "use server";
 import { z } from "zod";
 import { redirect } from "next/navigation";
-import { authClient, authEnabled, requireUser } from "@/lib/auth";
+import { authClient, authEnabled, requireUser, setSessionPersistence } from "@/lib/auth";
 import { siteOrigin } from "@/config/site";
 const email = z.email().max(254);
 const password = z.string().min(10).max(128);
 const short = z.string().trim().min(2).max(100);
 export async function submitAccount(mode:string,_state:string,form:FormData):Promise<string>{
   if(!authEnabled()) return "O acesso a contas está indisponível neste ambiente.";
-  const client=await authClient();
   const value=(key:string)=>String(form.get(key)??"");
   const address=value("email").trim();
   const pass=value("password");
@@ -16,19 +15,22 @@ export async function submitAccount(mode:string,_state:string,form:FormData):Pro
   if(mode!=="reset-password" && !email.safeParse(address).success) return "Confira o endereço de e-mail.";
   if(mode==="login"){
     if(!pass || pass.length>128) return "Confira suas credenciais.";
+    await setSessionPersistence(form.has("remember"));
+    const client=await authClient();
     const {error}=await client.auth.signInWithPassword({email:address,password:pass});
     if(error) return "Não foi possível entrar. Confira suas credenciais e a confirmação de e-mail.";
     redirect("/app");
   }
   if(mode==="forgot-password"){
     if(!site) return "O endereço de recuperação precisa ser configurado.";
+    const client=await authClient();
     const {error}=await client.auth.resetPasswordForEmail(address,{redirectTo:site+"/auth/confirm?flow=recovery"});
     if(error && error.status===429) return "Aguarde antes de tentar novamente.";
     return "Se o e-mail estiver cadastrado, confira as instruções na caixa de entrada.";
   }
   if(!password.safeParse(pass).success || value("confirm")!==pass) return "Use de 10 a 128 caracteres e confirme a mesma senha.";
   if(mode==="reset-password"){
-    await requireUser();
+    const {client}=await requireUser();
     const {error}=await client.auth.updateUser({password:pass});
     if(error) return "Solicite um novo link de recuperação ou escolha outra senha.";
     redirect("/app");
@@ -39,6 +41,8 @@ export async function submitAccount(mode:string,_state:string,form:FormData):Pro
   const company=value("company").trim(), alias=value("alias").trim(), cnpj=value("cnpj").replace(/[.\/-]/g,"");
   if(type==="PJ" && (!short.safeParse(company).success || alias.length>100 || (cnpj && !/^\d{14}$/.test(cnpj)))) return "Confira os dados da empresa.";
   if(!site) return "O endereço de confirmação precisa ser configurado.";
+  await setSessionPersistence(form.has("remember"));
+  const client=await authClient();
   const {error,data}=await client.auth.signUp({email:address,password:pass,options:{emailRedirectTo:site+"/auth/confirm",data:{
     full_name:value("name").trim(), account_type:type,terms_version:"minuta-1", ...(type==="PJ"?{company,alias,cnpj}:{})
   }}});
@@ -49,6 +53,7 @@ export async function signOut(){
   const {client}=await requireUser();
   const {error}=await client.auth.signOut({scope:"local"});
   if(error) throw new Error("Não foi possível encerrar a sessão.");
+  await setSessionPersistence(true);
   redirect("/login");
 }
 export async function saveWorkspace(_prior:string,form:FormData):Promise<string>{

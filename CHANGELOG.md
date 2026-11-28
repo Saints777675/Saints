@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-11-28 · Sessão e atalhos do workspace
+
+- Adicionada a opção de manter a sessão no navegador para cadastro, acesso por senha e login social. Usuários com sessão válida voltam ao workspace pela tela de login.
+- Os atalhos da Agenda de retornos e de Primeiros passos usam botões compactos, com áreas de toque preservadas em celulares.
+- Verificado o cadastro imediato quando o provedor retorna uma sessão sem confirmação. A ativação depende da política de autenticação configurada no Supabase.
+
 ## 2026-11-28 · Acesso privado da Saints
 
 - Encerrada a publicação da demonstração. A landing leva diretamente ao cadastro e ao login. As rotas de demonstração respondem com redirecionamento para o login fora do ambiente interno de testes.

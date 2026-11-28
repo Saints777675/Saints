@@ -11,7 +11,7 @@ async function link(request: APIRequestContext, email: string, expected: string)
   return "/auth/confirm?" + new URLSearchParams({ token_hash: data.hash, type: data.type });
 }
 
-async function register(page: Page, email: string, type: "PF" | "PJ", name: string) {
+async function register(page: Page, email: string, type: "PF" | "PJ", name: string, immediate = false) {
   await page.goto("/register");
   await page.getByLabel("Tipo de conta").selectOption(type);
   if (type === "PJ") await page.getByLabel("Nome da empresa").fill("Empresa de laboratório");
@@ -19,9 +19,9 @@ async function register(page: Page, email: string, type: "PF" | "PJ", name: stri
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(pass);
   await page.getByLabel("Confirme sua senha").fill(pass);
-  await page.getByRole("checkbox").check();
+  await page.getByRole("checkbox", {name:/Aceito os Termos de Uso/}).check();
   await page.getByRole("button", { name: "Criar conta" }).click();
-  await expect(page).toHaveURL(/\/verify-email$/);
+  await expect(page).toHaveURL(immediate ? /\/onboarding$/ : /\/verify-email$/);
 }
 
 async function createWorkspace(page: Page, name: string) {
@@ -32,12 +32,46 @@ async function createWorkspace(page: Page, name: string) {
   await expect(page.locator(".workspace-body header")).toContainText(name);
 }
 
-async function login(page: Page, email: string, password: string) {
+async function login(page: Page, email: string, password: string, remember = false) {
   await page.goto("/login");
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(password);
+  if (remember) await page.getByLabel("Manter conectado neste navegador").check();
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
 }
+
+test("cadastro imediato e opção de manter a sessão no navegador", async ({page, browser, request, baseURL}) => {
+  const email = "cadastro-direto@saints.example";
+  const toggle = (enabled: boolean) => request.post("http://127.0.0.1:3182/test/signup-auto-confirm", {data:{enabled}});
+  expect((await toggle(true)).ok()).toBeTruthy();
+  try {
+    await register(page, email, "PF", "Rafa Exemplo", true);
+    const messages = await request.get("http://127.0.0.1:3182/test/latest-email", {params:{address:email}});
+    expect(await messages.json()).toBeNull();
+    await createWorkspace(page, "Estúdio Exemplo");
+    const session = () => page.context().cookies().then(cookies => cookies.filter(cookie => /-auth-token(\.\d+)?$/.test(cookie.name)));
+    const browserCookies = await session();
+    expect(browserCookies.length).toBeGreaterThan(0);
+    expect(browserCookies.every(cookie => cookie.expires === -1 && cookie.httpOnly)).toBeTruthy();
+    await page.goto("/app/settings");
+    await page.getByRole("button", {name:"Sair"}).click();
+    await login(page, email, pass, true);
+    await expect(page).toHaveURL(/\/app$/);
+    const persisted = await session();
+    expect(persisted.length).toBeGreaterThan(0);
+    for (const cookie of persisted) {
+      expect(cookie.expires, cookie.name).toBeGreaterThan(Date.now() / 1000);
+      expect(cookie.httpOnly, cookie.name).toBe(true);
+    }
+    const reopened = await browser.newContext({baseURL, storageState:{cookies:persisted, origins:[]}});
+    try {
+      const next = await reopened.newPage();
+      await next.goto("/login");
+      await expect(next).toHaveURL(/\/app$/);
+      await expect(next.getByRole("heading", {name:"Olá, Rafa."})).toBeVisible();
+    } finally { await reopened.close(); }
+  } finally { await toggle(false); }
+});
 
 test("cadastro PF/PJ, confirmação e sessões de workspaces independentes", async ({ page, browser, request, baseURL }) => {
   const first = "pessoa@saints.example", second = "empresa@saints.example";
@@ -133,6 +167,7 @@ test("confirma via PKCE e renova a sessão no proxy", async ({ page, request, ba
   await expect(page.getByText("Perfil pessoal.", { exact: false })).toBeVisible();
   const renewed = await cookie();
   expect(renewed?.httpOnly).toBe(true);
+  expect(renewed?.expires).toBe(-1);
   expect(renewed?.value).not.toBe(original?.value);
   await createWorkspace(page, "Workspace de Eva");
   await expect(page.getByRole("heading", { name: "Olá, Eva." })).toBeVisible();
@@ -147,9 +182,14 @@ test("confirma via PKCE e renova a sessão no proxy", async ({ page, request, ba
 for(const provider of ["Google","GitHub"]){
   test("entra por "+provider+" no provedor simulado usando PKCE",async({page})=>{
     await page.goto("/login");
+    if (provider==="Google") await page.getByLabel("Manter conectado neste navegador").check();
     await page.getByRole("button",{name:"Continuar com "+provider}).click();
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByLabel("Seu nome")).toHaveValue("Prestador Exemplo");
+    const cookie = (await page.context().cookies()).find(item => /-auth-token(\.0)?$/.test(item.name));
+    expect(cookie?.httpOnly).toBe(true);
+    if (provider==="Google") expect(cookie?.expires).toBeGreaterThan(Date.now() / 1000);
+    else expect(cookie?.expires).toBe(-1);
   });
 }
 

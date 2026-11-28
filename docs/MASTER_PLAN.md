@@ -1,5 +1,7 @@
 # Saints · Entrega 0 — Auditoria e planejamento
 
+**Sessão e atalhos do workspace.** O fundador solicitou cadastro sem confirmação, entrada por Google, opção de continuar conectado e um link compartilhável. O workspace continua exigindo autenticação. A interface da Visão geral usa botões compactos na agenda e em Primeiros passos. As dependências do provedor estão no [roteiro de homologação](HOMOLOGACAO.md).
+
 **Acesso privado.** O fundador retirou a demonstração pública e pediu cadastro e login reais por e-mail e senha, Google e GitHub. O fluxo público vai ao login e cadastro. O material demonstrativo anterior fica disponível somente na configuração interna de testes. A ativação depende do projeto Saints, dos provedores OAuth e de um remetente transacional. [Configuração do acesso](HOMOLOGACAO.md)
 
 **CRM piloto.** O escopo de CRM Operacional, Acesso, Saints IA e Pagamentos orienta a evolução. O prompt Piloto do Primeiro Orçamento à Oferta define a prioridade desta entrega. O checkout local compilou antes da implementação. A comparação com `e0bae48` identificou 24 diferenças de conteúdo, incluindo regressões em testes e responsividade. A versão de entrega reaplicou o trabalho do CRM sobre `e0bae48` em uma cópia isolada e preservou os testes publicados de PKCE e as verificações responsivas. As divergências anteriores foram preservadas no backup local durante a sincronização do checkout principal.

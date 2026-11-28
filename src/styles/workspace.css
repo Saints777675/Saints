@@ -36,6 +36,9 @@
 .sa-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.sa-grid>.sa-card {margin:0}
 .sa-metrics strong {display:block;font-size:32px}.sa-metrics span,.sa-card small {color:var(--secondary)}
 .sa-list li {padding:9px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.sa-actions {display:flex;flex-wrap:wrap;gap:8px}
+.button.sa-compact-action {min-height:36px;padding:4px 12px;max-width:100%;font-size:13px;text-align:center;text-decoration:none;overflow-wrap:anywhere}
+@media (pointer:coarse) {.button.sa-compact-action {min-height:44px}}
 .sa-table {overflow:auto}.sa-table table {width:100%;text-align:left}.sa-table :is(th,td){padding:clamp(6px,2vw,12px);border-bottom:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
 .sa-table th {overflow-wrap:normal}
 .sa-deal {border-top:1px solid var(--border);padding:14px 0;overflow-wrap:anywhere}

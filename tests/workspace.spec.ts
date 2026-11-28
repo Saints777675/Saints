@@ -18,6 +18,10 @@ test("demonstração conecta oportunidade e retorno no celular, tablet e desktop
     await page.getByLabel("Próximo retorno").fill(workspaceDate());
     await page.getByRole("button",{name:"Salvar oportunidade"}).click();
     await page.goto("/demo");
+    const shortcut = page.getByRole("region",{name:"Primeiros passos"}).getByRole("link",{name:"Criar CRM"});
+    await expect(shortcut).toHaveCSS("text-decoration-line","none");
+    await shortcut.focus();
+    await expect(shortcut).toBeFocused();
     const group=page.getByRole("heading",{name:"Retornos de hoje"}).locator("..");
     await group.getByRole("link",{name:"Orçamento para manutenção"}).click();
     await expect(page.getByRole("heading",{name:"Orçamento para manutenção"})).toBeVisible();

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { AccountForm, SocialSignIn } from "./AccountForm";
+import { redirect } from "next/navigation";
+import { AccountForm } from "./AccountForm";
 import { PublicFrame } from "@/components/layout/PublicFrame";
-import { authEnabled, requireUser } from "@/lib/auth";
+import { authEnabled, loadIdentity, requireUser } from "@/lib/auth";
 import { configuredSocialProviders } from "./social";
 
 const titles = {
@@ -10,9 +11,11 @@ const titles = {
 } as const;
 export async function AccountPage({mode,searchParams}: {mode:keyof typeof titles; searchParams:Promise<{invalid?:string}>}){
   const enabled=authEnabled();
+  const canSignIn=mode==="login"||mode==="register";
+  if (canSignIn && await loadIdentity()) redirect("/app");
   if(mode==="reset-password" && enabled) await requireUser();
   const {invalid}=await searchParams;
-  const providers=enabled&&(mode==="login"||mode==="register")?configuredSocialProviders():[];
+  const providers=enabled&&canSignIn?configuredSocialProviders():[];
   return <PublicFrame title={titles[mode]}>
     {mode==="login" && invalid==="1"&&<p role="alert">O acesso social ficou indisponível. Tente novamente ou entre por e-mail.</p>}
     {mode==="forgot-password" && invalid==="1" && (
@@ -20,8 +23,7 @@ export async function AccountPage({mode,searchParams}: {mode:keyof typeof titles
     )}
     {mode==="verify-email" ?
       <p>{invalid?"O link expirou ou já foi utilizado. Abra o e-mail mais recente ou solicite recuperação.":"Confira a caixa de entrada e abra o link de confirmação para continuar."}</p> :
-      <AccountForm mode={mode} enabled={enabled}/>}
-    {providers.length>0&&<SocialSignIn providers={providers}/>}
+      <AccountForm mode={mode} enabled={enabled} providers={providers}/>}
     <div className="sa-links">
       {mode!=="login" && <Link prefetch={false} href="/login">Entrar</Link>}
       {mode==="login" && <><Link prefetch={false} href="/register">Criar conta</Link><Link prefetch={false} href="/forgot-password">Esqueci minha senha</Link></>}

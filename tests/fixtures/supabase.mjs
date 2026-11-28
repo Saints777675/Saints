@@ -12,6 +12,7 @@ const configurations = new Map();
 const opportunities = new Map();
 const offers = new Map();
 const followUps = new Map();
+let signupAutoConfirm = false;
 const key = randomBytes(32);
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
@@ -54,6 +55,10 @@ const server = createServer(async (request, response) => {
   const account = identity && identity.expires > Date.now() / 1000 ? identity.account : undefined;
   if (pathname === "/auth/v1/health") return send(response, 200, { ok: true });
   if (pathname === "/test/latest-email") return send(response, 200, emails.get(searchParams.get("address")) ?? null);
+  if (pathname === "/test/signup-auto-confirm" && method === "POST") {
+    signupAutoConfirm = (await read(request)).enabled === true;
+    return send(response, 204);
+  }
   if (pathname === "/test/revoke-sessions" && method === "POST") {
     const { email } = await read(request);
     const target = accounts.get(email);
@@ -84,8 +89,9 @@ const server = createServer(async (request, response) => {
       const { email, password, data, code_challenge } = await read(request);
       if (accounts.has(email)) return send(response, 422, { code: "user_already_exists" });
       const user = { id: randomUUID(), email, aud: "authenticated", role: "authenticated", created_at: new Date().toISOString(), user_metadata: data, app_metadata: { provider: "email" } };
-      const newAccount = { user, password, confirmed: false };
+      const newAccount = { user, password, confirmed: signupAutoConfirm };
       accounts.set(email, newAccount);
+      if (signupAutoConfirm) return send(response, 200, session(newAccount));
       deliver(newAccount, "signup", code_challenge);
       return send(response, 200, user);
     }

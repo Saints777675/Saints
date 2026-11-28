@@ -11,11 +11,14 @@ export function FollowUps({items,demo=false}:{items:FollowUp[];demo?:boolean}) {
       const entries=items.filter(item=>followUpGroup(item.next_contact,item.today)===group.key);
       return <section className="sa-card" key={group.key}><h3>{group.title}</h3>
         {entries.length?<ul className="sa-list">{entries.map(item=><li key={item.id}>
-          <Link className="button" prefetch={false} href={item.href}>{item.title}</Link>
+          <Link className="button secondary sa-compact-action" prefetch={false} href={item.href}>{item.title}</Link>
           <p>{item.contact}{item.workspace?" · "+item.workspace:""} · {displayDate(item.next_contact)}</p>
         </li>)}</ul>:<p>{group.empty}</p>}
       </section>;
     })}</div>
-    <div className="sa-links"><Link prefetch={false} href={demo?"/demo/crm/new":"/app/crm/new"}>{demo?"Experimentar no CRM":"Preparar um CRM para orçamentos"}</Link>{!demo&&<Link prefetch={false} href="/app/crm/saved">Abrir modelos salvos</Link>}</div>
+    <div className="sa-actions">
+      <Link className="button secondary sa-compact-action" prefetch={false} href={demo?"/demo/crm/new":"/app/crm/new"}>{demo?"Experimentar no CRM":"Preparar um CRM para orçamentos"}</Link>
+      {!demo&&<Link className="button secondary sa-compact-action" prefetch={false} href="/app/crm/saved">Abrir modelos salvos</Link>}
+    </div>
   </section>;
 }

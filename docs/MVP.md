@@ -1,5 +1,7 @@
 # Saints · MVP demonstrativo
 
+A suíte de autenticação exercitou o cadastro imediato com provedor simulado, a sessão que termina com o navegador e a sessão persistente, incluindo o retorno ao workspace e OAuth. Os atalhos da agenda e de Primeiros passos preservam navegação por teclado e áreas de toque. Cadastro sem confirmação e Google em ambiente real dependem das configurações do projeto Supabase.
+
 A demonstração pública foi encerrada. Landing, cadastro e login oferecem o acesso ao workspace privado. A suíte interna conserva os percursos anteriores por meio da configuração local de testes. A validação com parceiros exige uma conta real num Supabase Saints configurado.
 
 Na revisão de acesso privado, passaram lint, tipagem, build, 44 testes de navegador, 7 de autenticação com provedor simulado e 10 unitários. O PostgreSQL embarcado verificou os papéis e o acesso entre organizações. A verificação da versão compilada confirmou que `/demo` e `/app` redirecionam visitantes para login e que essas respostas dispensam cache. O OAuth recusou a inicialização por GET e por POST de outra origem.

@@ -1,5 +1,5 @@
 import { NextRequest,NextResponse } from "next/server";
-import { authClient } from "@/lib/auth";
+import { authClient, setSessionPersistence } from "@/lib/auth";
 import { authConfiguration } from "@/config/environment";
 import { siteOrigin } from "@/config/site";
 import { configuredSocialProviders } from "@/features/account/social";
@@ -18,6 +18,7 @@ export async function POST(request: NextRequest, {params}: {params: Promise<{pro
   const invalid = () => new NextResponse(null, {status: 503, headers});
   if (!allowed || !auth) return invalid();
 
+  await setSessionPersistence(request.nextUrl.searchParams.get("remember") === "1");
   const client = await authClient();
   const {data, error} = await client.auth.signInWithOAuth({
     provider: allowed.id,

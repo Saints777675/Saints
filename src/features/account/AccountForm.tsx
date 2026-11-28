@@ -2,11 +2,14 @@
 import {useActionState,useState} from "react";
 import {Button,Checkbox,Field} from "@/components/ui/controls";
 import {submitAccount,saveWorkspace} from "./actions";
-export function AccountForm({mode,enabled}:{mode:string;enabled:boolean}){
+type SocialProvider = {id: string; label: string};
+
+export function AccountForm({mode,enabled,providers}:{mode:string;enabled:boolean;providers:readonly SocialProvider[]}){
  const [type,setType]=useState("PF");
+ const [remember,setRemember]=useState(false);
  const [message,action,pending]=useActionState(submitAccount.bind(null,mode),"");
  const registration=mode==="register", reset=mode==="reset-password";
- return <form action={action} className="sa-form">
+ return <><form action={action} className="sa-form">
  {registration && <><label>Tipo de conta<select name="accountType" value={type} onChange={e=>setType(e.target.value)}><option>PF</option><option>PJ</option></select></label>
  <Field name="name" label={type==="PJ"?"Nome do responsável":"Nome completo"} help="" required maxLength={100}/>
  {type==="PJ" && <><Field name="company" label="Nome da empresa" help="" required maxLength={100}/><Field name="alias" label="Nome fantasia (opcional)" help="" maxLength={100}/><Field name="cnpj" label="CNPJ (opcional)" help="Cadastro sem verificação jurídica." maxLength={18}/></>}</>}
@@ -14,19 +17,21 @@ export function AccountForm({mode,enabled}:{mode:string;enabled:boolean}){
  {mode!=="forgot-password" && <Field name="password" label="Senha" help={registration || reset?"De 10 a 128 caracteres.":""} type="password" autoComplete={mode==="login"?"current-password":"new-password"} required/>}
  {(registration||reset) && <Field name="confirm" label="Confirme sua senha" help="" type="password" autoComplete="new-password" required/>}
  {registration && <Checkbox name="terms" required>Aceito os <a href="/terms" target="_blank" rel="noreferrer">Termos de Uso</a>.</Checkbox>}
+ {(registration||mode==="login") && <Checkbox name="remember" checked={remember} onChange={event=>setRemember(event.target.checked)}>Manter conectado neste navegador</Checkbox>}
  <p role="status">{message || (!enabled && "Contas indisponíveis neste ambiente.")}</p>
  <Button type="submit" disabled={!enabled||pending}>{pending?"Aguarde…":registration?"Criar conta":reset?"Alterar senha":mode==="login"?"Entrar":"Solicitar recuperação"}</Button>
- </form>;
+ </form>
+ {providers.length>0 && <SocialSignIn providers={providers} remember={remember}/>}</>;
 }
-export function SocialSignIn({providers}: {providers: readonly {id: string; label: string}[]}) {
+function SocialSignIn({providers,remember}: {providers: readonly SocialProvider[]; remember: boolean}) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
 
-  async function begin(provider: {id: string; label: string}) {
+  async function begin(provider: SocialProvider) {
     setPending(true);
     setMessage(`Conectando ao ${provider.label}…`);
     try {
-      const response = await fetch("/auth/social/" + provider.id, {
+      const response = await fetch("/auth/social/" + provider.id + (remember ? "?remember=1" : ""), {
         method: "POST", mode: "same-origin", referrerPolicy: "same-origin", redirect: "error",
       });
       if (!response.ok) throw new Error("OAuth indisponível");
