@@ -89,7 +89,7 @@ export function Crm({organizations=[],view}:{organizations?:Organization[];view?
  <div className="sa-row"><Button variant="secondary" onClick={()=>{setEditing(item);setRemoving("");}}>Editar</Button><Button variant="secondary" onClick={()=>setRemoving(item.id)}>Excluir</Button></div>
  {removing===item.id && <div className="sa-row"><Button onClick={()=>{setDeals(current=>current.filter(deal=>deal.id!==item.id));if(editing?.id===item.id)setEditing(null);setRemoving("");setMessage("Oportunidade excluída.");}}>Confirmar exclusão</Button><Button variant="secondary" onClick={()=>setRemoving("")}>Manter</Button></div>}
  {item.history.length>0 && <details><summary>Histórico</summary><ul>{item.history.map((line,i)=><li key={i}>{line}</li>)}</ul></details>}</article>)}</section>)}</div>
- <section className="sa-card"><h2>Contatos e empresas</h2><div className="sa-table"><table><thead><tr><th>Contato</th><th>Empresa</th><th>Oportunidade</th></tr></thead><tbody>
+ <section className="sa-card"><h2 id="crm-contacts">Contatos e empresas</h2><div className="sa-table" role="region" aria-labelledby="crm-contacts" tabIndex={0}><table><thead><tr><th scope="col">Contato</th><th scope="col">Empresa</th><th scope="col">Oportunidade</th></tr></thead><tbody>
  {filtered.map(item=><tr key={item.id}><td>{item.contact||"—"}</td><td>{item.company||"—"}</td><td>{item.title}</td></tr>)}
  </tbody></table></div></section>
  </>;

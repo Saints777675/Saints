@@ -25,8 +25,9 @@ A configuração de contas e e-mails exige um projeto Saints. As políticas são
 ## Verificação local
 
 - `pnpm lint`, `pnpm typecheck` e `pnpm build` passaram.
-- `pnpm test --reporter=line` passou com 36 testes em Chrome, Edge, Firefox e WebKit no Windows. A suíte cobre proteção de rotas sem sessão, PF/PJ, CRM, assistente, operações, políticas, consentimento e navegação pelo teclado na prévia da landing com JavaScript desativado. O axe retornou zero violações nos cenários automatizados cobertos.
+- `pnpm test --reporter=line` passou com 40 testes em Chrome, Edge, Firefox e WebKit no Windows. A suíte cobre proteção de rotas sem sessão, PF/PJ, CRM, assistente, operações, políticas, consentimento e navegação pelo teclado na prévia da landing com JavaScript desativado. O axe retornou zero violações nos cenários automatizados cobertos.
 - A revisão visual pelo Chromium verificou a landing e o workspace nas larguras de 390 e 1440 px, sem overflow horizontal.
+- A landing foi verificada entre 320 e 2560 px. CRM, configurações e planos passaram em 320, 768, 1440 e 2560 px. A emulação de Pixel 7, iPhone 13 e iPad de 7ª geração verificou a landing, o foco por toque e o formulário de prévia do CRM. A verificação em aparelhos físicos permanece pendente.
 - `pnpm test:db` aplica as quatro migrations em PostgreSQL embarcado. Verifica provisionamento de organizações existentes, leitura e escrita isoladas, papel `viewer`, acesso anônimo, limites de configuração e revisões concorrentes.
 - `pnpm test:auth` inicia um provedor simulado em loopback. A suíte cobre cadastro PF/PJ, confirmação por token e por código PKCE, renovação e revogação da sessão, onboarding, recuperação, logout, feedback, CRM persistido e assistente privada. As verificações incluem origem inválida, payload excessivo e revisão desatualizada.
 - `pnpm test:unit` passou com oito testes de templates de CRM, ambiente e simulações.
@@ -35,7 +36,7 @@ A configuração de contas e e-mails exige um projeto Saints. As políticas são
 
 Em uma navegação local por página no Chromium, com viewport de 390 × 844 e sem limitação de rede, o LCP ficou em 1.312 ms na landing, 216 ms no workspace e 1.608 ms no CRM. As três páginas renderizaram sem overflow horizontal nessa medição. [Workspace desktop](design/workspace-1440.png) · [Workspace mobile](design/workspace-390.png)
 
-O WebP para telas de até 560 px tem 9.198 bytes. A imagem principal tem 27.626 bytes. Os dois arquivos de fonte passaram de 140.700 para 52.528 bytes. Em 28 de novembro, o Lighthouse 13.6.0 em modo móvel na prévia de produção local registrou 96 em performance, 100 em acessibilidade e boas práticas, LCP de 2,56 s, TBT de 103 ms e CLS de 0. O SEO da prévia marcou 66 com indexação desabilitada. A meta de 90 em performance foi atendida nessa medição de laboratório.
+O WebP de 9.198 bytes atende às telas de até 560 px e até 820 px com densidade de até 1,5 dppx. A imagem principal tem 27.626 bytes. Os dois arquivos de fonte passaram de 140.700 para 52.528 bytes. Na revisão responsiva de 28 de novembro, o Lighthouse 13.6.0 em modo móvel na prévia de produção local registrou 96 em performance e 100 em acessibilidade, LCP de 2,57 s, TBT de 109 ms e CLS de 0. A meta de 90 em performance foi atendida nessa medição de laboratório. Na aferição anterior, boas práticas marcou 100 e SEO marcou 66 com indexação desabilitada.
 
 O pipeline de qualidade também passou no GitHub Actions para o commit inicial da V2.1. [Execução da V2.1](https://github.com/Saints777675/Saints/actions/runs/46158760370)
 

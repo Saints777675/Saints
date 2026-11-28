@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-11-28 · Responsividade da prévia
+
+- Ajustados o espaço útil em tablets, a altura dos menus em telas baixas e o acesso por toque aos controles.
+- Formulários usam texto de pelo menos 16 px em telas de toque. A tabela de contatos do CRM pode receber foco por teclado.
+- A landing usa o WebP de 9.198 bytes também em tablets de baixa densidade até 820 px.
+- A suíte de navegador passou com 40 cenários. Emulação de Pixel, iPhone e iPad verificou toque, campos e prévia do CRM.
+
 ## 2026-11-28 · Preparação de homologação V2.1
 
 - Corrigida a política de referência do callback de autenticação e o retorno de links vencidos de recuperação.

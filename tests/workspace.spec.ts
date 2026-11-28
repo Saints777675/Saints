@@ -87,3 +87,29 @@ test("políticas públicas, consentimento e acessibilidade do workspace",async({
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
  if(info.project.name==="Chrome") expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
 });
+
+test("workspace reflow em celular, tablet e monitor ultrawide", async ({ page }) => {
+  for (const width of [320, 768, 1440, 2560]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const route of ["/demo/crm", "/demo/settings", "/pricing"]) {
+      await page.goto(route);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  }
+
+  await page.setViewportSize({ width: 320, height: 360 });
+  await page.goto("/demo/crm");
+  const menu = page.locator(".workspace-mobile-menu summary");
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  const mobileNav = page.getByRole("navigation", { name: "Workspace móvel" });
+  await expect(mobileNav).toBeVisible();
+  const box = await mobileNav.boundingBox();
+  expect(box?.height).toBeLessThan(245);
+  await mobileNav.getByRole("link", { name: "Ajuda" }).focus();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await expect(mobileNav).toBeHidden();
+  await expect(page.getByRole("region", { name: "Contatos e empresas" })).toHaveAttribute("tabindex", "0");
+});

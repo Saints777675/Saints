@@ -43,7 +43,7 @@ export default function Home(){
         <div className="hero-actions"><NoticeButton notice="signup" className="button primary">Começar gratuitamente <ArrowRight size={16}/></NoticeButton>
         <a href="#plataforma" className="button secondary"><CirclePlay size={16}/>Explorar demonstração</a></div></div>
         <div className="orbit-stage"><picture>
-          <source media="(max-width: 560px)" srcSet="/graphics/orbita-mobile.webp"/>
+          <source media="(max-width: 560px), (max-width: 820px) and (max-resolution: 1.5dppx)" srcSet="/graphics/orbita-mobile.webp"/>
           <Image src="/graphics/orbita.webp" alt="" width={1000} height={667} unoptimized loading="eager" fetchPriority="high"/>
         </picture></div>
       </section>

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { brand } from "@/config/brand";
 import "@/styles/foundation.css";
@@ -23,6 +23,7 @@ export const metadata: Metadata = {
   description: "Atendimento, vendas, CRM e automações inteligentes em uma única plataforma. Explore a demonstração da Saints.",
   robots: { index: false, follow: false },
 };
+export const viewport: Viewport = { themeColor: palette.bg, colorScheme: "dark" };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="pt-BR" style={colors} className={`${geistSans.variable} ${geistMono.variable}`}><body>{children}</body></html>;
 }
