@@ -6,10 +6,10 @@ export const policies={
   ["Assinaturas","Os preços apresentados são ilustrativos. A contratação depende de condições futuras publicadas antes da abertura de vendas."],
  ]},
  privacy:{title:"Privacidade",sections:[
-  ["Dados e finalidades","Em um ambiente configurado, a conta usa e-mail, nome e dados opcionais de empresa para cadastro e perfil. O workspace usa nome, segmento e objetivo. Se você enviar feedback, registramos a categoria, o comentário e a avaliação opcional no workspace. O provedor de autenticação processa credenciais e sessões. A demonstração usa exemplos e o navegador guarda preferências de cookies."],
+  ["Dados e finalidades","Em um ambiente configurado, a conta usa e-mail, nome e dados de empresa informados no cadastro, incluindo nome fantasia e CNPJ opcionais. O workspace usa nome, segmento e objetivo. A Saints guarda os modelos de CRM que você confirma e o feedback que você envia, com o comentário e a avaliação opcional. O provedor de autenticação processa credenciais e sessões. O navegador guarda as preferências de cookies."],
   ["Operadores e bases de tratamento","A identificação do controlador, a relação de operadores, as bases legais, os prazos de retenção e eventuais transferências internacionais serão definidos antes do lançamento comercial. O ambiente depende da configuração do Supabase para autenticação e banco."],
   ["Direitos e segurança","O titular pode solicitar informações, correções, exclusão e outros direitos aplicáveis. O canal oficial e os prazos serão publicados antes do lançamento. A aplicação usa controles de sessão e políticas de acesso por registro."],
-  ["Assistente","Na versão demonstrativa, o chat usa uma base de respostas local. Use apenas exemplos fictícios nas ferramentas de demonstração."],
+  ["Assistente","O chat público usa uma base de respostas no navegador. No workspace, as perguntas são processadas pelo servidor da Saints com a mesma base. Nesta versão, o histórico fica na sessão da página e as perguntas ficam fora dos logs estruturados da API. Use apenas exemplos fictícios nas ferramentas de demonstração."],
  ]},
  cookies:{title:"Cookies",sections:[
   ["Armazenamento essencial","A plataforma usa armazenamento local para lembrar preferências de consentimento. Em ambiente autenticado, os cookies de sessão mantêm o acesso durante a validade da sessão."],
@@ -25,7 +25,7 @@ export const policies={
   ["Restrições","É vedado acessar contas de terceiros sem autorização, enviar conteúdo abusivo ou utilizar a plataforma para atividades ilícitas."],
  ]},
  security:{title:"Segurança",sections:[
-  ["Proteção do workspace","A sessão é validada no servidor. As políticas de acesso no banco limitam os registros ao proprietário do workspace. A demonstração usa dados fictícios e interações locais."],
+  ["Proteção do workspace","A sessão é validada no servidor. O acesso aos modelos de CRM depende da associação e do papel da conta na organização, com políticas aplicadas também pelo banco. A demonstração usa dados fictícios e interações locais."],
   ["Comunicação de incidentes","O canal oficial de segurança será publicado antes do lançamento comercial. Evite compartilhar credenciais ou dados pessoais em comentários públicos."],
  ]},
 } as const;

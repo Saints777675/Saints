@@ -12,6 +12,9 @@ export async function AccountPage({mode,searchParams}: {mode:keyof typeof titles
   if(mode==="reset-password" && enabled) await requireUser();
   const {invalid}=await searchParams;
   return <PublicFrame title={titles[mode]}>
+    {mode==="forgot-password" && invalid==="1" && (
+      <p role="alert">O link de recuperação expirou ou já foi utilizado. Solicite um novo link abaixo.</p>
+    )}
     {mode==="verify-email" ?
       <p>{invalid?"O link expirou ou já foi utilizado. Abra o e-mail mais recente ou solicite recuperação.":"Confira a caixa de entrada e abra o link de confirmação para continuar."}</p> :
       <AccountForm mode={mode} enabled={enabled}/>}

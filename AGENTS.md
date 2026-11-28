@@ -25,6 +25,7 @@ Antes de alterar o projeto, consulte o [Master Prompt V2.0](docs/MASTER_PROMPT_V
 - Identifique demonstrações e dados fictícios na interface. Pagamentos, envios de mensagens e automações operacionais dependem de escopo e autorização próprios. Quando houver persistência, valide associação à organização no servidor, aplique RLS e teste o isolamento entre organizações.
 - Execute os testes pertinentes à mudança. Para UI, inclua tipos, lint, build, inspeção renderizada, teclado, responsividade e revisão visual. Registre comandos, resultados, limitações, decisões e pendências. Diferencie métricas de laboratório e de uso real.
 - Atualize a documentação que orienta o trabalho e o [histórico de mudanças](CHANGELOG.md) a cada entrega. Consulte a skill pelo conteúdo antes de atribuir a ela qualquer trabalho.
+- Use somente as [skills da Saints](.agents/skills/) pertinentes à mudança. A V2.0 e a V2.1 são critérios integrais de aceite para o escopo em andamento.
 
 ## Smart Router
 

@@ -35,7 +35,7 @@ test("layout, movimento reduzido e acessibilidade",async({page},info)=>{
     await page.setViewportSize({width,height:900});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(info.project.name==="Chrome" && [390,1440].includes(width)){
-      await page.screenshot({path:"docs/design/fundacao-"+width+".png",fullPage:true});
+      await page.screenshot({path:info.outputPath(`fundacao-${width}.png`),fullPage:true});
       expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
     }
   }

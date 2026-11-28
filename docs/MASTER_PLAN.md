@@ -11,6 +11,8 @@
 
 As decisões, rotas, segurança e recuperação estão em [Arquitetura do backend](BACKEND_ARCHITECTURE.md). As evidências e limitações ficam no [relatório do MVP](MVP.md).
 
+Na revisão de homologação, a consulta ao Figma confirmou a existência de uma página no arquivo. O limite de chamadas do plano Starter interrompeu a inspeção de componentes, tokens e protótipos. O Design System local permanece como referência para a implementação. As cinco skills prioritárias da V2.0 estão em [`.agents/skills`](../.agents/skills/). O Supabase conectado ainda não listou um projeto Saints.
+
 **Entrega 2.** O fundador autorizou a landing page local em 27 de novembro de 2026. A execução e os resultados estão no [relatório da landing page](LANDING_PAGE.md).
 
 **Entregas 3 a 9.** O fundador autorizou o avanço contínuo das entregas locais. O estado da implementação, a configuração do ambiente e as evidências ficam em [MVP e autenticação](MVP.md).

@@ -4,12 +4,14 @@ const provider = "http://127.0.0.1:3182";
 const site = "http://127.0.0.1:3183";
 export default defineConfig({
   testDir: "./tests/auth",
+  outputDir: "test-results/auth",
   workers: 1,
   timeout: 60_000,
   use: { baseURL: site, channel: "chromium" },
   webServer: [
     { command: "node tests/fixtures/supabase.mjs", url: provider + "/auth/v1/health" },
     { command: "pnpm dev --port 3183", url: site + "/login", timeout: 120_000, env: {
+      SAINTS_AUTH_TEST: "1",
       SITE_URL: site,
       SITE_ENVIRONMENT: "local",
       SITE_INDEXING_ENABLED: "false",

@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  distDir: process.env.SAINTS_AUTH_TEST === "1" ? ".next-auth" : ".next",
   poweredByHeader: false,
   devIndicators: false,
   turbopack: { root: process.cwd() },
@@ -9,7 +10,10 @@ const config: NextConfig = {
       {key:"Referrer-Policy",value:"strict-origin-when-cross-origin"},
       {key:"Content-Security-Policy",value:"frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"},
       {key:"Permissions-Policy",value:"camera=(), microphone=(), geolocation=()"},
-    ]}];
+    ]},{
+      source:"/auth/confirm",
+      headers:[{key:"Referrer-Policy",value:"no-referrer"}],
+    }];
   },
 };
 export default config;

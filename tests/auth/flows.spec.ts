@@ -99,6 +99,7 @@ test("recuperação de senha aceita link único e permite novo login", async ({ 
   await expect(page).toHaveURL(/\/app$/);
 
   await page.goto(recovery);
+  await expect(page).toHaveURL(/\/forgot-password\?invalid=1$/);
   await expect(page.getByText(/expirou ou já foi utilizado/)).toBeVisible();
   await page.goto("/app/settings");
   await page.getByRole("button", { name: "Sair" }).click();
@@ -108,6 +109,39 @@ test("recuperação de senha aceita link único e permite novo login", async ({ 
   await login(page, email, newPass);
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("heading", { name: "Olá, Carla." })).toBeVisible();
+});
+
+test("confirma via PKCE e renova a sessão no proxy", async ({ page, request, baseURL }) => {
+  const email = "pkce@saints.example";
+  await register(page, email, "PF", "Eva Exemplo");
+  const message = await request.get("http://127.0.0.1:3182/test/latest-email", { params: { address: email } });
+  const { code } = await message.json();
+  expect(code).toBeTruthy();
+  const callback = "/auth/confirm?" + new URLSearchParams({ code });
+
+  const outsideBrowser = await request.get(callback, { maxRedirects: 0 });
+  expect(new URL(outsideBrowser.headers().location).pathname).toBe("/verify-email");
+  const confirmation = await page.request.get(callback, { maxRedirects: 0 });
+  expect(confirmation.headers().location).toBe(baseURL + "/onboarding");
+  expect(confirmation.headers()["cache-control"]).toBe("private, no-store");
+  expect(confirmation.headers()["referrer-policy"]).toBe("no-referrer");
+
+  const cookie = async () => (await page.context().cookies()).find(item => item.name.endsWith("-auth-token"));
+  const original = await cookie();
+  expect(original?.httpOnly).toBe(true);
+  await page.goto("/onboarding");
+  await expect(page.getByText("Perfil pessoal.", { exact: false })).toBeVisible();
+  const renewed = await cookie();
+  expect(renewed?.httpOnly).toBe(true);
+  expect(renewed?.value).not.toBe(original?.value);
+  await createWorkspace(page, "Workspace de Eva");
+  await expect(page.getByRole("heading", { name: "Olá, Eva." })).toBeVisible();
+  const reused = await page.request.get(callback, { maxRedirects: 0 });
+  expect(new URL(reused.headers().location).pathname).toBe("/verify-email");
+  const revoked = await request.post("http://127.0.0.1:3182/test/revoke-sessions", { data: { email } });
+  expect(revoked.status()).toBe(204);
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ page, request, baseURL }) => {

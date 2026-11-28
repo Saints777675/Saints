@@ -36,7 +36,9 @@
     "playwright.config.ts",
     "playwright.auth.config.ts",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next-auth/types/**/*.ts",
+    ".next-auth/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

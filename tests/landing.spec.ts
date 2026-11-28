@@ -58,7 +58,7 @@ test("menu móvel, largura e contraste",async({page},info)=>{
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(info.project.name==="Chrome" && [390,1440].includes(width)){
       await expect.poll(() => page.locator(".orbit-stage img").evaluate(image => (image as HTMLImageElement).currentSrc)).toContain(width===390?"orbita-mobile.webp":"orbita.webp");
-      await page.screenshot({path:"docs/design/landing-"+width+".png"});
+      await page.screenshot({path:info.outputPath(`landing-${width}.png`)});
       expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
     }
   }

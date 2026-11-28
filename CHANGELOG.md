@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-11-28 · Preparação de homologação V2.1
+
+- Corrigida a política de referência do callback de autenticação e o retorno de links vencidos de recuperação.
+- Adicionados testes para PKCE, renovação e revogação da sessão. A suíte autenticada roda em paralelo com a prévia do desenvolvedor.
+- As capturas automatizadas ficam nos resultados de teste, preservando as capturas de referência da documentação.
+- Incluídas as cinco skills prioritárias da Saints e atualizado o escopo das minutas de privacidade e segurança.
+
 ## 2026-11-28 · MVP V2.1
 
 - Aplicada a precedência dos Master Prompts V2.0 e V2.1. Registrados os contratos de API, as decisões arquiteturais e as condições de homologação.

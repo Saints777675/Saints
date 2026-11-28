@@ -28,7 +28,7 @@ A configuração de contas e e-mails exige um projeto Saints. As políticas são
 - `pnpm test --reporter=line` passou com 36 testes em Chrome, Edge, Firefox e WebKit no Windows. A suíte cobre proteção de rotas sem sessão, PF/PJ, CRM, assistente, operações, políticas, consentimento e navegação pelo teclado na prévia da landing com JavaScript desativado. O axe retornou zero violações nos cenários automatizados cobertos.
 - A revisão visual pelo Chromium verificou a landing e o workspace nas larguras de 390 e 1440 px, sem overflow horizontal.
 - `pnpm test:db` aplica as quatro migrations em PostgreSQL embarcado. Verifica provisionamento de organizações existentes, leitura e escrita isoladas, papel `viewer`, acesso anônimo, limites de configuração e revisões concorrentes.
-- `pnpm test:auth` inicia um provedor simulado em loopback. A suíte cobre cadastro PF/PJ, confirmação, isolamento de sessões, onboarding, recuperação, logout, feedback, CRM persistido e assistente privada. As verificações incluem origem inválida, payload excessivo e revisão desatualizada.
+- `pnpm test:auth` inicia um provedor simulado em loopback. A suíte cobre cadastro PF/PJ, confirmação por token e por código PKCE, renovação e revogação da sessão, onboarding, recuperação, logout, feedback, CRM persistido e assistente privada. As verificações incluem origem inválida, payload excessivo e revisão desatualizada.
 - `pnpm test:unit` passou com oito testes de templates de CRM, ambiente e simulações.
 - `pnpm smoke:preview` passou nas seis verificações HTTP da prévia de produção local, incluindo `/healthz`, rastreamento desativado e redirecionamento anônimo de `/app`.
 - `pnpm audit --prod` retornou zero vulnerabilidades conhecidas no catálogo consultado.
@@ -37,6 +37,6 @@ Em uma navegação local por página no Chromium, com viewport de 390 × 844 e s
 
 O WebP para telas de até 560 px tem 9.198 bytes. A imagem principal tem 27.626 bytes. Os dois arquivos de fonte passaram de 140.700 para 52.528 bytes. Em 28 de novembro, o Lighthouse 13.6.0 em modo móvel na prévia de produção local registrou 96 em performance, 100 em acessibilidade e boas práticas, LCP de 2,56 s, TBT de 103 ms e CLS de 0. O SEO da prévia marcou 66 com indexação desabilitada. A meta de 90 em performance foi atendida nessa medição de laboratório.
 
-O pipeline de qualidade está definido para GitHub Actions. Os comandos foram executados localmente. A execução no GitHub depende de um repositório configurado. [Workflow](../.github/workflows/quality.yml)
+O pipeline de qualidade também passou no GitHub Actions para o commit inicial da V2.1. [Execução da V2.1](https://github.com/Saints777675/Saints/actions/runs/46158760370)
 
 O conector não identificou um projeto Saints. Cadastro real, entrega de e-mail, renovação de sessão e aplicação das migrations no Supabase dependem desse ambiente. A avaliação de performance em campo aguarda tráfego real.
