@@ -1,0 +1,46 @@
+# Histórico de mudanças
+
+## 2026-11-28 · MVP V2.1
+
+- Aplicada a precedência dos Master Prompts V2.0 e V2.1. Registrados os contratos de API, as decisões arquiteturais e as condições de homologação.
+- Adicionadas rotas públicas independentes, navegação agrupada no workspace e subpáginas de módulos com conteúdo próprio.
+- Acrescentadas migrations de organizações e CRM com papéis por associação, RLS e controle de revisão. A área privada salva, lista, edita e exclui modelos conforme a permissão.
+- A Saints AI privada usa uma API autenticada com respostas da base local. As operações usam simulações com condições, prévia e histórico local.
+- Reduzido o peso das fontes Geist com subconjuntos latinos. Incluídos testes de integração do CRM, contratos de API, isolamento e concorrência.
+
+## 2026-11-27 · Preparação de homologação
+
+- Adicionados perfis de ambiente, verificação de configuração e checagem HTTP da prévia.
+- Restringida a configuração pública a chaves de baixo privilégio e os cookies de autenticação a acesso pelo servidor. A indexação pública exige ativação explícita no perfil de produção.
+- Convertida a prévia de plataforma da landing para controles nativos que funcionam com JavaScript desativado.
+
+## 2026-11-27 · Validação do MVP
+
+- Acrescentados testes de conta com provedor local simulado, cobertura do esquema de CRM e pipeline de qualidade para GitHub Actions.
+- Adicionados o registro de feedback no workspace autenticado e as políticas de acesso correspondentes. A demonstração apresenta uma prévia.
+- Separados os estilos da landing dos estilos do workspace, retirado o pré-carregamento da fonte monoespaçada e adicionado um WebP menor para o hero em telas estreitas.
+
+## 2026-11-27 · Entregas 3 a 9
+
+- Fluxos de conta PF/PJ, verificação, recuperação, workspace protegido e onboarding preparados para Supabase Auth.
+- Workspace público com CRM por templates, Saints AI e operações demonstrativas. Incluídos planos, configurações e prévia de feedback.
+- Páginas de políticas em minuta, preferências de cookies e metadados condicionados ao domínio do ambiente.
+- Migration de workspace por proprietário, suíte de isolamento PostgreSQL e testes de navegação, simulação e consentimento.
+
+## 2026-11-27 · Entrega 2
+
+- Criada a landing page local, com hero Órbita, navegação responsiva, demonstração interativa e conteúdo institucional. A bancada passou a responder em `/design-system`.
+- Incluídos avisos de acesso e políticas, além de preços marcados como ilustrativos.
+- Registrado o protocolo de eficiência e economia de tokens no `AGENTS.md`.
+
+## 2026-11-27 · Entrega 1
+
+- Implementada e validada a fundação visual. A documentação do Design System inclui decisões, medidas e capturas.
+- Instalado o Smart Router por usuário, com seleção por complexidade, anúncio de troca, testes simulados e métricas do CLI. Duas seleções reais em modo leitura utilizaram Luna e Sol.
+- O serviço de provisionamento local do sandbox não respondeu ao teste independente de validação. O roteador interrompe esse fluxo e conserva o trabalho para revisão.
+
+## 2026-11-27 · Entrega 0
+
+- Preservada a íntegra do Master Prompt definitivo v1.0 e registradas as regras de trabalho dos agentes.
+- Documentados o estado do projeto, o acesso aos conectores, a leitura da referência visual e as medições de contraste.
+- Submetido o [plano da Entrega 1](docs/MASTER_PLAN.md) para aprovação do fundador.

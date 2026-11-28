@@ -1,0 +1,49 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { createServerClient } from "@supabase/ssr";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { authConfiguration } from "@/config/environment";
+import { supabaseFetch } from "@/lib/supabase-fetch";
+
+export function authEnabled() {
+  return Boolean(authConfiguration());
+}
+export async function authClient() {
+  const config = authConfiguration();
+  if (!config) throw new Error("A configuração de autenticação está indisponível.");
+  const jar = await cookies();
+  return createServerClient(config.provider, config.key, {
+    global: {fetch:supabaseFetch},
+    cookieOptions: config.cookieOptions,
+    cookies: {
+      getAll: () => jar.getAll(),
+      setAll(values) {
+        try { for (const {name,value,options} of values) jar.set(name,value,options); }
+        catch { /* Server Components read the session refreshed by proxy. */ }
+      },
+    },
+  });
+}
+export const loadIdentity = cache(async function loadIdentity(){
+  if (!authEnabled()) return null;
+  const client = await authClient();
+  const {data:{user},error} = await client.auth.getUser();
+  return error || !user ? null : {client,user};
+});
+
+export const requireUser = cache(async function requireUser(){
+  const identity = await loadIdentity();
+  if(!identity) redirect("/login");
+  return identity;
+});
+
+export const loadWorkspace = cache(async function loadWorkspace() {
+  const { client, user } = await requireUser();
+  const { data, error } = await client
+    .from("personal_workspaces")
+    .select("name,display_name,segment,objective")
+    .eq("owner_id", user.id)
+    .maybeSingle();
+  return { client, user, workspace: data, error };
+});

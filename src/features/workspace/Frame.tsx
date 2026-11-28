@@ -1,0 +1,20 @@
+import Link from "next/link";
+import "@/styles/workspace.css";
+import { Signature } from "@/components/layout/Signature";
+import { WorkspaceNav,WorkspaceBreadcrumbs } from "./WorkspaceNav";
+import type {ReactNode} from "react";
+
+export function WorkspaceFrame({children,demo,name,displayName}:{children:ReactNode;demo:boolean;name:string;displayName?:string}){
+ const base=demo?"/demo":"/app";
+ return <div className="workspace">
+  <a className="skip" href="#workspace-content">Ir para o conteúdo</a>
+  <aside>
+    <Link prefetch={false} href="/" aria-label="Saints, início"><Signature/></Link>
+    <WorkspaceNav base={base}/>
+  </aside>
+  <div className="workspace-body">
+   <header><div><span>Workspace</span><strong>{name}</strong><WorkspaceBreadcrumbs base={base}/></div>{displayName && <Link prefetch={false} href="/app/settings" title="Configurações de conta" aria-label="Configurações de conta" className="avatar">{Array.from(displayName.trim())[0]?.toUpperCase()}</Link>}</header>
+   <main id="workspace-content"><p className="workspace-state">{demo?"Demonstração pública · Dados fictícios":"Workspace privado · Módulos com dados demonstrativos"}</p>{children}</main>
+  </div>
+ </div>;
+}

@@ -1,0 +1,56 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useRef } from "react";
+import { Bot, CircleHelp, ClipboardList, Columns3, CreditCard, Gauge, Headphones, MessageSquare, Settings, TrendingUp, Workflow } from "lucide-react";
+import { childrenBySection,tools } from "./catalog";
+
+const groups=[["Plataforma",[0,1,2,3]],["Operações",[4,5,6]],["Workspace",[7,8]],["Suporte",[9,10]]] as const;
+const icons=[Gauge,Bot,Columns3,Workflow,Headphones,TrendingUp,ClipboardList,CreditCard,Settings,MessageSquare,CircleHelp] as const;
+
+function Menu({base,label,close,pathname}:{base:string;label:string;close?:()=>void;pathname:string}){
+  return <nav aria-label={label}>
+    {groups.map(([title,indexes])=><div className="workspace-nav-group" key={title}>
+      <p>{title}</p>
+      {indexes.map(index=>{
+        const [text,section]=tools[index];
+        const href=section?base+"/"+section:base;
+        const Icon=icons[index], active=pathname===href || (Boolean(section)&&pathname.startsWith(href+"/"));
+        const subsections=childrenBySection[section as keyof typeof childrenBySection];
+        return <div key={href} className={active?"workspace-nav-active":undefined}>
+          <Link prefetch={false} href={href} aria-current={pathname===href?"page":undefined} onClick={close}><Icon size={16} aria-hidden="true"/>{text}</Link>
+          {active && subsections && <ul className="workspace-subnav">{subsections.filter(([,route])=>base!=="/demo"||route!=="saved").map(([name,route])=>{
+            const child=href+"/"+route;
+            return <li key={child}><Link prefetch={false} href={child} aria-current={pathname===child?"page":undefined} onClick={close}>{name}</Link></li>;
+          })}</ul>}
+        </div>;
+      })}
+    </div>)}
+  </nav>;
+}
+
+export function WorkspaceNav({base}:{base:string}){
+  const pathname=usePathname(), mobile=useRef<HTMLDetailsElement>(null);
+  return <>
+    <details open className="workspace-menu"><summary>Menu do workspace</summary><Menu base={base} label="Workspace" pathname={pathname}/></details>
+    <details ref={mobile} className="workspace-mobile-menu" onKeyDown={event=>{
+      if(event.key==="Escape"&&mobile.current?.open){mobile.current.open=false;mobile.current.querySelector("summary")?.focus();}
+    }}>
+      <summary>Menu do workspace</summary>
+      <Menu base={base} label="Workspace móvel" pathname={pathname} close={()=>{if(mobile.current)mobile.current.open=false;}}/>
+    </details>
+  </>;
+}
+export function WorkspaceBreadcrumbs({base}:{base:string}){
+  const [section,view]=usePathname().slice(base.length).split("/").filter(Boolean);
+  if(!section)return null;
+  const label=tools.find(([,route])=>route===section)?.[0];
+  if(!label)return null;
+  const parts=childrenBySection[section as keyof typeof childrenBySection];
+  const detail=parts?.find(([,route])=>route===view)?.[0]??"Detalhes";
+  return <nav aria-label="Caminho" className="workspace-breadcrumb">
+    <Link prefetch={false} href={base}>Visão geral</Link><span aria-hidden="true">/</span>
+    {view?<><Link prefetch={false} href={base+"/"+section}>{label}</Link><span aria-hidden="true">/</span><span aria-current="page">{detail}</span></>:
+    <span aria-current="page">{label}</span>}
+  </nav>;
+}

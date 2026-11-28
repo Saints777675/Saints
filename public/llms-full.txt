@@ -1,0 +1,9 @@
+# Saints
+
+A Saints apresenta atendimento, vendas, CRM e automações em um workspace. A versão demonstrativa usa dados fictícios. Os exemplos podem ser testados localmente em /demo.
+
+O criador de CRM sugere configurações validadas a partir de templates. O funil permite organizar oportunidades de exemplo. A Saints AI responde perguntas sobre os módulos com uma base de conhecimento local. As automações, respostas de atendimento e classificações de documentos são simuladas.
+
+Planos ilustrativos em /pricing: Free, Plus, Pro, Ultra e Enterprise. Nesta versão a contratação está em preparação.
+
+A autenticação por e-mail depende da configuração do Supabase. Documentos públicos em /terms, /privacy, /cookies, /refund-policy, /acceptable-use e /security são minutas para revisão jurídica. A seção /#duvidas responde perguntas sobre acesso e uso.

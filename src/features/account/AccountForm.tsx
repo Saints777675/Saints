@@ -1,0 +1,26 @@
+"use client";
+import {useActionState,useState} from "react";
+import {Button,Checkbox,Field} from "@/components/ui/controls";
+import {submitAccount,saveWorkspace} from "./actions";
+export function AccountForm({mode,enabled}:{mode:string;enabled:boolean}){
+ const [type,setType]=useState("PF");
+ const [message,action,pending]=useActionState(submitAccount.bind(null,mode),"");
+ const registration=mode==="register", reset=mode==="reset-password";
+ return <form action={action} className="sa-form">
+ {registration && <><label>Tipo de conta<select name="accountType" value={type} onChange={e=>setType(e.target.value)}><option>PF</option><option>PJ</option></select></label>
+ <Field name="name" label={type==="PJ"?"Nome do responsável":"Nome completo"} help="" required maxLength={100}/>
+ {type==="PJ" && <><Field name="company" label="Nome da empresa" help="" required maxLength={100}/><Field name="alias" label="Nome fantasia (opcional)" help="" maxLength={100}/><Field name="cnpj" label="CNPJ (opcional)" help="Cadastro sem verificação jurídica." maxLength={18}/></>}</>}
+ {!reset && <Field name="email" label="E-mail" help="" type="email" autoComplete="email" required/>}
+ {mode!=="forgot-password" && <Field name="password" label="Senha" help={registration || reset?"De 10 a 128 caracteres.":""} type="password" autoComplete={mode==="login"?"current-password":"new-password"} required/>}
+ {(registration||reset) && <Field name="confirm" label="Confirme sua senha" help="" type="password" autoComplete="new-password" required/>}
+ {registration && <Checkbox name="terms" required>Aceito os <a href="/terms" target="_blank" rel="noreferrer">Termos de Uso</a>.</Checkbox>}
+ <p role="status">{message || (!enabled && "Contas indisponíveis neste ambiente. A demonstração pública está aberta.")}</p>
+ <Button type="submit" disabled={!enabled||pending}>{pending?"Aguarde…":registration?"Criar conta":reset?"Alterar senha":mode==="login"?"Entrar":"Solicitar recuperação"}</Button>
+ </form>;
+}
+export function WorkspaceForm({profile,name="",segment="",objective=""}:{profile:string;name?:string;segment?:string;objective?:string}){
+ const [message,action,pending]=useActionState(saveWorkspace,"");
+ return <form action={action} className="sa-form"><Field name="display_name" label="Seu nome" defaultValue={profile} required maxLength={100} help=""/><Field name="name" label="Nome do workspace" defaultValue={name} required maxLength={100} help=""/>
+ <Field name="segment" label="Segmento (opcional)" defaultValue={segment} maxLength={80} help=""/><Field name="objective" label="Principal objetivo (opcional)" defaultValue={objective} maxLength={120} help=""/>
+ <p role="status">{message}</p><Button type="submit" disabled={pending}>Salvar e abrir workspace</Button></form>;
+}

@@ -1,0 +1,42 @@
+.public-frame {width:min(680px,calc(100% - 36px));margin:auto;padding:40px 0 72px}
+.public-frame h1,.workspace h1 {font-size:clamp(36px,5vw,62px);letter-spacing:-.055em;line-height:1.04;overflow-wrap:anywhere}
+.public-frame h1 {margin-top:42px}
+.sa-form {display:grid;gap:15px;max-width:540px;margin-block:22px}
+.sa-form .field {margin:0}.sa-form label:not(.checkbox) {display:grid;gap:8px}
+.sa-form .button {justify-self:start}.sa-form .checkbox {margin:0}
+.sa-form :is(select,textarea),.sa-input {width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--muted);border-radius:6px;min-height:44px;color:var(--primary)}
+.sa-form textarea {min-height:100px;resize:vertical}
+.sa-form a,.public-frame p a {text-decoration:underline;text-underline-offset:4px;display:inline-flex;align-items:center;gap:5px}
+.workspace {display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+.workspace aside {border-right:1px solid var(--border);background:var(--subtle);padding:22px 14px}
+.workspace aside>a {display:inline-block;margin:0 0 18px 8px}
+.workspace :is(.workspace-menu,.workspace-mobile-menu) summary {cursor:pointer;color:var(--secondary);padding:8px 12px;min-height:44px}
+.workspace :is(.workspace-menu,.workspace-mobile-menu) nav {display:grid;margin:0;gap:1px}
+.workspace :is(.workspace-menu,.workspace-mobile-menu) nav a {min-height:44px;padding:0 12px;border-radius:6px;color:var(--secondary)}
+.workspace :is(.workspace-menu,.workspace-mobile-menu) nav a:hover {background:var(--interactive);color:var(--white)}
+.workspace-mobile-menu {display:none}
+.workspace-nav-group {min-width:0}
+.workspace-nav-group > p {font-size:11px;letter-spacing:.04em;text-transform:uppercase;margin:12px 0 3px;padding-inline:12px}
+.workspace-nav-group a {gap:8px}
+.workspace-nav-group .workspace-nav-active > a {background:var(--interactive);color:var(--white)}
+.workspace-subnav {padding-left:18px;margin:4px 0 8px}
+.workspace-subnav a[aria-current="page"] {color:var(--white);text-decoration:underline;text-underline-offset:4px}
+.workspace-breadcrumb {gap:8px;margin:4px 0 0;flex-wrap:wrap;font-size:12px}
+.workspace-breadcrumb a {min-height:24px;font-size:12px}
+.workspace-body header {display:flex;align-items:center;justify-content:space-between;padding:14px clamp(18px,4vw,64px);min-height:64px;gap:14px}
+.workspace-body header strong {margin-left:10px;overflow-wrap:anywhere}.workspace-body header span {color:var(--secondary)}
+.avatar {width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--muted);border-radius:50%;flex:none}
+.workspace-body main {padding:22px clamp(18px,4vw,64px) 56px;max-width:1360px;margin:auto}
+.workspace-state {font-size:13px;margin-bottom:10px}
+.workspace h1 {margin:12px 0}.workspace h2,.public-frame h2 {font-size:25px;margin:0 0 12px}.workspace h2 svg {display:inline}
+.sa-card {min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;margin:16px 0}
+.sa-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.sa-grid>.sa-card {margin:0}
+.sa-metrics strong {display:block;font-size:32px}.sa-metrics span,.sa-card small {color:var(--secondary)}
+.sa-list li {padding:9px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.sa-table {overflow:auto}.sa-table table {width:100%;text-align:left}.sa-table :is(th,td){padding:12px;border-bottom:1px solid var(--border);vertical-align:top}
+.sa-deal {border-top:1px solid var(--border);padding:14px 0;overflow-wrap:anywhere}
+.sa-deal label {display:block;margin:10px 0}
+.sa-pre {white-space:pre-wrap;overflow-wrap:anywhere}
+.sa-card summary {cursor:pointer;min-height:28px}
+@media(max-width:720px){.workspace{display:block}.workspace aside{border:0;border-bottom:1px solid var(--border);padding:12px 18px}.workspace aside>a{margin:4px 0}.workspace-menu{display:none}.workspace-mobile-menu{display:block}.workspace-mobile-menu nav{grid-template-columns:repeat(2,minmax(0,1fr))}.sa-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.sa-grid{grid-template-columns:1fr}}

@@ -1,0 +1,89 @@
+import { expect,test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+test("rotas privadas exigem sessão e cadastro apresenta PF/PJ",async({page,request})=>{
+ await page.goto("/app/crm");
+ await expect(page).toHaveURL(/\/login$/);
+ await expect(page.getByRole("button",{name:"Entrar",exact:true})).toBeDisabled();
+ const response=await request.get("/app/crm",{maxRedirects:0});
+ expect(response.status()).toBe(307);
+ expect(response.headers()["cache-control"]).toContain("no-store");
+ await page.getByRole("link",{name:"Criar conta"}).click();
+ await expect(page.getByLabel("Nome completo")).toBeVisible();
+ await page.getByLabel("Tipo de conta").selectOption("PJ");
+ await expect(page.getByLabel("Nome do responsável")).toBeVisible();
+ await expect(page.getByLabel("CNPJ (opcional)")).toBeVisible();
+ await page.getByRole("link",{name:"Explorar demonstração"}).click();
+ await expect(page.getByRole("heading",{name:"Visão geral"})).toBeVisible();
+});
+
+test("CRM gera prévia, salva oportunidade e altera etapa",async({page})=>{
+ await page.goto("/demo/crm");
+ await page.getByText("Descrever CRM em linguagem natural",{exact:true}).click();
+ await page.getByLabel("O que você quer organizar?").fill("Preciso de um CRM para uma imobiliária");
+ await page.getByRole("button",{name:"Sugerir configuração"}).click();
+ await expect(page.getByRole("heading",{name:"Prévia de CRM imobiliário"})).toBeVisible();
+ await page.getByRole("button",{name:"Confirmar CRM"}).click();
+ await page.getByRole("button",{name:"Nova oportunidade"}).click();
+ await page.getByLabel("Título",{exact:true}).fill("Visita de exemplo");
+ await page.getByLabel("Contato",{exact:true}).fill("Rafa");
+ await page.getByRole("button",{name:"Salvar oportunidade"}).click();
+ await page.getByLabel("Etapa de Visita de exemplo").selectOption("2");
+ await expect(page.getByRole("status")).toContainText("Etapa atualizada.");
+ await page.getByRole("button",{name:"Reiniciar demonstração"}).click();
+ await expect(page.getByRole("heading",{name:"CRM comercial"})).toBeVisible();
+});
+
+test("assistente e operações usam dados de exemplo",async({page,baseURL})=>{
+ const external:string[]=[];
+ page.on("request",request=>{
+  if(new URL(request.url()).origin!==baseURL) external.push(request.url());
+ });
+ await page.goto("/demo/assistant");
+ await page.getByRole("button",{name:"Como criar um CRM?"}).click();
+ await expect(page.getByRole("log")).toContainText("escolha um template");
+ await page.getByRole("button",{name:"Limpar conversa"}).click();
+ await expect(page.getByRole("log")).toContainText("Escolha uma pergunta");
+ await page.goto("/demo/automations");
+ await page.getByRole("button",{name:"Executar simulação"}).click();
+ await expect(page.getByRole("status")).toContainText("Resultado local.");
+ await page.goto("/demo/support");
+ await page.getByRole("button",{name:"Simular transferência"}).click();
+ await expect(page.getByRole("status")).toContainText("apenas na simulação");
+ await page.goto("/demo/sales");
+ await page.getByRole("checkbox",{name:"Revisar a solicitação"}).check();
+ await expect(page.getByRole("status")).toContainText("1 acompanhamento concluído");
+ await page.goto("/demo/administration");
+ await page.getByLabel("Título do documento").fill("Prazo de exemplo");
+ await page.getByRole("button",{name:"Simular classificação"}).click();
+ await expect(page.getByRole("status")).toContainText("Prazos");
+  await page.goto("/demo/feedback");
+  await page.getByRole("textbox",{ name: "Comentário", exact: true }).fill("Exemplo para testar a prévia de feedback.");
+  await page.getByRole("button",{name:"Pré-visualizar comentário"}).click();
+  await expect(page.getByRole("heading",{name:"Prévia demonstrativa"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Enviar feedback"})).toHaveCount(0);
+ expect(external).toEqual([]);
+});
+
+test("políticas públicas, consentimento e acessibilidade do workspace",async({page,request},info)=>{
+ await page.goto("/");
+ await page.getByRole("button",{name:"Rejeitar opcionais"}).click();
+ await page.reload();
+ await expect(page.getByRole("button",{name:"Rejeitar opcionais"})).toHaveCount(0);
+ await page.getByRole("link",{name:"Cookies",exact:true}).click();
+ await expect(page).toHaveURL(/\/cookies$/);
+ const manage = page.getByRole("main").getByRole("button",{name:"Gerenciar cookies"});
+ await manage.click();
+ await page.getByRole("checkbox",{name:"Medição de uso"}).check();
+ await page.getByRole("button",{name:"Salvar preferências"}).click();
+ await expect(page.getByRole("status")).toContainText("Preferências salvas");
+ await manage.click();
+ await page.getByRole("button",{name:"Revogar opcionais"}).click();
+  for(const route of ["/platform","/solutions","/features","/how-it-works","/help","/terms","/privacy","/refund-policy","/acceptable-use","/security","/pricing","/robots.txt","/sitemap.xml","/llms.txt","/llms-full.txt"]){
+  expect((await request.get(route)).status()).toBe(200);
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/demo");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ if(info.project.name==="Chrome") expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+});

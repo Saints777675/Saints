@@ -1,0 +1,28 @@
+import type { Metadata } from "next";
+import localFont from "next/font/local";
+import { brand } from "@/config/brand";
+import "@/styles/foundation.css";
+import palette from "@/styles/palette.json";
+import type { CSSProperties } from "react";
+const colors = Object.fromEntries(Object.entries(palette).map(([key, value]) => ["--" + key, value])) as CSSProperties;
+const geistSans = localFont({
+  src: "../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2",
+  variable: "--font-geist-sans",
+  weight: "100 900",
+  display: "swap",
+});
+const geistMono = localFont({
+  src: "../../node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2",
+  variable: "--font-geist-mono",
+  weight: "100 900",
+  display: "swap",
+  preload: false,
+});
+export const metadata: Metadata = {
+  title: `${brand.name} · ${brand.promise}`,
+  description: "Atendimento, vendas, CRM e automações inteligentes em uma única plataforma. Explore a demonstração da Saints.",
+  robots: { index: false, follow: false },
+};
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang="pt-BR" style={colors} className={`${geistSans.variable} ${geistMono.variable}`}><body>{children}</body></html>;
+}

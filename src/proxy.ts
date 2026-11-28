@@ -1,0 +1,23 @@
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { authConfiguration } from "@/config/environment";
+import { supabaseFetch } from "@/lib/supabase-fetch";
+export async function proxy(request:NextRequest) {
+  let response=NextResponse.next({request});
+  const auth = authConfiguration();
+  if(auth){
+    const client=createServerClient(auth.provider,auth.key,{global:{fetch:supabaseFetch},cookieOptions:auth.cookieOptions,cookies:{
+      getAll:()=>request.cookies.getAll(),
+      setAll(values,headers){
+        for(const {name,value} of values) request.cookies.set(name,value);
+        response=NextResponse.next({request});
+        for(const {name,value,options} of values) response.cookies.set(name,value,options);
+        for(const [key,value] of Object.entries(headers ?? {})) response.headers.set(key,value);
+      },
+    }});
+    await client.auth.getUser();
+  }
+  response.headers.set("Cache-Control","private, no-store");
+  return response;
+}
+export const config={matcher:["/app/:path*","/onboarding","/reset-password"]};

@@ -1,0 +1,15 @@
+{
+  "black": "#000000",
+  "bg": "#08090B",
+  "subtle": "#0D0E10",
+  "surface": "#111214",
+  "elevated": "#17181B",
+  "interactive": "#202124",
+  "border": "#292A2D",
+  "strong": "#35363A",
+  "primary": "#F5F5F5",
+  "secondary": "#A3A3AA",
+  "muted": "#73737B",
+  "white": "#FFFFFF",
+  "error": "#FFB8B3"
+}

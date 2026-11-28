@@ -1,0 +1,10 @@
+# Saints
+
+> Plataforma demonstrativa de atendimento, vendas, CRM e automações.
+
+- [Página inicial](/): apresentação e demonstração.
+- [Planos](/pricing): comparação ilustrativa.
+- [Privacidade](/privacy): minuta de tratamento de dados.
+- [Segurança](/security): controles e status.
+
+O conteúdo é demonstrativo. Os planos são ilustrativos. A assistente usa respostas de uma base local.

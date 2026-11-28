@@ -1,0 +1,42 @@
+# Saints · MVP demonstrativo
+
+| Entrega | Implementação local |
+| --- | --- |
+| 3 | Cadastro PF/PJ, login, confirmação de e-mail, recuperação, logout, onboarding e proteção de rotas no servidor. |
+| 4 | Workspace com menu recolhível, indicadores de exemplo, atalhos e configurações. |
+| 5 | Criador de CRM por template ou linguagem natural, schema Zod, prévia, funil, edição, busca, histórico e reinicialização. |
+| 6 | Saints AI com base de conhecimento, sugestões, histórico em memória e limite por sessão. |
+| 7 | Configuração e histórico de simulações, atendimento com transferência simulada, funil de vendas e checklist administrativo. |
+| 8 | Preços ilustrativos, área de planos, minutas de políticas, consentimento, feedback no workspace autenticado e prévia local na demonstração. |
+| 9 | Lint, tipagem, build, suíte de navegador e teste de isolamento no PostgreSQL local. |
+
+## Executar
+
+Use `pnpm install --frozen-lockfile` e `pnpm dev`. A demonstração pública fica em `/demo`. Os módulos demonstrativos mantêm suas alterações em memória e usam dados fictícios. O formulário de feedback da demonstração gera uma prévia local. Em um workspace autenticado, a confirmação exige a gravação no banco.
+
+Para validar a integração real, use o perfil `staging` e siga o roteiro de configuração do ambiente, dos redirecionamentos de conta e das migrations. [Homologação da Saints](HOMOLOGACAO.md)
+
+## Limites do MVP
+
+O onboarding provisiona uma organização com proprietário autenticado. A API e o PostgreSQL aplicam acesso por organização e papel aos modelos de CRM. O feedback do proprietário usa tabela própria com leitura reservada à administração do banco. Contatos, oportunidades e simulações usam dados fictícios. Convites e gestão de papéis pela interface ficam para uma evolução do produto. [Arquitetura do backend](BACKEND_ARCHITECTURE.md)
+
+A configuração de contas e e-mails exige um projeto Saints. As políticas são minutas e dependem da revisão jurídica e dos dados oficiais do controlador. A indexação das páginas públicas exige perfil de produção, origem HTTPS e autorização explícita na configuração. A demonstração e as rotas privadas usam metadados de exclusão da indexação.
+
+## Verificação local
+
+- `pnpm lint`, `pnpm typecheck` e `pnpm build` passaram.
+- `pnpm test --reporter=line` passou com 36 testes em Chrome, Edge, Firefox e WebKit no Windows. A suíte cobre proteção de rotas sem sessão, PF/PJ, CRM, assistente, operações, políticas, consentimento e navegação pelo teclado na prévia da landing com JavaScript desativado. O axe retornou zero violações nos cenários automatizados cobertos.
+- A revisão visual pelo Chromium verificou a landing e o workspace nas larguras de 390 e 1440 px, sem overflow horizontal.
+- `pnpm test:db` aplica as quatro migrations em PostgreSQL embarcado. Verifica provisionamento de organizações existentes, leitura e escrita isoladas, papel `viewer`, acesso anônimo, limites de configuração e revisões concorrentes.
+- `pnpm test:auth` inicia um provedor simulado em loopback. A suíte cobre cadastro PF/PJ, confirmação, isolamento de sessões, onboarding, recuperação, logout, feedback, CRM persistido e assistente privada. As verificações incluem origem inválida, payload excessivo e revisão desatualizada.
+- `pnpm test:unit` passou com oito testes de templates de CRM, ambiente e simulações.
+- `pnpm smoke:preview` passou nas seis verificações HTTP da prévia de produção local, incluindo `/healthz`, rastreamento desativado e redirecionamento anônimo de `/app`.
+- `pnpm audit --prod` retornou zero vulnerabilidades conhecidas no catálogo consultado.
+
+Em uma navegação local por página no Chromium, com viewport de 390 × 844 e sem limitação de rede, o LCP ficou em 1.312 ms na landing, 216 ms no workspace e 1.608 ms no CRM. As três páginas renderizaram sem overflow horizontal nessa medição. [Workspace desktop](design/workspace-1440.png) · [Workspace mobile](design/workspace-390.png)
+
+O WebP para telas de até 560 px tem 9.198 bytes. A imagem principal tem 27.626 bytes. Os dois arquivos de fonte passaram de 140.700 para 52.528 bytes. Em 28 de novembro, o Lighthouse 13.6.0 em modo móvel na prévia de produção local registrou 96 em performance, 100 em acessibilidade e boas práticas, LCP de 2,56 s, TBT de 103 ms e CLS de 0. O SEO da prévia marcou 66 com indexação desabilitada. A meta de 90 em performance foi atendida nessa medição de laboratório.
+
+O pipeline de qualidade está definido para GitHub Actions. Os comandos foram executados localmente. A execução no GitHub depende de um repositório configurado. [Workflow](../.github/workflows/quality.yml)
+
+O conector não identificou um projeto Saints. Cadastro real, entrega de e-mail, renovação de sessão e aplicação das migrations no Supabase dependem desse ambiente. A avaliação de performance em campo aguarda tráfego real.

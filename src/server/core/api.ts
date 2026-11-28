@@ -1,0 +1,79 @@
+import "server-only";
+import { z } from "zod";
+import { siteOrigin } from "@/config/site";
+
+const errors = {
+  invalid: [400,"Confira os dados enviados."],
+  unauthenticated: [401,"Entre na Saints para continuar."],
+  forbidden: [403,"Você não tem permissão para esta ação."],
+  not_found: [404,"O recurso não está disponível neste workspace."],
+  conflict: [409,"Já existe um modelo com este nome ou ele mudou. Atualize a página e tente novamente."],
+  too_large: [413,"A solicitação excede o tamanho permitido."],
+  media_type: [415,"Envie os dados no formato JSON."],
+  rate_limited: [429,"Aguarde um minuto antes de enviar outra pergunta."],
+  unavailable: [503,"Este serviço está temporariamente indisponível."],
+} as const;
+
+export class ApiError extends Error {
+  constructor(readonly code: keyof typeof errors) {
+    super(errors[code][1]);
+  }
+}
+
+export function parse<Output>(schema: z.ZodType<Output>, value: unknown): Output {
+  const result = schema.safeParse(value);
+  if (!result.success) throw new ApiError("invalid");
+  return result.data;
+}
+
+export function checkOrigin(request: Request) {
+  const expected = siteOrigin();
+  if (!expected || request.headers.get("origin") !== expected) throw new ApiError("forbidden");
+}
+
+export async function readJson(request: Request, limit = 12_288): Promise<unknown> {
+  if (!request.headers.get("content-type")?.match(/^application\/json(?:\s*;|$)/i)) {
+    throw new ApiError("media_type");
+  }
+  if (Number(request.headers.get("content-length")) > limit) throw new ApiError("too_large");
+  const reader = request.body?.getReader();
+  if (!reader) throw new ApiError("invalid");
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let body = "";
+  try {
+    while (true) {
+      const { done,value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > limit) { await reader.cancel(); throw new ApiError("too_large"); }
+      body += decoder.decode(value,{stream:true});
+    }
+    return JSON.parse(body + decoder.decode());
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError("invalid");
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+type AuditEvent = "crm.created" | "crm.updated" | "crm.deleted";
+
+export async function respond(operation: () => Promise<unknown>, status = 200, audit?: AuditEvent) {
+  const requestId = crypto.randomUUID();
+  const headers = { "Cache-Control":"private, no-store", "X-Request-Id":requestId };
+  const started = performance.now();
+  const context = () => ({requestId, durationMs:Math.round(performance.now()-started)});
+  try {
+    const data = await operation();
+    if (audit) console.info(JSON.stringify({level:"info",event:audit,...context()}));
+    return Response.json({data},{status,headers});
+  } catch (error) {
+    const code = error instanceof ApiError ? error.code : "unavailable";
+    const [failure,message] = errors[code];
+    if (failure >= 500) console.error(JSON.stringify({level:"error",event:"api.unavailable",code,...context()}));
+    if (failure===403||failure===429) console.warn(JSON.stringify({level:"warn",event:"api.rejected",code,...context()}));
+    return Response.json({error:{code,message,requestId}},{status:failure,headers:failure===429?{...headers,"Retry-After":"60"}:headers});
+  }
+}

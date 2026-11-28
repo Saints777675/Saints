@@ -1,0 +1,21 @@
+import { NextRequest,NextResponse } from "next/server";
+import { authClient,authEnabled } from "@/lib/auth";
+import { siteOrigin } from "@/config/site";
+export async function GET(req:NextRequest){
+  const hash=req.nextUrl.searchParams.get("token_hash"), type=req.nextUrl.searchParams.get("type"), code=req.nextUrl.searchParams.get("code");
+  let target="/verify-email?invalid=1";
+  if(authEnabled()){
+    const client=await authClient();
+    if(hash && (type==="recovery"||type==="signup"||type==="email")){
+      const {error}=await client.auth.verifyOtp({token_hash:hash,type});
+      if(!error) target=type==="recovery"?"/reset-password":"/onboarding";
+    }else if(code){
+      const {error}=await client.auth.exchangeCodeForSession(code);
+      if(!error) target=req.nextUrl.searchParams.get("flow")==="recovery"?"/reset-password":"/onboarding";
+    }
+  }
+  const response=NextResponse.redirect(new URL(target,siteOrigin()??req.url));
+  response.headers.set("Cache-Control","private, no-store");
+  response.headers.set("Referrer-Policy","no-referrer");
+  return response;
+}
