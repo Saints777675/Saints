@@ -54,7 +54,7 @@ test("cadastro imediato e opção de manter a sessão no navegador", async ({pag
     expect(browserCookies.length).toBeGreaterThan(0);
     expect(browserCookies.every(cookie => cookie.expires === -1 && cookie.httpOnly)).toBeTruthy();
     await page.goto("/app/settings");
-    await page.getByRole("button", {name:"Sair"}).click();
+    await page.getByRole("main").getByRole("button", {name:"Sair da conta", exact:true}).click();
     await login(page, email, pass, true);
     await expect(page).toHaveURL(/\/app$/);
     const persisted = await session();
@@ -69,6 +69,17 @@ test("cadastro imediato e opção de manter a sessão no navegador", async ({pag
       await next.goto("/login");
       await expect(next).toHaveURL(/\/app$/);
       await expect(next.getByRole("heading", {name:"Olá, Rafa."})).toBeVisible();
+      await next.setViewportSize({width:390,height:844});
+      const exit = next.getByRole("banner").getByRole("button", {name:"Sair da conta", exact:true});
+      await expect(exit).toBeVisible();
+      expect(await next.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await exit.focus();
+      await expect(exit).toBeFocused();
+      await next.keyboard.press("Enter");
+      await expect(next).toHaveURL(/\/login$/);
+      expect((await reopened.cookies()).some(cookie => /-auth-token(\.\d+)?$/.test(cookie.name))).toBe(false);
+      await next.goto("/app");
+      await expect(next).toHaveURL(/\/login$/);
     } finally { await reopened.close(); }
   } finally { await toggle(false); }
 });
@@ -101,7 +112,7 @@ test("cadastro PF/PJ, confirmação e sessões de workspaces independentes", asy
     await expect(company.locator("main")).not.toContainText("Workspace de Ana");
 
     await page.goto("/app/settings");
-    await page.getByRole("button", { name: "Sair" }).click();
+    await page.getByRole("main").getByRole("button", { name: "Sair da conta", exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto("/app");
     await expect(page).toHaveURL(/\/login$/);
@@ -118,7 +129,7 @@ test("recuperação de senha aceita link único e permite novo login", async ({ 
   await page.goto(await link(request, email, "signup"));
   await createWorkspace(page, "Workspace de Carla");
   await page.goto("/app/settings");
-  await page.getByRole("button", { name: "Sair" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Sair da conta", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/forgot-password");
   await page.getByLabel("E-mail").fill(email);
@@ -136,7 +147,7 @@ test("recuperação de senha aceita link único e permite novo login", async ({ 
   await expect(page).toHaveURL(/\/forgot-password\?invalid=1$/);
   await expect(page.getByText(/expirou ou já foi utilizado/)).toBeVisible();
   await page.goto("/app/settings");
-  await page.getByRole("button", { name: "Sair" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Sair da conta", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await login(page, email, pass);
   await expect(page.getByRole("status")).toContainText("Não foi possível entrar");

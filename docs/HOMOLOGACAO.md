@@ -18,7 +18,7 @@ Para cada tarefa, registre se a pessoa concluiu sem ajuda, onde parou e o que es
 
 Quando o Supabase retorna uma sessão no cadastro por senha, a Saints abre o onboarding imediatamente. Antes de combinar cadastro sem verificação e Google, valide a vinculação de identidades por e-mail. Desligar **Confirm Email** faz o Supabase marcar o endereço como confirmado sem verificar sua posse. [Configuração de autenticação](https://supabase.com/docs/guides/auth/general-configuration) · [Vinculação de identidades](https://supabase.com/docs/guides/auth/auth-identity-linking)
 
-Marque **Manter conectado neste navegador** ao criar a conta ou entrar para conservar o cookie de sessão ao fechar o navegador. Desmarcado, os cookies desse novo acesso duram a sessão do navegador. Teste o retorno pela tela de login e o encerramento explícito com **Sair**. Sessões emitidas antes desta atualização preservam a validade original.
+Marque **Manter conectado neste navegador** ao criar a conta ou entrar para conservar o cookie de sessão ao fechar o navegador. Desmarcado, os cookies desse novo acesso duram a sessão do navegador. Teste o retorno pela tela de login e o encerramento explícito com **Sair da conta** no cabeçalho do workspace. Sessões emitidas antes desta atualização preservam a validade original.
 
 Use [.env.example](../.env.example) como referência para `.env.local` em desenvolvimento e para as variáveis do ambiente hospedado. Rode a verificação do perfil antes do build. Gere um novo build ao mudar de perfil, pois metadados, sitemap e robots são pré-renderizados.
 

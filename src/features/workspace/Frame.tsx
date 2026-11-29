@@ -1,6 +1,7 @@
 import Link from "next/link";
 import "@/styles/workspace.css";
 import { Signature } from "@/components/layout/Signature";
+import { SignOutForm } from "@/features/account/SignOutForm";
 import { WorkspaceNav,WorkspaceBreadcrumbs } from "./WorkspaceNav";
 import type {ReactNode} from "react";
 
@@ -13,7 +14,13 @@ export function WorkspaceFrame({children,demo,name,displayName}:{children:ReactN
     <WorkspaceNav base={base}/>
   </aside>
   <div className="workspace-body">
-   <header><div><span>Workspace</span><strong>{name}</strong><WorkspaceBreadcrumbs base={base}/></div>{displayName && <Link prefetch={false} href="/app/settings" title="Configurações de conta" aria-label="Configurações de conta" className="avatar">{Array.from(displayName.trim())[0]?.toUpperCase()}</Link>}</header>
+   <header>
+    <div className="workspace-heading"><span>Workspace</span><strong>{name}</strong><WorkspaceBreadcrumbs base={base}/></div>
+    {!demo && <div className="workspace-account">
+      {displayName && <Link prefetch={false} href="/app/settings" title="Configurações de conta" aria-label="Configurações de conta" className="avatar">{Array.from(displayName.trim())[0]?.toUpperCase()}</Link>}
+      <SignOutForm/>
+    </div>}
+   </header>
    <main id="workspace-content"><p className="workspace-state">{demo?"Demonstração pública · Dados fictícios":"Workspace privado · Módulos com dados demonstrativos"}</p>{children}</main>
   </div>
  </div>;

@@ -1,5 +1,7 @@
 # Saints · MVP demonstrativo
 
+No teste de autenticação com provedor simulado, **Sair da conta** foi acionado pelo teclado no cabeçalho a 390 px. O fluxo removeu o cookie persistente, voltou ao login e redirecionou a tentativa de reabrir o workspace.
+
 A suíte de autenticação exercitou o cadastro imediato com provedor simulado, a sessão que termina com o navegador e a sessão persistente, incluindo o retorno ao workspace e OAuth. Os atalhos da agenda e de Primeiros passos preservam navegação por teclado e áreas de toque. Cadastro sem confirmação e Google em ambiente real dependem das configurações do projeto Supabase.
 
 A demonstração pública foi encerrada. Landing, cadastro e login oferecem o acesso ao workspace privado. A suíte interna conserva os percursos anteriores por meio da configuração local de testes. A validação com parceiros exige uma conta real num Supabase Saints configurado.

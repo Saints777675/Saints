@@ -1,5 +1,9 @@
 # Histórico de mudanças
 
+## 2026-11-29 · Saída da conta
+
+- Adicionado **Sair da conta** ao cabeçalho do workspace e à configuração inicial do espaço.
+
 ## 2026-11-28 · Sessão e atalhos do workspace
 
 - Adicionada a opção de manter a sessão no navegador para cadastro, acesso por senha e login social. Usuários com sessão válida voltam ao workspace pela tela de login.
