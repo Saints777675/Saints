@@ -8,6 +8,8 @@ test("navegação, acesso privado e status dos recursos", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button",{name:"Rejeitar opcionais"}).click();
   await expect(page.getByRole("heading", {level: 1})).toContainText("Multiplique o potencial.");
+  await expect(page.getByText("Organize seus pedidos de orçamento e saiba quem precisa de retorno hoje.",{exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Do pedido à proposta"})).toBeVisible();
   const hero = page.locator(".hero-actions");
   const signup = hero.getByRole("link", {name:"Criar conta"});
   await expect(hero.getByRole("link", {name:"Entrar"})).toHaveAttribute("href","/login");

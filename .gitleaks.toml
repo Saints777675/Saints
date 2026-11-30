@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "google-ai-authorization-key"
+description = "Chave de autorização do Google AI Studio"
+regex = '''\bAQ\.[A-Za-z0-9_-]{25,150}\b'''
+keywords = ["AQ."]

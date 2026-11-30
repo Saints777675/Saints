@@ -1,0 +1,217 @@
+import asyncio
+import time
+from collections.abc import AsyncIterator
+from typing import Annotated
+from uuid import UUID, uuid4
+
+import httpx
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import Header
+from fastapi.testclient import TestClient
+from jwt.algorithms import RSAAlgorithm
+
+from app.chat import Limits
+from app.config import Settings
+from app.contracts import ChatError, Preferences
+from app.main import create_app, get_store
+from app.provider import Piece
+from app.store import Actor, SupabaseAuth, unauthorized
+
+ACTOR = UUID("10000000-0000-4000-8000-000000000001")
+OTHER = UUID("10000000-0000-4000-8000-000000000002")
+GATEWAY = "local-test-gateway-" + "a" * 32
+HEADERS = {
+    "x-saints-ai-gateway": GATEWAY, "authorization": "Bearer test-user",
+    "x-saints-frontend-origin": "http://localhost:3000",
+}
+
+
+def settings(**overrides):
+    return Settings(_env_file=None, **{
+        "gemini_api_key": "fake-google-credential-for-test",
+        "supabase_url": "https://database.example",
+        "supabase_publishable_key": "publishable-fixture",
+        "saints_ai_gateway_secret": GATEWAY,
+        **overrides,
+    })
+
+
+class MockGemini:
+    def __init__(self, failure: str | None = None):
+        self.calls = []
+        self.failure = failure
+
+    async def stream(self, messages, agenda=None) -> AsyncIterator[Piece]:
+        self.calls.append((messages, agenda))
+        if self.failure == "quota":
+            raise ChatError("provider_quota", "A cota do Gemini foi atingida.", 429)
+        if self.failure == "timeout":
+            await asyncio.sleep(1)
+        yield Piece("Abra ", 20, 0)
+        yield Piece("Orçamentos.", 20, 4)
+
+
+class MemoryHistory:
+    def __init__(self):
+        self.items = {}
+        self.turns = {}
+        self.prefs = Preferences()
+
+    async def preferences(self):
+        return self.prefs
+
+    async def set_preferences(self, prefs):
+        self.prefs = prefs
+        return prefs
+
+    async def create(self, title):
+        if not self.prefs.history_enabled:
+            raise ChatError("forbidden", "Histórico desativado.", 403)
+        key = uuid4()
+        self.items[key] = {"id": str(key), "title": title}
+        self.turns[key] = []
+        return self.items[key]
+
+    async def list(self, _page):
+        return {"items": list(self.items.values()), "has_more": False}
+
+    async def conversation(self, key, method="GET", title=None):
+        if key not in self.items:
+            raise ChatError("not_found", "Conversa indisponível.", 404)
+        if method == "DELETE":
+            del self.turns[key]
+            return self.items.pop(key)
+        if title is not None:
+            self.items[key]["title"] = title
+        return self.items[key]
+
+    async def messages(self, key, limit, offset=0):
+        newest = self.turns[key][::-1][offset:offset + limit]
+        return newest[::-1]
+
+    async def reserve(self, _key):
+        return "accepted"
+
+    async def append(self, key, _request, question, answer):
+        self.turns[key].extend([
+            {"id": str(uuid4()), "role": "user", "content": question},
+            {"id": str(uuid4()), "role": "assistant", "content": answer},
+        ])
+
+
+def message(text="Como anoto um pedido?", **payload):
+    return {"request_id": str(uuid4()), "message": text, "acknowledge_privacy": True, **payload}
+
+
+def test_supabase_jwks_validates_signature_issuer_audience_and_expiration():
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    jwk = RSAAlgorithm.to_jwk(private.public_key(), as_dict=True)
+    jwk.update({"kid": "fixture", "alg": "RS256", "use": "sig"})
+    valid = {"sub": str(ACTOR), "iss": "https://database.example/auth/v1",
+             "aud": "authenticated", "role": "authenticated", "exp": int(time.time() + 60)}
+
+    async def verify():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda _request: httpx.Response(200, json={"keys": [jwk]})
+        )) as http:
+            auth = SupabaseAuth(http, settings())
+            def sign(claims):
+                return jwt.encode(claims, private, algorithm="RS256", headers={"kid": "fixture"})
+            assert (await auth.verify(sign(valid))).id == ACTOR
+            for change in [{"aud": "public"}, {"iss": "https://other.example/auth/v1"},
+                           {"exp": int(time.time() - 60)}, {"is_anonymous": True}]:
+                with pytest.raises(ChatError, match="Entre na Saints"):
+                    await auth.verify(sign({**valid, **change}))
+            with pytest.raises(ChatError, match="Entre na Saints"):
+                await auth.verify("invalid-jwt")
+
+    asyncio.run(verify())
+
+
+def assemble(model, **overrides):
+    app = create_app(settings(**overrides), model)
+    stores = {ACTOR: MemoryHistory(), OTHER: MemoryHistory()}
+
+    async def verify(token):
+        if token not in {"test-user", "test-other"}:
+            raise unauthorized()
+        return Actor(ACTOR if token == "test-user" else OTHER, token)
+
+    return app, stores, verify
+
+
+def test_stream_limits_privacy_and_gateway():
+    model = MockGemini()
+    app, stores, verify = assemble(model, ai_max_requests_per_minute=1)
+    app.dependency_overrides[get_store] = lambda: stores[ACTOR]
+    with TestClient(app) as browser:
+        app.state.auth.verify = verify
+        path = "/api/v1/ai/chat/stream"
+        assert browser.get("/health").json() == {"status": "ok"}
+        assert browser.get("/ready").status_code == 200
+        assert browser.post(path, json=message()).status_code == 401
+        foreign = {**HEADERS, "x-saints-frontend-origin": "https://other.example"}
+        assert browser.post(path, headers=foreign, json=message()).status_code == 403
+        assert browser.post(path, headers=HEADERS, json=message(acknowledge_privacy=False)).status_code == 422
+        denied = browser.post(path, headers=HEADERS, json=message("Escreva a resposta para alice@example.com"))
+        assert "private_data" in denied.text
+        assert not model.calls
+        data = message()
+        result = browser.post(path, headers=HEADERS, json=data)
+        assert result.headers["content-type"].startswith("text/event-stream")
+        assert result.headers["cache-control"] == "private, no-store"
+        assert "event: done" in result.text and "Orçamentos." in result.text
+        assert "duplicate" in browser.post(path, headers=HEADERS, json=data).text
+        assert "limite temporário" in browser.post(path, headers=HEADERS, json=message()).text
+        assert len(model.calls) == 1
+        assert browser.get("/api/v1/ai/usage", headers=HEADERS).json()["data"]["minute"] == 1
+
+
+def test_history_is_optional_isolated_and_delete_cascades_in_store():
+    model = MockGemini()
+    app, stores, verify = assemble(model, ai_persistence_enabled=True)
+
+    def store_for_request(authorization: Annotated[str, Header()]):
+        return stores[ACTOR if authorization.endswith("test-user") else OTHER]
+
+    app.dependency_overrides[get_store] = store_for_request
+    with TestClient(app) as browser:
+        app.state.auth.verify = verify
+        base = "/api/v1/"
+        other_headers = {**HEADERS, "authorization": "Bearer test-other"}
+        assert browser.get(base + "ai/preferences", headers=HEADERS).json()["data"]["history_enabled"] is False
+        update = browser.patch(base + "ai/preferences", headers=HEADERS, json={"history_enabled": True, "memory_enabled": True})
+        assert update.status_code == 200
+        response = browser.post(base + "ai/chat", headers=HEADERS, json=message())
+        saved = response.json()["data"]["conversation_id"]
+        endpoint = base + "conversations/" + saved
+        assert browser.get(endpoint + "/messages", headers=other_headers).status_code == 404
+        assert browser.delete(endpoint, headers=other_headers).status_code == 404
+        assert browser.get(endpoint + "/messages", headers=HEADERS).json()["data"]["items"][0]["role"] == "user"
+        browser.post(base + "ai/chat", headers=HEADERS, json=message(conversation_id=saved))
+        assert len(model.calls[1][0]) == 3
+        assert browser.patch(endpoint, headers=HEADERS, json={"title": "Orçamentos"}).json()["data"]["title"] == "Orçamentos"
+        assert browser.delete(endpoint, headers=HEADERS).status_code == 200
+        assert browser.get(endpoint + "/messages", headers=HEADERS).status_code == 404
+        assert browser.get(base + "conversations", headers=HEADERS).json()["data"]["items"] == []
+
+
+@pytest.mark.parametrize(("cause", "status", "code"), [("quota", 429, "provider_quota"), ("timeout", 504, "timeout")])
+def test_provider_errors_are_mapped(cause, status, code):
+    app, stores, verify = assemble(MockGemini(cause), ai_request_timeout_seconds=0.05)
+    app.dependency_overrides[get_store] = lambda: stores[ACTOR]
+    with TestClient(app) as browser:
+        app.state.auth.verify = verify
+        result = browser.post("/api/v1/ai/chat", headers=HEADERS, json=message())
+        assert result.status_code == status
+        assert result.json()["error"]["code"] == code
+        assert not app.state.limits.active
+
+
+def test_limits_reserve_a_slot_before_provider():
+    limits = Limits(settings(ai_max_concurrent=1))
+    limits.claim(ACTOR, uuid4())
+    with pytest.raises(ChatError, match="Aguarde"):
+        limits.claim(OTHER, uuid4())

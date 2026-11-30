@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ArrowUpRight, ChevronDown, GitBranch, Headphones, Layers3, ListChecks, Sparkles, TrendingUp } from "lucide-react";
 import { brand } from "@/config/brand";
-import { navigation, questions, segments } from "@/config/landing";
+import { budgetExample, budgetPromise, firstBudgetSteps, navigation, questions, segments } from "@/config/landing";
 import { Signature } from "@/components/layout/Signature";
 import { AccessProvider, NoticeButton } from "@/components/marketing/Access";
 import { SiteHeader } from "@/components/marketing/SiteHeader";
@@ -12,20 +12,19 @@ import { canIndex, siteOrigin } from "@/config/site";
 import "@/styles/landing.css";
 
 const features = [
-  ["Saints AI","Veja como um resumo reúne os retornos que precisam de atenção.",Sparkles],
-  ["CRM inteligente","Acompanhe o histórico de cada contato e a próxima conversa.",Layers3],
+  ["Saints IA","Prepare um rascunho de proposta a partir de um pedido de orçamento.",Sparkles],
+  ["Orçamentos","Acompanhe o histórico de cada contato e a próxima conversa.",Layers3],
   ["Automações","Explore modelos para triagem, lembretes e acompanhamento.",GitBranch],
   ["Atendimento","Organize conversas abertas e identifique quem aguarda resposta.",Headphones],
   ["Vendas","Veja em que etapa está cada oportunidade comercial.",TrendingUp],
   ["Processos administrativos","Reúna solicitações, responsáveis e prazos de revisão.",ListChecks],
 ] as const;
-const steps = ["Crie sua conta","Configure seu espaço","Escolha suas ferramentas","Organize seu negócio","Explore as automações"];
 export function generateMetadata() {
   const origin = siteOrigin();
   return {
     robots:{index:canIndex(),follow:canIndex()},
     alternates:origin?{canonical:origin}:undefined,
-    openGraph:{title:brand.name+" · "+brand.promise,description:"Explore atendimento, CRM, vendas e automações.", ...(origin?{url:origin}:{})},
+    openGraph:{title:brand.name+" · "+brand.promise,description:budgetPromise, ...(origin?{url:origin}:{})},
   };
 }
 
@@ -37,7 +36,7 @@ export default function Home(){
       <section className="orbit-hero" aria-labelledby="promise">
         <div className="orbit-grid" aria-hidden="true"/>
         <div className="hero-copy"><h1 id="promise">{first}.<br/>{second}</h1>
-        <p>Atendimento, vendas, CRM e automações inteligentes em uma única plataforma.</p>
+        <p>{budgetPromise}</p>
         <div className="hero-actions"><Link prefetch={false} href="/register" className="button primary">Criar conta <ArrowRight size={16}/></Link>
         <Link prefetch={false} href="/login" className="button secondary">Entrar</Link></div></div>
         <div className="orbit-stage"><picture>
@@ -45,10 +44,11 @@ export default function Home(){
           <Image src="/graphics/orbita.webp" alt="" width={1000} height={667} unoptimized loading="eager" fetchPriority="high"/>
         </picture></div>
       </section>
-      <section id="plataforma" tabIndex={-1} className="wrap marketing-block"><div className="section-lead"><div><span className="overline">Plataforma</span><h2>Menos tarefas.<br/>Mais possibilidades.</h2></div>
-        <p>Do primeiro contato ao próximo retorno, acompanhe o trabalho da equipe em um só lugar.</p></div></section>
+      <section id="plataforma" tabIndex={-1} className="wrap marketing-block"><div className="section-lead"><div><span className="overline">Exemplo ilustrativo</span><h2>Do pedido à proposta</h2></div>
+        <p>Veja como quem presta serviços pode acompanhar um orçamento na Saints.</p></div>
+        <ol className="step-list budget-example">{budgetExample.map(([title, detail])=><li key={title}><strong>{title}</strong><p>{detail}</p></li>)}</ol></section>
       <section id="recursos" tabIndex={-1} className="wrap marketing-block"><h2>Recursos da plataforma</h2><div className="feature-list">{features.map(([name,detail,Icon],i)=><article key={name} id={i===0?"saints-ai":undefined} tabIndex={i===0?-1:undefined}><Icon size={22} strokeWidth={1.5}/><h3>{name}</h3><p>{detail}</p></article>)}</div></section>
-      <section id="como-funciona" tabIndex={-1} className="wrap marketing-block"><div className="section-lead"><h2>Como funciona</h2><p>Crie a conta e organize seu trabalho no workspace.</p></div><ol className="step-list">{steps.map((s,i)=><li key={s}><span>{String(i+1).padStart(2,"0")}</span>{s}</li>)}</ol></section>
+      <section id="como-funciona" tabIndex={-1} className="wrap marketing-block"><div className="section-lead"><h2>Como funciona</h2><p>Comece com um pedido que você já precisa acompanhar.</p></div><ol className="step-list">{firstBudgetSteps.map(([step],i)=><li key={step}><span>{String(i+1).padStart(2,"0")}</span>{step}</li>)}</ol></section>
       <section id="solucoes" tabIndex={-1} className="wrap marketing-block split-block"><div><span className="overline">Soluções</span><h2>A Saints no<br/>seu negócio.</h2></div><div className="accordion">{segments.map(([name,description])=><details key={name} name="segmentos"><summary>{name}<ChevronDown size={17}/></summary><p>{description}</p></details>)}</div></section>
       <section id="duvidas" className="wrap marketing-block split-block"><h2>Perguntas<br/>frequentes.</h2><div className="accordion">{questions.map(([q,a])=><details key={q}><summary>{q}<ChevronDown size={17}/></summary><p>{a}</p></details>)}</div></section>
       <section className="final-cta"><h2>Seu próximo passo começa aqui.</h2><Link prefetch={false} href="/register" className="button primary">Criar conta <ArrowRight size={16}/></Link></section>

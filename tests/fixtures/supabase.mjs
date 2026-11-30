@@ -19,7 +19,7 @@ const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url
 function session(account, expiresIn = 3600) {
   const user = account.user;
   const now = Math.floor(Date.now() / 1000);
-  const claims = { sub: user.id, aud: "authenticated", role: "authenticated", iat: now, exp: now + expiresIn, session_id: randomUUID() };
+  const claims = { sub: user.id, iss: "http://127.0.0.1:3182/auth/v1", aud: "authenticated", role: "authenticated", iat: now, exp: now + expiresIn, session_id: randomUUID() };
   const unsigned = encode({ alg: "HS256", typ: "JWT" }) + "." + encode(claims);
   const token = unsigned + "." + createHmac("sha256", key).update(unsigned).digest("base64url");
   const refreshToken = randomUUID();
@@ -208,12 +208,21 @@ const server = createServer(async (request, response) => {
       if(!organization||searchParams.get("organization_id")!=="eq."+organization)return send(response,200,[]);
       const crm=searchParams.get("crm_id");
       const id=searchParams.get("id");
-      const date=searchParams.get("next_contact");
+      const dates=searchParams.getAll("next_contact");
       const outcome=searchParams.get("outcome");
       const items=[...opportunities.values()].filter(item=>item.organization_id===organization&&
         (!outcome||outcome==="eq."+item.outcome)&&
         (!crm||crm==="eq."+item.crm_id)&&(!id||id==="eq."+item.id)&&
-        (!date||(date==="is.null"?item.next_contact===null:date.startsWith("lt.")?item.next_contact&&item.next_contact<date.slice(3):date==="eq."+item.next_contact)));
+        dates.every(date=>{
+          if(date==="is.null")return item.next_contact===null;
+          if(!item.next_contact)return false;
+          const [operator,...value]=date.split(".");
+          const target=value.join(".");
+          if(operator==="lt")return item.next_contact<target;
+          if(operator==="lte")return item.next_contact<=target;
+          if(operator==="gt")return item.next_contact>target;
+          return operator==="eq"&&item.next_contact===target;
+        }));
       if(method==="GET")return send(response,200,items);
       if(method==="PATCH"){
         const item=items.find(value=>searchParams.get("revision")==="eq."+value.revision);

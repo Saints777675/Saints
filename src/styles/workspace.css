@@ -21,6 +21,8 @@
 .workspace-nav-group > p {font-size:11px;letter-spacing:.04em;text-transform:uppercase;margin:12px 0 3px;padding-inline:12px}
 .workspace-nav-group a {gap:8px;overflow-wrap:anywhere}
 .workspace-nav-group a svg {flex:none}
+.workspace-more>summary {border-top:1px solid var(--border);margin-top:8px}
+.sa-form fieldset {min-inline-size:0}
 .workspace-nav-group .workspace-nav-active > a {background:var(--interactive);color:var(--white)}
 .workspace-subnav {padding-left:18px;margin:4px 0 8px}
 .workspace-subnav a[aria-current="page"] {color:var(--white);text-decoration:underline;text-underline-offset:4px}
@@ -31,6 +33,7 @@
 .workspace-account {display:flex;flex:none;align-items:center;gap:8px}
 .workspace-account .button {padding-inline:12px;white-space:nowrap}
 .workspace-body header strong {margin-left:10px;overflow-wrap:anywhere}.workspace-body header span {color:var(--secondary)}
+.workspace-body .workspace-heading-private>strong {display:block;margin-left:0}
 .avatar {width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--muted);border-radius:50%;flex:none}
 .workspace-body main {padding:22px clamp(18px,3vw,64px) 56px;max-width:1360px;margin:auto}
 .workspace-state {font-size:13px;margin-bottom:10px}
@@ -55,6 +58,7 @@
   .workspace-menu {display:none}
   .workspace-mobile-menu {display:block}
   .workspace-mobile-menu nav {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;max-height:min(62dvh,30rem);overflow-y:auto;overscroll-behavior-y:contain;padding:0 4px 6px}
+  .workspace-more>summary {margin-top:0}
   .sa-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:420px){.sa-grid{grid-template-columns:1fr}}

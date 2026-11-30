@@ -10,6 +10,7 @@ Antes de alterar o projeto, consulte o [Master Prompt V2.0](docs/MASTER_PROMPT_V
 - Preserve trabalho anterior. Ao localizar outro checkout, arquivo de marca ou biblioteca Figma, inventarie seus componentes e suas alterações locais antes de propor reaproveitamento ou substituição.
 - Obtenha autorização específica para escrita no Figma, criação de recursos externos, migrations remotas e deploy. Preserve dados, histórico e alterações de terceiros. Mantenha credenciais fora do código, dos artefatos públicos e dos relatórios.
 - O fundador autorizou criar o repositório GitHub Saints e enviar a versão validada após concluir o trabalho local. O pacote ZIP deve representar a mesma versão.
+- A cada entrega validada, sincronize o repositório privado `Saints777675/Saints` com a pasta Saints do computador, abra a pasta atualizada no VS Code e salve em Downloads um ZIP do mesmo commit. Preserve alterações locais e mantenha credenciais fora do pacote.
 
 ## Produto e interface
 

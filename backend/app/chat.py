@@ -1,0 +1,163 @@
+import asyncio
+import logging
+import re
+import time
+from collections import deque
+from collections.abc import AsyncIterator
+from contextlib import aclosing
+from uuid import UUID
+
+from .config import Settings
+from .contracts import ChatError, ChatInput, Preferences
+from .provider import Provider
+from .store import Actor, ConversationStore
+
+logger = logging.getLogger("uvicorn.error.saints.ai")
+PRIVATE_INPUT = re.compile(
+    r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\d[ .()/+-]*){8,}|"
+    r"(?:AIza[\w-]{20,}|AQ\.[\w-]{20,}|(?:sk|sb_secret)-[\w-]{18,}|"
+    r"eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,})|"
+    r"(?:senha|password|token|secret|api[_ -]?key|chave de api)\s*[:=]",
+    re.IGNORECASE,
+)
+
+
+class Limits:
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.events: deque[tuple[float, UUID, UUID]] = deque()
+        self.active: set[UUID] = set()
+
+    def usage(self, user: UUID) -> dict:
+        now = time.monotonic()
+        while self.events and self.events[0][0] <= now - 86400:
+            self.events.popleft()
+        own = [(moment, key) for moment, actor, key in self.events if actor == user]
+        return {
+            "minute": sum(moment > now - 60 for moment, _ in own),
+            "day": len(own),
+            "minute_limit": self.settings.ai_max_requests_per_minute,
+            "day_limit": self.settings.ai_max_requests_per_day,
+        }
+
+    def claim(self, user: UUID, key: UUID) -> None:
+        counts = self.usage(user)
+        if any(actor == user and request_id == key for _, actor, request_id in self.events):
+            raise ChatError("duplicate", "Esta mensagem já foi enviada.", 409)
+        if user in self.active or len(self.active) >= self.settings.ai_max_concurrent:
+            raise ChatError("busy", "Aguarde a resposta atual e tente novamente.", 429)
+        now = time.monotonic()
+        if (
+            counts["minute"] >= counts["minute_limit"] or counts["day"] >= counts["day_limit"]
+            or len(self.events) >= self.settings.ai_global_requests_per_day
+            or sum(moment > now - 60 for moment, _, _ in self.events) >= self.settings.ai_global_requests_per_minute
+        ):
+            raise ChatError("limit", "O limite temporário da Saints IA foi atingido. Tente mais tarde.", 429)
+        self.events.append((now, user, key))
+        self.active.add(user)
+
+
+async def run_turn(
+    data: ChatInput, actor: Actor, store: ConversationStore, settings: Settings,
+    provider: Provider | None, limits: Limits,
+) -> AsyncIterator[tuple[str, dict]]:
+    if not settings.ready or not provider:
+        raise ChatError("unavailable", "A Saints IA está indisponível neste ambiente.")
+    if len(data.message) > settings.ai_max_input_chars:
+        raise ChatError("invalid", "Sua mensagem excede o limite de caracteres.", 400)
+    if PRIVATE_INPUT.search(data.message):
+        raise ChatError("private_data", "Retire senhas, chaves, e-mails, documentos e números de telefone da mensagem.", 400)
+
+    limits.claim(actor.id, data.request_id)
+    started = time.monotonic()
+    input_tokens = output_tokens = 0
+    status = "incomplete"
+    try:
+        yield "status", {"message": "Preparando a conversa…"}
+        prefs = await store.preferences() if settings.ai_persistence_enabled else Preferences()
+        conversation = data.conversation_id
+        previous = []
+        if conversation:
+            if not settings.ai_persistence_enabled or not prefs.history_enabled:
+                raise ChatError("history_disabled", "Ative o histórico antes de continuar esta conversa.", 409)
+            await store.conversation(conversation)
+            if prefs.memory_enabled and settings.ai_max_context_messages:
+                previous = await store.messages(conversation, settings.ai_max_context_messages)
+        remaining = max(0, 12000 - len(data.message))
+        context = []
+        for row in reversed(previous):
+            content = row["content"]
+            if len(content) > remaining:
+                break
+            if row["role"] in {"user", "assistant"} and not PRIVATE_INPUT.search(content):
+                context.append({"content": content, "role": row["role"]})
+                remaining -= len(content)
+        context.reverse()
+        if context and context[0]["role"] == "assistant":
+            context.pop(0)
+        context.append({"role": "user", "content": data.message})
+
+        if settings.ai_persistence_enabled:
+            reservation = await store.reserve(data.request_id)
+            if reservation == "duplicate":
+                raise ChatError("duplicate", "Esta mensagem já foi enviada.", 409)
+            if reservation != "accepted":
+                raise ChatError("limit", "O limite de solicitações foi atingido. Tente mais tarde.", 429)
+
+        agenda = None
+        if data.agenda:
+            info = data.agenda
+            agenda = (
+                f"atrasados={info.overdue}, hoje={info.today}, próximos 7 dias={info.upcoming}, "
+                f"sem data={info.unscheduled}"
+            )
+        yield "status", {"message": "Preparando resposta…"}
+        output: list[str] = []
+        output_chars = 0
+        async with asyncio.timeout(settings.ai_request_timeout_seconds):
+            stream = provider.stream(context, agenda)
+            async with aclosing(stream):
+                async for piece in stream:
+                    input_tokens = max(input_tokens, piece.input_tokens)
+                    output_tokens = max(output_tokens, piece.output_tokens)
+                    if not piece.text:
+                        continue
+                    chunk = piece.text[:16000 - output_chars]
+                    output.append(chunk)
+                    output_chars += len(chunk)
+                    yield "delta", {"text": chunk}
+                    if output_chars >= 16000:
+                        break
+        answer = "".join(output)
+        if not answer.strip():
+            raise ChatError("empty_answer", "A Saints IA não conseguiu responder. Reformule a pergunta.")
+
+        if prefs.history_enabled:
+            created = conversation is None
+            if created:
+                record = await store.create(data.message.splitlines()[0][:80].strip() or "Nova conversa")
+                conversation = UUID(record["id"])
+            if conversation is None:
+                raise ChatError("history_write", "Não foi possível gravar esta conversa.")
+            try:
+                await store.append(conversation, data.request_id, data.message, answer)
+            except ChatError:
+                if created:
+                    try:
+                        await store.conversation(conversation, "DELETE")
+                    except ChatError:
+                        pass
+                raise ChatError("history_write", "A resposta foi recebida, mas o histórico não pôde ser salvo.") from None
+        status = "ok"
+        yield "done", {"conversation_id": str(conversation) if conversation else None}
+    except TimeoutError:
+        raise ChatError("timeout", "A Saints IA demorou demais. Tente novamente.", 504) from None
+    except ChatError as error:
+        status = error.code
+        raise
+    finally:
+        limits.active.discard(actor.id)
+        logger.info(
+            "model=%s status=%s input_tokens=%s output_tokens=%s elapsed_ms=%s",
+            settings.gemini_model, status, input_tokens, output_tokens, int((time.monotonic() - started) * 1000),
+        )

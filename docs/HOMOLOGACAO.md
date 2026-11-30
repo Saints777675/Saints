@@ -2,12 +2,12 @@
 
 ## Roteiro do piloto de CRM
 
-1. Com uma conta de teste, entre na Saints, crie um modelo e cadastre um pedido de orçamento com contato, etapa e data de retorno.
-2. Encerre a sessão, entre novamente e encontre a oportunidade na agenda. Conclua ou reagende o retorno e confirme a atualização no painel.
-3. Abra a oportunidade na Saints IA, monte uma oferta, revise os campos e confirme a gravação.
-4. Reencontre oportunidade, histórico e oferta no CRM. Use uma segunda organização para conferir que o registro não aparece na agenda nem abre pelo link direto.
+1. Sem entrar, leia a página inicial e explique com suas palavras o que a Saints faz. Em seguida, crie uma conta autorizada, confirme o e-mail se a configuração exigir e dê um nome ao espaço.
+2. Escolha **Cadastrar primeiro orçamento**. Use um pedido fictício de instalação de ventilador, um contato de exemplo, uma etapa e a data do próximo retorno. Após salvar, abra o pedido pela confirmação. Confira em outro cenário que os exemplos da demonstração não aparecem nos Orçamentos.
+3. Saia, entre novamente e encontre o pedido em **Hoje**. Reagende para amanhã. Confira se a nova data aparece no formulário e no histórico e em **Próximos 7 dias**. Edite a etapa e verifique que a nova data foi preservada.
+4. No pedido, escolha **Preparar uma proposta**. Revise serviço, itens, valor, validade e condições e confirme a gravação. Reencontre a proposta e o histórico no orçamento. Use uma segunda organização para conferir que o registro não aparece na agenda, não abre pelo link direto e não pode ser editado.
 
-Para cada tarefa, registre se a pessoa concluiu sem ajuda, onde parou e o que esperava encontrar. Use um aparelho físico quando disponível. Na homologação hospedada, inclua a entrega de e-mail real e a restauração em projeto isolado com dados fictícios.
+Use o próprio celular do participante e faça a primeira rodada sem orientação. Registre em cada tarefa o ambiente, o aparelho, se foi concluída, se exigiu ajuda, onde a pessoa parou e o que esperava encontrar. Use os bloqueios recorrentes para definir a próxima revisão. Separe registros de emulação e de aparelhos físicos. Na homologação hospedada, inclua a entrega de e-mail real e a restauração em projeto isolado com dados fictícios.
 
 ### Ativação do acesso social e e-mail
 

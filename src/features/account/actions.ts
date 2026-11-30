@@ -67,5 +67,5 @@ export async function saveWorkspace(_prior:string,form:FormData):Promise<string>
   const {error}=await client.from("personal_workspaces").insert(result.data);
   if(error?.code==="23505") return "Este espaço já existe. Recarregue a página para editar.";
   if(error) return "Não foi possível salvar o espaço. Verifique a configuração do banco.";
-  redirect("/app");
+  redirect("/app#primeiro-orcamento");
 }

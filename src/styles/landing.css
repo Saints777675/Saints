@@ -50,6 +50,9 @@
 .feature-list article {padding:24px 0;border-top:1px solid var(--border)}
 .feature-list h3 {font-size:23px;margin:15px 0 8px}
 .step-list,.plan-list {display:grid;grid-template-columns:repeat(5,1fr);gap:22px}
+.step-list.budget-example {grid-template-columns:repeat(3,minmax(0,1fr));margin-top:24px}
+.budget-example li p {margin-top:8px}
+@media(max-width:560px){.step-list.budget-example{grid-template-columns:1fr;gap:12px}}
 .step-list li,.plan-list article {border-top:1px solid var(--strong);padding-top:16px}
 .step-list span {font:13px var(--font-geist-mono),monospace;color:var(--secondary);display:block;margin-bottom:16px}
 .plan-list h3 {font-size:19px;margin:0 0 18px}.plan-list strong {font-weight:520;letter-spacing:-.04em;font-size:clamp(20px,2.2vw,32px)}

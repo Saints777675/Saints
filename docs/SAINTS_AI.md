@@ -1,0 +1,48 @@
+# Saints IA com Gemini
+
+## Arquitetura
+
+`src/` mantém o Next.js, as rotas do produto e a interface da Saints. `backend/app/` reúne configuração, autenticação, conversas, cotas e o adaptador Gemini em FastAPI. A interface usa `/app/assistant` e acessa só a rota de mesma origem `/api/v1/assistant/gemini/*`. Ela encaminha o JWT validado pelo Next.js para o serviço de loopback. O FastAPI valida a assinatura pelo SDK do Supabase, usa JWKS quando aplicável e confere emissor, audiência, papel e expiração.
+
+O provedor de IA recebe texto e devolve blocos de resposta. O servidor controla o contexto e não concede ferramentas ao modelo. Os atalhos de agenda, orçamentos, propostas e ajuda abrem os módulos existentes. A proposta é revisada e gravada no CRM pelos controles próprios da aplicação.
+
+### Contratos e dados
+
+| FastAPI | Métodos | Resultado |
+| --- | --- | --- |
+| `/health`, `/ready` | GET | Disponibilidade do processo e configuração mínima |
+| `/api/v1/ai/chat`, `/api/v1/ai/chat/stream` | POST | Resposta JSON ou eventos SSE de andamento, texto, conclusão e erro |
+| `/api/v1/conversations` | GET, POST | Histórico paginado e criação de conversa |
+| `/api/v1/conversations/{id}` | GET, PATCH, DELETE | Consulta, edição do título e exclusão |
+| `/api/v1/conversations/{id}/messages` | GET | Mensagens paginadas |
+| `/api/v1/ai/preferences` | GET, PATCH | Histórico e contexto controlados pela conta |
+| `/api/v1/ai/usage` | GET | Uso da janela do processo e limites individuais |
+
+A migration `20261130105521_saints_ai_history.sql` acrescenta `ai_conversations`, `ai_messages`, `ai_preferences` e o registro privado `ai_rate_limits`. A leitura e a exclusão usam o proprietário autenticado. A gravação de mensagens exige uma conversa da mesma conta e a opção de salvar ativa. Excluir uma conversa remove suas mensagens. O modelo finaliza o par pergunta–resposta antes de gravar. A cota persistente usa uma operação atômica limitada ao titular e não recebe timestamps nem métricas do navegador.
+
+### Configuração local no Windows
+
+1. Instale as dependências com `pnpm install --frozen-lockfile` e `uv sync --project backend --locked`.
+2. Use `backend/.env.example` como referência para `backend/.env`. Configure `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e um `SAINTS_AI_GATEWAY_SECRET` de pelo menos 32 caracteres. Restrinja o arquivo ao usuário que executa o backend.
+3. No arquivo ignorado `.env.local` do Next.js, configure o mesmo segredo do gateway e `SAINTS_AI_BACKEND_URL=http://127.0.0.1:8000`. Mantenha as variáveis de sessão já usadas pela Saints. O `SITE_URL` local deve coincidir com `FRONTEND_ORIGIN` do backend.
+4. Inicie o FastAPI com `uv run --locked --directory backend python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log`. Use `pnpm dev` para a Saints, entre na sua conta e abra **Saints IA**.
+5. Com a migration aplicada no Supabase autorizado de homologação, defina `AI_PERSISTENCE_ENABLED=true` no backend e reinicie. Antes dessa etapa, o modo local pode responder com Gemini em chats temporários.
+
+Para usar o hook local, instale Gitleaks no PATH e configure o repositório com `git config --local core.hooksPath .githooks`. O GitHub Actions verifica segredos e dependências e executa os testes com credenciais fictícias. O lockfile Python fica em `backend/uv.lock`.
+
+### Uso, privacidade e limites
+
+- A configuração inicial usa `gemini-3.1-flash-lite`, elegível à camada gratuita na documentação consultada. A franquia efetiva depende do projeto do Google AI Studio. O aplicativo sinaliza HTTP 429 e limita entradas a 8.000 caracteres, saídas a 1.024 tokens, contexto a 12 mensagens recentes e a 12.000 caracteres no total, geração a 30 segundos, cada conta a 5 chamadas por minuto e 30 por dia e a instalação a 10 por minuto e 60 por dia. A concorrência padrão é de dois chats simultâneos, no máximo um por conta. O limite global é por processo e assume um worker local. Uma falha 5xx transitória pode provocar uma única repetição antes do primeiro trecho recebido. [Preço e elegibilidade](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite)
+- O formulário exige aceite antes de enviar texto e bloqueia padrões conhecidos de contatos, números longos e credenciais. Isso não identifica todo conteúdo pessoal. Use casos fictícios no modo gratuito. A Google informa que conteúdo e respostas da camada não paga podem ser usados para melhorar serviços. [Termos do Gemini](https://aistudio.google.com/docs/terms)
+- O contexto da agenda inclui apenas contagens, limitadas aos registros que a agenda recupera por grupo e espaço. O modelo não recebe nomes, títulos de pedidos, contatos ou UUIDs da agenda. O histórico é opcional, fica disponível até exclusão pela conta e as conversas salvas não são apagadas ao desativar o salvamento. Registros de reserva da conta com mais de 24 horas são limpos na próxima reserva. As métricas do provedor ficam nos logs operacionais sem conteúdo das conversas.
+- O envio por túnel público e a ativação da persistência em produção exigem autorização e homologação próprias. O backend assume um processo local. Para escalar, valide limites distribuídos, retenção de métricas, privacidade e disponibilidade das rotas antes de divulgar o serviço.
+
+### Verificações
+
+Use `uv run --directory backend python -m pytest -q` para o backend, `pnpm test:db` para o banco e `pnpm test:gemini` para o fluxo de navegador com autenticação simulada e provedor fictício. Ruff, Bandit, pip-audit e Gitleaks integram o roteiro de segurança.
+
+Na validação local de 30/11/2026, passaram 44 testes de navegador em Chrome, Edge, Firefox e WebKit, 9 de autenticação com provedor simulado, 1 do chat, 11 testes unitários, 6 do backend e 2 de banco com isolamento em PGlite. O teste do chat verificou 390, 768 e 1440 px, a análise axe, interrupção, bloqueio de endereço de e-mail e reabertura e exclusão do histórico. Lint, tipagem no build e auditorias de dependências também passaram. Gitleaks verificou o histórico do Git e os arquivos de trabalho elegíveis para versionamento.
+
+No percurso manual com dados fictícios, foi possível cadastrar um orçamento, reagendar um retorno, localizar o pedido pela agenda, salvar e reencontrar a proposta. Foram revisados a navegação móvel, o foco e os estados de envio e erro. Uma pergunta fictícia enviada pelo site local recebeu resposta real do provedor. A aplicação não exibiu dados da agenda nesse envio.
+
+O ambiente local conectado usa conversas temporárias. A persistência foi testada com banco e autenticação de teste. A migration aguarda homologação remota, incluindo a execução das políticas em um Supabase autorizado. As verificações em telas pequenas foram feitas por emulação.

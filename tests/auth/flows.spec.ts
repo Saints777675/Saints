@@ -1,4 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { addCalendarDays, workspaceDate } from "../../src/features/crm/follow-ups";
 
 const pass = "exemplo-saints-42";
 const newPass = "teste-saints-43";
@@ -26,9 +28,9 @@ async function register(page: Page, email: string, type: "PF" | "PJ", name: stri
 
 async function createWorkspace(page: Page, name: string) {
   await expect(page).toHaveURL(/\/onboarding$/);
-  await page.getByLabel("Nome do workspace").fill(name);
-  await page.getByRole("button", { name: "Salvar e abrir workspace" }).click();
-  await expect(page).toHaveURL(/\/app$/);
+  await page.getByLabel("Nome do seu espaço").fill(name);
+  await page.getByRole("button", { name: "Criar meu espaço" }).click();
+  await expect(page).toHaveURL(/\/app(?:#primeiro-orcamento)?$/);
   await expect(page.locator(".workspace-body header")).toContainText(name);
 }
 
@@ -246,7 +248,7 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
   await page.getByLabel("Nome do CRM").fill("CRM de implementação");
   await page.getByRole("button", { name: "Gerar prévia" }).click();
   await page.getByRole("button", { name: "Confirmar CRM" }).click();
-  await expect(page.getByRole("status")).toHaveText(/Modelo salvo no workspace/);
+  await expect(page.getByRole("status")).toHaveText(/Modelo salvo no seu espaço/);
   const { data: { models: [model], hasMore } } = await (await page.request.get(endpoint)).json();
   expect(model.revision).toBe(1);
   expect(hasMore).toBe(false);
@@ -255,18 +257,19 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
 
   await page.getByRole("link", { name: "Abrir modelo salvo" }).click();
   await expect(page.getByRole("heading", { name: model.name })).toBeVisible();
-  await page.getByLabel("Título", {exact:true}).fill("Orçamento de manutenção");
-  await page.getByLabel("Contato", {exact:true}).fill("Rafa Exemplo");
-  await page.getByRole("button", {name:"Salvar oportunidade"}).click();
+  await expect(page.getByRole("button",{name:"Nova oportunidade",exact:true})).toHaveCount(0);
+  await page.getByLabel("Serviço solicitado", {exact:true}).fill("Orçamento de manutenção");
+  await page.getByLabel("Cliente ou contato", {exact:true}).fill("Rafa Exemplo");
+  await page.getByRole("button", {name:"Salvar orçamento"}).click();
   await expect(page.getByRole("heading", {name:"Orçamento de manutenção"})).toBeVisible();
   await page.goto("/app");
   await page.getByRole("link", {name:"Orçamento de manutenção"}).click();
-  await expect(page.getByRole("textbox", {name:"Título",exact:true}).last()).toBeVisible();
+  await expect(page.getByRole("textbox", {name:"Serviço solicitado",exact:true}).last()).toBeVisible();
   await page.getByLabel("Próximo retorno").last().fill("2000-01-01");
-  await page.getByRole("button", {name:"Salvar oportunidade"}).last().click();
+  await page.getByRole("button", {name:"Salvar alterações",exact:true}).last().click();
   await expect(page.getByText(/01\/01\/2000/)).toBeVisible();
   await page.goto("/app");
-  const late=page.getByRole("heading",{name:"Retornos atrasados"}).locator("..");
+  const late=page.getByRole("heading",{name:"Atrasados",exact:true}).locator("..");
   await expect(late.getByRole("link",{name:"Orçamento de manutenção"})).toBeVisible();
   const fresh=await browser.newContext({baseURL});
   try {
@@ -275,22 +278,22 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
     await expect(reopened.getByRole("link",{name:"Orçamento de manutenção"})).toBeVisible();
   } finally { await fresh.close(); }
   await late.getByRole("link",{name:"Orçamento de manutenção"}).click();
-  await page.getByText("Acompanhar Orçamento de manutenção",{exact:true}).click();
-  await page.getByLabel("Ação de acompanhamento").selectOption("reschedule");
+  await page.getByRole("button",{name:"Reagendar",exact:true}).click();
   await page.getByLabel("Nova data do retorno").fill("2099-01-01");
   await page.getByLabel("Nota opcional").fill("Cliente pediu novo contato.");
-  await page.getByRole("button",{name:"Registrar ação"}).click();
+  await page.getByRole("button",{name:"Confirmar nova data"}).click();
   await page.getByText("Histórico de retornos",{exact:true}).click();
   await expect(page.getByText("Cliente pediu novo contato.")).toBeVisible();
-  await page.getByRole("link",{name:"Montar oferta com Saints IA"}).click();
+  await page.getByRole("link",{name:"Preparar uma proposta"}).click();
+  await expect(page.getByLabel("Pedido de orçamento").locator("option:checked")).toContainText("Orçamento de manutenção");
   await page.getByRole("button",{name:"Preparar rascunho"}).click();
-  await page.getByLabel("Itens da oferta").fill("Uma revisão preventiva");
+  await page.getByLabel("Itens da proposta").fill("Uma revisão preventiva");
   await page.getByLabel("Valor total em reais").fill("300,50");
   await page.getByLabel("Validade").fill("2099-01-05");
   await page.getByRole("textbox",{name:"Condições",exact:true}).fill("Prazo após aprovação do orçamento.");
   await page.getByRole("checkbox",{name:"Revisei os itens, o valor e as condições."}).check();
-  await page.getByRole("button",{name:"Salvar oferta no CRM"}).click();
-  await page.getByRole("link",{name:"Consultar oferta no CRM"}).click();
+  await page.getByRole("button",{name:"Salvar proposta"}).click();
+  await page.getByRole("link",{name:"Ver proposta no orçamento"}).click();
   await expect(page.getByText("Uma revisão preventiva",{exact:true})).toBeVisible();
   await page.goto("/app");
   await expect(page.getByRole("link",{name:"Orçamento de manutenção"})).toHaveCount(0);
@@ -298,8 +301,8 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
   const navigation = page.getByRole("navigation", { name: "Seções do modelo" });
   await navigation.getByRole("link", { name: "Contatos" }).click();
   await expect(page.getByRole("heading", { name: "Contatos" })).toBeVisible();
-  await expect(page.getByText("Dados fictícios para explorar o modelo.")).toBeVisible();
-  await navigation.getByRole("link", { name: "Configurações" }).click();
+  await expect(page.getByRole("listitem").filter({hasText:"Rafa Exemplo"})).toBeVisible();
+  await navigation.getByRole("link", { name: "Configurar etapas" }).click();
   await page.getByLabel("Nome do modelo").fill("CRM revisado");
   await page.getByRole("button", { name: "Atualizar modelo" }).click();
   await expect(page.getByRole("heading", { name: "CRM revisado" })).toBeVisible();
@@ -310,8 +313,97 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
 
   await page.getByRole("button", { name: "Excluir modelo", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar exclusão do modelo" }).click();
-  await expect(page.getByText("Este workspace ainda não tem modelos salvos.")).toBeVisible();
+  await expect(page.getByText("Este espaço ainda não tem modelos salvos.")).toBeVisible();
   const answer = await page.request.post("/api/v1/assistant/chat", { headers, data: { question: "Como crio um CRM?" } });
   expect(answer.ok()).toBeTruthy();
   expect((await answer.json()).data.answer).toMatch(/CRM/i);
+  await page.goto("/app/assistant");
+  await page.getByLabel("Sua pergunta").fill("Tenho um cliente esperando o orçamento do ventilador. O que faço?");
+  await page.getByRole("button",{name:"Enviar",exact:true}).click();
+  const conversation=page.getByRole("log");
+  await expect(conversation).toContainText("procure o pedido do cliente");
+  await expect(conversation.getByRole("link",{name:"Abrir orçamentos"})).toHaveAttribute("href","/app/crm");
+});
+
+test("encaminha ao primeiro orçamento e sincroniza a agenda após reagendar", async ({page, browser, request, baseURL},info)=>{
+  test.setTimeout(90_000);
+  const email="primeiro-orcamento@saints.example";
+  await page.setViewportSize({width:390,height:844});
+  await register(page,email,"PF","Marina Exemplo");
+  await page.goto(await link(request,email,"signup"));
+  await createWorkspace(page,"Espaço da Marina");
+  const first=page.getByRole("button",{name:"Cadastrar primeiro orçamento"});
+  await page.screenshot({path:info.outputPath("painel-vazio-390.png")});
+  await first.focus();
+  await expect(first).toBeFocused();
+  const second=await page.context().newPage();
+  try{
+    await second.goto("/app");
+    await Promise.all([page.keyboard.press("Enter"),second.getByRole("button",{name:"Cadastrar primeiro orçamento"}).click()]);
+    await expect(page).toHaveURL(/novo=1#novo-orcamento$/);
+    await expect(second).toHaveURL(page.url());
+  }finally{await second.close();}
+
+  const org=new URL(page.url()).searchParams.get("organization");
+  const {data:{models}}=await (await page.request.get(`/api/v1/organizations/${org}/crm`)).json();
+  expect(models).toHaveLength(1);
+  expect(models[0].configuration.segment).toBe("Serviços");
+  const form=page.getByRole("group",{name:"Novo pedido de orçamento"});
+  const today=workspaceDate();
+  const tomorrow=addCalendarDays(today,1);
+  await form.getByLabel("Serviço solicitado").fill("   ");
+  await form.getByLabel("Cliente ou contato").fill("Beatriz Exemplo");
+  await form.getByLabel("Próximo retorno").fill(today);
+  await form.getByRole("button",{name:"Salvar orçamento"}).click();
+  await expect(page.getByText("Confira o serviço, o contato, a etapa e a data.")).toBeVisible();
+  await expect(form.getByLabel("Cliente ou contato")).toHaveValue("Beatriz Exemplo");
+  await expect(form.getByLabel("Próximo retorno")).toHaveValue(today);
+  await form.getByLabel("Serviço solicitado").fill("Instalar ventilador");
+  await form.getByLabel("Etapa do pedido").selectOption("Em conversa");
+  await form.getByRole("button",{name:"Salvar orçamento"}).click();
+  await expect(page.getByText("Orçamento salvo no seu espaço.")).toBeVisible();
+  await page.getByText("Cadastrar orçamento",{exact:true}).click();
+  await expect(page.getByRole("link",{name:"Abrir orçamento"})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Ver agenda",exact:true})).toBeVisible();
+
+  const next=await browser.newContext({baseURL,viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  try{
+    const session=await next.newPage();
+    await login(session,email,pass);
+    const agenda=session.getByRole("region",{name:"Agenda de retornos"});
+    await agenda.getByRole("heading",{name:"Hoje",exact:true}).locator("..").getByRole("link",{name:"Instalar ventilador"}).click();
+    const edit=session.getByRole("group",{name:"Editar orçamento"});
+    await expect(edit.getByLabel("Próximo retorno")).toHaveValue(today);
+    await session.getByRole("button",{name:"Reagendar",exact:true}).click();
+    await session.getByLabel("Nota opcional").fill("Beatriz pediu retorno amanhã.");
+    await session.getByLabel("Nova data do retorno").fill(tomorrow);
+    await session.getByRole("button",{name:"Confirmar nova data"}).click();
+    await expect(edit.getByLabel("Próximo retorno")).toHaveValue(tomorrow);
+    await edit.getByLabel("Etapa do pedido").selectOption("Proposta");
+    await edit.getByRole("button",{name:"Salvar alterações",exact:true}).click();
+    await expect(edit.getByLabel("Próximo retorno")).toHaveValue(tomorrow);
+    await session.getByText("Histórico de retornos",{exact:true}).click();
+    await expect(session.getByText("Beatriz pediu retorno amanhã.")).toBeVisible();
+    const privateUrl=session.url();
+    await session.goto("/app");
+    await expect(agenda.getByRole("heading",{name:"Próximos 7 dias"}).locator("..").getByRole("link",{name:"Instalar ventilador"})).toBeVisible();
+    for(const width of [390,768,1440]){
+      await session.setViewportSize({width,height:844});
+      expect(await session.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+      if(width!==768) await session.screenshot({path:info.outputPath(`primeiro-orcamento-${width}.png`)});
+    }
+    expect((await new AxeBuilder({page:session}).analyze()).violations).toEqual([]);
+    await session.getByRole("link",{name:"Ver orçamentos",exact:true}).click();
+    await expect(session.getByRole("region",{name:"Pedidos recentes"}).getByRole("link",{name:"Instalar ventilador"})).toBeVisible();
+    const stranger=await browser.newContext({baseURL});
+    try{
+      const other=await stranger.newPage();
+      const address="outro-espaco-orcamento@saints.example";
+      await register(other,address,"PF","Outro Espaço");
+      await other.goto(await link(request,address,"signup"));
+      await createWorkspace(other,"Espaço separado");
+      await expect(other.getByRole("link",{name:"Instalar ventilador"})).toHaveCount(0);
+      expect((await other.goto(privateUrl))?.status()).toBe(404);
+    }finally{await stranger.close();}
+  }finally{await next.close();}
 });

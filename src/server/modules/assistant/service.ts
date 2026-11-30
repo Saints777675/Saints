@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { loadIdentity } from "@/lib/auth";
-import { localAssistant } from "@/features/assistant/knowledge";
+import { localReply } from "@/features/assistant/knowledge";
 import { ApiError,parse } from "@/server/core/api";
 
 const input = z.strictObject({ question:z.string().trim().min(1).max(500) });
@@ -23,5 +23,5 @@ export async function answerQuestion(body:unknown){
     if(windows.size>=1000&&!active)throw new ApiError("rate_limited");
     windows.set(identity.user.id,{until:now+60_000,count:1});
   }
-  return {answer:await localAssistant.answer(question)};
+  return localReply(question);
 }

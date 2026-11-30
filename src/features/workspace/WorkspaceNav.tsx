@@ -9,10 +9,8 @@ const groups=[["Plataforma",[0,1,2,3]],["Operações",[4,5,6]],["Workspace",[7,8
 const icons=[Gauge,Bot,Columns3,Workflow,Headphones,TrendingUp,ClipboardList,CreditCard,Settings,MessageSquare,CircleHelp] as const;
 
 function Menu({base,label,close,pathname}:{base:string;label:string;close?:()=>void;pathname:string}){
-  return <nav aria-label={label}>
-    {groups.map(([title,indexes])=><div className="workspace-nav-group" key={title}>
-      <p>{title}</p>
-      {indexes.map(index=>{
+  const demo=base==="/demo";
+  function entry(index:number){
         const [text,section]=tools[index];
         const href=section?base+"/"+section:base;
         const Icon=icons[index], active=pathname===href || (Boolean(section)&&pathname.startsWith(href+"/"));
@@ -24,19 +22,30 @@ function Menu({base,label,close,pathname}:{base:string;label:string;close?:()=>v
             return <li key={child}><Link prefetch={false} href={child} aria-current={pathname===child?"page":undefined} onClick={close}>{name}</Link></li>;
           })}</ul>}
         </div>;
-      })}
-    </div>)}
+  }
+  const secondary=tools.slice(3,-1).map(([,section])=>base+"/"+section);
+  return <nav aria-label={label}>
+    {demo?groups.map(([title,indexes])=><div className="workspace-nav-group" key={title}>
+      <p>{title}</p>{indexes.map(entry)}
+    </div>):<>
+      <div className="workspace-nav-group">{[0,2,1,10].map(entry)}</div>
+      <details className="workspace-nav-group workspace-more" open={secondary.some(href=>pathname===href||pathname.startsWith(href+"/"))||undefined}>
+        <summary>Mais ferramentas</summary>
+        {[3,4,5,6,7,8,9].map(entry)}
+      </details>
+    </>}
   </nav>;
 }
 
 export function WorkspaceNav({base}:{base:string}){
   const pathname=usePathname(), mobile=useRef<HTMLDetailsElement>(null);
+  const menuLabel=base==="/demo"?"Menu do workspace":"Menu do seu espaço";
   return <>
-    <details open className="workspace-menu"><summary>Menu do workspace</summary><Menu base={base} label="Workspace" pathname={pathname}/></details>
+    <details open className="workspace-menu"><summary>{menuLabel}</summary><Menu base={base} label="Workspace" pathname={pathname}/></details>
     <details ref={mobile} className="workspace-mobile-menu" onKeyDown={event=>{
       if(event.key==="Escape"&&mobile.current?.open){mobile.current.open=false;mobile.current.querySelector("summary")?.focus();}
     }}>
-      <summary>Menu do workspace</summary>
+      <summary>{menuLabel}</summary>
       <Menu base={base} label="Workspace móvel" pathname={pathname} close={()=>{if(mobile.current)mobile.current.open=false;}}/>
     </details>
   </>;
@@ -49,7 +58,7 @@ export function WorkspaceBreadcrumbs({base}:{base:string}){
   const parts=childrenBySection[section as keyof typeof childrenBySection];
   const detail=parts?.find(([,route])=>route===view)?.[0]??"Detalhes";
   return <nav aria-label="Caminho" className="workspace-breadcrumb">
-    <Link prefetch={false} href={base}>Visão geral</Link><span aria-hidden="true">/</span>
+    <Link prefetch={false} href={base}>{base==="/demo"?"Visão geral":"Hoje"}</Link><span aria-hidden="true">/</span>
     {view?<><Link prefetch={false} href={base+"/"+section}>{label}</Link><span aria-hidden="true">/</span><span aria-current="page">{detail}</span></>:
     <span aria-current="page">{label}</span>}
   </nav>;

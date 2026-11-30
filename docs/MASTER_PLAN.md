@@ -1,5 +1,7 @@
 # Saints · Entrega 0 — Auditoria e planejamento
 
+**Do cadastro ao primeiro orçamento.** O fundador aprovou priorizar o percurso de quem nunca usou CRM ou IA. A experiência autenticada destaca **Hoje**, **Orçamentos** e **Saints IA**. O formulário inicial reaproveita o módulo de CRM e os recursos de simulação continuam identificados. A validação do percurso e do piloto segue o [roteiro de homologação](HOMOLOGACAO.md).
+
 **Sessão e atalhos do workspace.** O fundador solicitou cadastro sem confirmação, entrada por Google, opção de continuar conectado e um link compartilhável. O workspace continua exigindo autenticação. A interface da Visão geral usa botões compactos na agenda e em Primeiros passos. As dependências do provedor estão no [roteiro de homologação](HOMOLOGACAO.md).
 
 **Acesso privado.** O fundador retirou a demonstração pública e pediu cadastro e login reais por e-mail e senha, Google e GitHub. O fluxo público vai ao login e cadastro. O material demonstrativo anterior fica disponível somente na configuração interna de testes. A ativação depende do projeto Saints, dos provedores OAuth e de um remetente transacional. [Configuração do acesso](HOMOLOGACAO.md)

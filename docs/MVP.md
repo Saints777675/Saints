@@ -1,5 +1,12 @@
 # Saints · MVP demonstrativo
 
+## Do cadastro ao primeiro orçamento · 30/11/2026
+
+- `pnpm lint`, `pnpm typecheck` e `pnpm build` concluíram com sucesso. `pnpm test:unit` passou em 10 testes. `pnpm test:db` passou no cenário de RLS com duas contas e acesso anônimo em PostgreSQL embarcado.
+- `pnpm test --reporter=line` passou em 44 testes de Chrome, Edge, Firefox e WebKit no Windows. A suíte verificou a proposta da landing, a navegação pública, a proteção de rotas, a demonstração local, o foco e os layouts.
+- `pnpm test:auth --reporter=line` passou em nove testes com provedor simulado. O percurso inclui confirmação de cadastro, abertura do formulário por dois pedidos concorrentes com um único modelo inicial, preservação dos campos em erro recuperável, confirmação de gravação, retomada após login, reagendamento para amanhã, edição sem perder a nova data, histórico, consulta por Orçamentos, resposta contextual da Saints IA e reabertura da proposta salva. Uma segunda organização não encontrou nem abriu o orçamento por URL direta.
+- O painel autenticado foi verificado em 390, 768 e 1440 px, com emulação de celular com toque, teclado e teste de reflow. O axe não encontrou violações nos cenários analisados. A revisão visual incluiu a landing e o painel. Sessões com participantes, envio de e-mails reais e comportamento de teclado virtual em aparelhos físicos aguardam homologação.
+
 No teste de autenticação com provedor simulado, **Sair da conta** foi acionado pelo teclado no cabeçalho a 390 px. O fluxo removeu o cookie persistente, voltou ao login e redirecionou a tentativa de reabrir o workspace.
 
 A suíte de autenticação exercitou o cadastro imediato com provedor simulado, a sessão que termina com o navegador e a sessão persistente, incluindo o retorno ao workspace e OAuth. Os atalhos da agenda e de Primeiros passos preservam navegação por teclado e áreas de toque. Cadastro sem confirmação e Google em ambiente real dependem das configurações do projeto Supabase.

@@ -4,6 +4,7 @@ const provider = "http://127.0.0.1:3182";
 const site = "http://127.0.0.1:3183";
 export default defineConfig({
   testDir: "./tests/auth",
+  testIgnore: "**/gemini.spec.ts",
   outputDir: "test-results/auth",
   workers: 1,
   timeout: 60_000,
@@ -14,6 +15,8 @@ export default defineConfig({
       SAINTS_AUTH_TEST: "1",
       SAINTS_INTERNAL_DEMO: "0",
       SAINTS_OAUTH_PROVIDERS: "google,github",
+      SAINTS_AI_BACKEND_URL: "",
+      SAINTS_AI_GATEWAY_SECRET: "",
       SITE_URL: site,
       SITE_ENVIRONMENT: "local",
       SITE_INDEXING_ENABLED: "false",

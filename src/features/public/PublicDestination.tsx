@@ -1,22 +1,17 @@
 import Link from "next/link";
-import { navigation,questions,segments } from "@/config/landing";
+import { firstBudgetSteps,navigation,questions,segments } from "@/config/landing";
 import { canIndex,siteOrigin } from "@/config/site";
 import { PublicFrame } from "@/components/layout/PublicFrame";
 import { SiteHeader } from "@/components/marketing/SiteHeader";
 import "@/styles/landing.css";
 
 const features = [
-  ["Saints AI","Perguntas e respostas com base de conhecimento local.","assistant","saints-ai"],
-  ["CRM inteligente","Templates, contatos de exemplo e funil editável.","crm","crm"],
+  ["Saints IA","Tire dúvidas sobre a Saints e prepare propostas para revisar.","assistant","saints-ai"],
+  ["Orçamentos","Organize seus pedidos, revise as etapas e acompanhe os retornos.","crm","crm"],
   ["Automações","Gatilhos e ações avaliados em uma simulação.","automations","automacoes"],
   ["Atendimento","Conversas fictícias e encaminhamento simulado.","support","atendimento"],
   ["Vendas","Funil comercial e atividades de exemplo.","sales","vendas"],
   ["Administração","Organização de tarefas e processos fictícios.","administration","administracao"],
-] as const;
-const steps = [
-  ["Crie sua conta","Confirme seu endereço se usar e-mail e senha para criar a conta.","/register"],
-  ["Configure seu workspace","Defina nome, perfil, segmento e objetivo da sua organização.","/onboarding"],
-  ["Monte um CRM","Selecione um modelo e revise os campos e as etapas antes de confirmar.","/app/crm"],
 ] as const;
 
 export function publicMetadata(path:string,title:string,description:string){
@@ -30,10 +25,11 @@ export function PublicDestination({page,title,description}:{page:"platform"|"sol
       <SiteHeader/>
       <PublicFrame title={title}>
         <p>{description}</p>
-        {page==="platform" && <div className="sa-links"><Link href="/app" prefetch={false}>Abrir workspace</Link></div>}
+        {page==="platform" && <div className="sa-links"><Link href="/app" prefetch={false}>Abrir meu espaço</Link></div>}
         {page==="solutions" && <div className="accordion">{segments.map(([name,detail])=><details key={name}><summary>{name}</summary><p>{detail}</p></details>)}</div>}
         {page==="features" && <div>{features.map(([name,detail,route,id])=><article className="sa-card" key={route} id={id}><h2>{name}</h2><p>{detail}</p><div className="sa-links"><Link href={"/app/"+route} prefetch={false}>Abrir {name}</Link></div></article>)}</div>}
-        {page==="how-it-works" && <ol>{steps.map(([heading,detail,route])=><li className="sa-card" key={route}><h2>{heading}</h2><p>{detail}</p><div className="sa-links"><Link href={route} prefetch={false}>{heading}</Link></div></li>)}</ol>}
+        {page==="how-it-works" && <><div className="hero-actions"><Link href="/register" prefetch={false} className="button primary">Criar conta</Link><Link href="/login" prefetch={false} className="button secondary">Entrar</Link></div>
+          <ol>{firstBudgetSteps.map(([heading,detail,route])=><li className="sa-card" key={route}><h2>{heading}</h2><p>{detail}</p></li>)}</ol></>}
         {page==="help" && <div className="accordion">{questions.map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>}
         <nav aria-label="Páginas públicas" className="sa-links">{navigation.map(([label,url])=><Link prefetch={false} key={url} href={url}>{label}</Link>)}</nav>
       </PublicFrame>

@@ -4,7 +4,7 @@ import { WorkspaceForm } from "@/features/account/AccountForm";
 import { SignOutForm } from "@/features/account/SignOutForm";
 import { CookieControls } from "@/features/public/CookieControls";
 
-const settingsTitles:Record<string,string>={profile:"Perfil",workspace:"Workspace",security:"Segurança",privacy:"Privacidade",appearance:"Aparência"};
+const settingsTitles:Record<string,string>={profile:"Perfil",workspace:"Seu espaço",security:"Segurança",privacy:"Privacidade",appearance:"Aparência"};
 export async function Settings({demo,view}:{demo:boolean;view?:string}){
  const title=view?settingsTitles[view]:"Configurações";
  if(demo)return <><h1>{title}</h1><p>Preferências da demonstração neste navegador.</p>
@@ -13,7 +13,7 @@ export async function Settings({demo,view}:{demo:boolean;view?:string}){
  <div className="sa-links"><Link prefetch={false} href="/demo">Reiniciar demonstração</Link><Link prefetch={false} href="/login">Entrar em uma conta</Link></div></>;
  const {user,workspace:data}=await loadWorkspace();
  return <><h1>{title}</h1>
- {(!view||view==="profile"||view==="workspace")&&<section className="sa-card"><h2>Perfil e workspace</h2><p>Conta {user.user_metadata.account_type==="PJ"?"Pessoa Jurídica":"Pessoa Física"}</p>
+ {(!view||view==="profile"||view==="workspace")&&<section className="sa-card"><h2>Perfil e espaço</h2><p>Conta {user.user_metadata.account_type==="PJ"?"Pessoa Jurídica":"Pessoa Física"}</p>
  {data?<WorkspaceForm profile={data.display_name} name={data.name} segment={data.segment} objective={data.objective}/>:<p>O workspace está indisponível.</p>}</section>}
  {(!view||view==="security")&&<section className="sa-card"><h2>Segurança e conta</h2><div className="sa-links"><Link prefetch={false} href="/forgot-password">Alterar senha por e-mail</Link><Link prefetch={false} href="/app/plans">Consultar planos</Link></div><SignOutForm/></section>}
  {(!view||view==="privacy")&&<section className="sa-card"><h2>Privacidade e preferências</h2><CookieControls/></section>}

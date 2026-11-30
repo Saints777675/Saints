@@ -6,7 +6,7 @@ import { configuration,initial,suggestion,templates,type Configuration } from ".
 import { sampleDeals as samples,type DemoDeal as Deal } from "./samples";
 import { setDemoSession, useDemoSession } from "./demo-session";
 type Organization={id:string;name:string;role:string};
-export function Crm({organizations=[],view}:{organizations?:Organization[];view?:"new"|"templates"}={}){
+export function Crm({organizations=[],view,demo=false}:{organizations?:Organization[];view?:"new"|"templates";demo?:boolean}={}){
  const {model:active,deals}=useDemoSession();
  const [draft,setDraft]=useState<Configuration|null>(null);
  const [query,setQuery]=useState(""),[message,setMessage]=useState("");
@@ -52,7 +52,8 @@ export function Crm({organizations=[],view}:{organizations?:Organization[];view?
  }
  async function confirmModel(){
   if(!draft || saving) return;
-  if(writable.length && !destination){setMessage("Escolha o workspace para salvar o modelo.");return;}
+  if(!demo&&!writable.length){setMessage("Você precisa de permissão de edição para criar um modelo.");return;}
+  if(!demo&&!destination){setMessage("Escolha o espaço para salvar o modelo.");return;}
   if(destination){
    setSaving(true);
    try{
@@ -65,9 +66,11 @@ export function Crm({organizations=[],view}:{organizations?:Organization[];view?
   }
   if(!destination) setDemoSession(()=>({model:draft,deals:[]}));
   setEditing(null);setRemoving("");setDraft(null);
-  setMessage(destination?"Modelo salvo no workspace. Abra o modelo para registrar uma oportunidade.":"CRM criado para esta sessão. Cadastre uma oportunidade e defina o próximo retorno.");
+  setMessage(destination?"Modelo salvo no seu espaço. Abra o modelo para cadastrar um orçamento.":"Modelo de exemplo salvo nesta sessão. Simule um cadastro para experimentar.");
  }
- return <><h1>{view==="new"?"Criar CRM":view==="templates"?"Templates de CRM":"Meu CRM"}</h1><p>Crie um modelo, registre um pedido de orçamento e defina quando retomar a conversa. Os exemplos são fictícios.</p>
+ return <><h1>{view==="new"?"Criar CRM":view==="templates"?"Templates de CRM":"Explorar com dados fictícios"}</h1>
+ <p>{demo?"Explore os pedidos de exemplo e simule um cadastro neste navegador.":"Personalize o modelo que organiza seus clientes, pedidos de orçamento e etapas."}</p>
+ <p role="status">{message}</p>
  {savedHref&&<div className="sa-links"><Link href={savedHref} prefetch={false}>Abrir modelo salvo</Link></div>}
  {organizations.length>0 && <div className="sa-links"><Link href="/app/crm/saved" prefetch={false}>Modelos salvos</Link></div>}
  <details className="sa-card" open={view==="new"||view==="templates"?true:undefined}><summary>Criar CRM por template</summary>
@@ -94,7 +97,7 @@ export function Crm({organizations=[],view}:{organizations?:Organization[];view?
  <li>Visualizações · {draft.views.join(", ")}</li><li>Tarefas · {draft.tasks.join(", ")}</li><li>Indicadores · {draft.metrics.join(", ")}</li></ul>
  {writable.length>0 && <label>Workspace do modelo<select className="sa-input" value={destination} onChange={event=>setDestination(event.target.value)} disabled={saving}><option value="">Selecione o workspace</option>{writable.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
  <div className="sa-row"><Button disabled={saving} onClick={()=>void confirmModel()}>{saving?"Salvando…":"Confirmar CRM"}</Button><Button variant="secondary" disabled={saving} onClick={()=>setDraft(null)}>Descartar prévia</Button></div></section>}
- <div className="sa-card"><h2>{active.name}</h2><p>Campos do modelo · {active.fields.join(", ")}</p><div className="sa-row">
+ {demo&&<><div className="sa-card"><h2>{active.name}</h2><p>Campos do modelo · {active.fields.join(", ")}</p><div className="sa-row">
  <label>Pesquisar oportunidades <input className="sa-input" value={query} onChange={e=>setQuery(e.target.value)}/></label>
  <Button onClick={()=>setEditing({id:crypto.randomUUID(),title:"",contact:"",company:"",stage:0,note:"",history:[]})}>Nova oportunidade</Button>
  <Button variant="secondary" onClick={()=>{setDemoSession(()=>({model:initial,deals:samples}));setQuery("");setDraft(null);setEditing(null);setRemoving("");setMessage("Demonstração reiniciada.");}}>Reiniciar demonstração</Button></div></div>
@@ -106,7 +109,6 @@ export function Crm({organizations=[],view}:{organizations?:Organization[];view?
  <label>Nota<textarea value={editing.note} maxLength={400} onChange={e=>setEditing({...editing,note:e.target.value})}/></label>
  <div className="sa-row"><Button type="submit">Salvar oportunidade</Button><Button variant="secondary" onClick={()=>setEditing(null)}>Cancelar</Button></div>
  </form>}
- <p role="status">{message}</p>
  <div className="sa-grid">{active.stages.map((stage,index)=><section className="sa-card" key={stage}><h2>{stage}</h2>
  {filtered.filter(item=>item.stage===index).length===0 && <p>Sem oportunidades nesta etapa.</p>}
  {filtered.filter(item=>item.stage===index).map(item=><article className="sa-deal" id={"oportunidade-"+item.id} key={item.id}><h3>{item.title}</h3><p>{[item.contact,item.company].filter(Boolean).join(" · ")}</p>
@@ -131,6 +133,6 @@ export function Crm({organizations=[],view}:{organizations?:Organization[];view?
  {item.history.length>0 && <details><summary>Histórico</summary><ul>{item.history.map((line,i)=><li key={i}>{line}</li>)}</ul></details>}</article>)}</section>)}</div>
  <section className="sa-card"><h2 id="crm-contacts">Contatos e empresas</h2><div className="sa-table" role="region" aria-labelledby="crm-contacts" tabIndex={0}><table><thead><tr><th scope="col">Contato</th><th scope="col">Empresa</th><th scope="col">Oportunidade</th></tr></thead><tbody>
  {filtered.map(item=><tr key={item.id}><td>{item.contact||"—"}</td><td>{item.company||"—"}</td><td>{item.title}</td></tr>)}
- </tbody></table></div></section>
+ </tbody></table></div></section></>}
  </>;
 }

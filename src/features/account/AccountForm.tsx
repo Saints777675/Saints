@@ -53,9 +53,9 @@ function SocialSignIn({providers,remember}: {providers: readonly SocialProvider[
   </>;
 }
 
-export function WorkspaceForm({profile,name="",segment="",objective=""}:{profile:string;name?:string;segment?:string;objective?:string}){
+export function WorkspaceForm({profile,name="",segment="",objective="",onboarding=false}:{profile:string;name?:string;segment?:string;objective?:string;onboarding?:boolean}){
  const [message,action,pending]=useActionState(saveWorkspace,"");
- return <form action={action} className="sa-form"><Field name="display_name" label="Seu nome" defaultValue={profile} required maxLength={100} help=""/><Field name="name" label="Nome do workspace" defaultValue={name} required maxLength={100} help=""/>
+ return <form action={action} className="sa-form"><Field name="display_name" label="Seu nome" defaultValue={profile} required maxLength={100} help=""/><Field name="name" label="Nome do seu espaço" defaultValue={name} required maxLength={100} help={onboarding?"Pode ser seu nome profissional ou o nome do seu negócio.":""}/>
  <Field name="segment" label="Segmento (opcional)" defaultValue={segment} maxLength={80} help=""/><Field name="objective" label="Principal objetivo (opcional)" defaultValue={objective} maxLength={120} help=""/>
- <p role="status">{message}</p><Button type="submit" disabled={pending}>Salvar e abrir workspace</Button></form>;
+ <p role="status">{message}</p><Button type="submit" disabled={pending}>{pending?"Salvando…":onboarding?"Criar meu espaço":"Salvar alterações"}</Button></form>;
 }

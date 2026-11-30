@@ -1,0 +1,30 @@
+import asyncio
+from collections.abc import AsyncIterator
+from uuid import UUID
+
+from app.main import Authenticated, create_app, get_store
+from app.provider import Piece
+from tests.test_brain import GATEWAY, MemoryHistory, settings
+
+
+class BrowserModel:
+    async def stream(self, messages, agenda=None) -> AsyncIterator[Piece]:
+        yield Piece("**Orçamentos**")
+        await asyncio.sleep(0.7)
+        yield Piece("\n\nAbra o pedido para revisar o retorno.")
+
+
+app = create_app(settings(
+    supabase_url="http://127.0.0.1:3182", frontend_origin="http://127.0.0.1:3183",
+    saints_ai_gateway_secret=GATEWAY, ai_persistence_enabled=True,
+), BrowserModel())
+histories: dict[UUID, MemoryHistory] = {}
+
+
+def store(actor: Authenticated):
+    if actor.id not in histories:
+        histories[actor.id] = MemoryHistory()
+    return histories[actor.id]
+
+
+app.dependency_overrides[get_store] = store

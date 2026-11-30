@@ -1,0 +1,101 @@
+import "server-only";
+import { z } from "zod";
+import { siteOrigin } from "@/config/site";
+import { loadIdentity } from "@/lib/auth";
+import { ApiError, checkOrigin, parse, readJson, respond } from "@/server/core/api";
+import { listFollowUps } from "@/server/modules/crm/opportunities";
+import { followUpGroup } from "@/features/crm/follow-ups";
+
+function configuration() {
+  const site = siteOrigin();
+  const secret = process.env.SAINTS_AI_GATEWAY_SECRET;
+  const backend = process.env.SAINTS_AI_BACKEND_URL;
+  if (process.env.SITE_ENVIRONMENT !== "local" || !site || !secret || secret.length < 32 || !backend) return;
+  try {
+    const siteUrl = new URL(site);
+    const origin = new URL(backend);
+    if (!["127.0.0.1", "localhost", "[::1]"].includes(siteUrl.hostname)
+      || origin.protocol !== "http:" || origin.hostname !== "127.0.0.1" || origin.pathname !== "/"
+      || origin.username || origin.password || origin.search || origin.hash) return;
+    return { origin: origin.origin, site, secret };
+  } catch {
+    return;
+  }
+}
+
+export const geminiConfigured = () => Boolean(configuration());
+
+const chatInput = z.strictObject({
+  message: z.string().trim().min(1).max(8000),
+  request_id: z.uuid(),
+  conversation_id: z.uuid().nullable().optional(),
+  include_agenda: z.boolean().default(false),
+  acknowledge_privacy: z.literal(true),
+});
+
+function allowed(resource: string[], method: string) {
+  if (resource[0] === "ai") {
+    const rest = resource.slice(1).join("/");
+    return rest === "usage" && method === "GET"
+      || rest === "preferences" && ["GET", "PATCH"].includes(method)
+      || ["chat", "chat/stream"].includes(rest) && method === "POST";
+  }
+  if (resource[0] !== "conversations") return false;
+  if (resource.length === 1) return ["GET", "POST"].includes(method);
+  if (!z.uuid().safeParse(resource[1]).success) return false;
+  return resource.length === 2 && ["GET", "PATCH", "DELETE"].includes(method)
+    || resource.length === 3 && resource[2] === "messages" && method === "GET";
+}
+
+async function agendaTotals() {
+  const { items } = await listFollowUps();
+  const counts = { overdue: 0, today: 0, upcoming: 0, unscheduled: 0 };
+  for (const item of items) {
+    const group = followUpGroup(item.next_contact, item.today);
+    if (group === "late") counts.overdue++;
+    if (group === "today") counts.today++;
+    if (group === "upcoming") counts.upcoming++;
+    if (group === "missing") counts.unscheduled++;
+  }
+  return counts;
+}
+
+export async function forwardGemini(request: Request, resource: string[]) {
+  try {
+    const config = configuration();
+    if (!config || !allowed(resource, request.method)) throw new ApiError("not_found");
+    if (request.method !== "GET") checkOrigin(request);
+    const identity = await loadIdentity();
+    if (!identity) throw new ApiError("unauthenticated");
+    const { data: { session } } = await identity.client.auth.getSession();
+    if (!session || session.user.id !== identity.user.id) throw new ApiError("unauthenticated");
+    const upstream = new URL("/api/v1/" + resource.join("/"), config.origin);
+    const page = new URL(request.url).searchParams.get("page");
+    if (page !== null) upstream.searchParams.set("page", parse(z.string().regex(/^([1-9][0-9]?|100)$/), page));
+    let body: unknown;
+    if (request.method === "POST" || request.method === "PATCH") {
+      body = await readJson(request, 35000);
+      if (resource[0] === "ai" && resource[1] === "chat") {
+        const { include_agenda, ...question } = parse(chatInput, body);
+        body = { ...question, ...(include_agenda ? { agenda: await agendaTotals() } : {}) };
+      }
+    }
+    const headers = new Headers({
+      Authorization: "Bearer " + session.access_token, "X-Saints-AI-Gateway": config.secret,
+      "X-Saints-Frontend-Origin": config.site,
+    });
+    if (body !== undefined) headers.set("Content-Type", "application/json");
+    const response = await fetch(upstream, {
+      method: request.method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store", redirect: "error", signal: AbortSignal.any([request.signal, AbortSignal.timeout(65000)]),
+    });
+    const outgoing = new Headers({ "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" });
+    for (const header of ["content-type", "x-request-id", "x-accel-buffering"] as const) {
+      const value = response.headers.get(header);
+      if (value) outgoing.set(header, value);
+    }
+    return new Response(response.body, { status: response.status, headers: outgoing });
+  } catch (error) {
+    return respond(async () => { throw error; });
+  }
+}

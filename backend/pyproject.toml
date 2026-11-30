@@ -1,0 +1,30 @@
+[project]
+name = "saints-ai"
+version = "0.1.0"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+  "fastapi==0.165.0",
+  "google-genai==3.6.1",
+  "httpx==0.28.1",
+  "pydantic==2.14.4",
+  "pydantic-settings==2.16.3",
+  "supabase==2.34.1",
+  "uvicorn==0.55.0",
+]
+
+[dependency-groups]
+dev = ["bandit==1.9.4", "pip-audit==2.10.1", "pytest==9.2.0", "ruff==0.17.6"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 108
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

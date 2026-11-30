@@ -1,5 +1,21 @@
 # Histórico de mudanças
 
+## 2026-11-30 · Saints IA com Gemini
+
+- A aba Saints IA ganhou chat dedicado, respostas em streaming, interrupção da geração, cópia e atalhos para os módulos da Saints.
+- A interface usa apenas a marca Saints IA e informa sobre o processamento externo das mensagens antes do envio.
+- O backend FastAPI usa sessão validada do Supabase, limite por usuário e limite global local. A opção de contexto da agenda envia somente contagens.
+- O histórico e a memória recente são opcionais. A migration adiciona isolamento por conta, exclusão em cascata das mensagens e reserva atômica de cota por usuário.
+- A verificação local e o CI ganharam testes Python, auditoria de dependências e Gitleaks. A demonstração interna e os ambientes públicos continuam usando a base local da Saints até configuração autorizada.
+
+## 2026-11-30 · Do cadastro ao primeiro orçamento
+
+- A página inicial e **Como funciona** apresentam o percurso de registrar um pedido, marcar um retorno e revisar uma proposta.
+- A configuração do espaço leva ao primeiro orçamento. A Saints reutiliza um modelo salvo ou cria o modelo inicial de serviços com proteção contra duplicação por organização.
+- Os pedidos salvos têm confirmação e atalhos para o registro e a agenda. A criação de exemplos fica na demonstração interna, e o catálogo autenticado mostra modelos e contatos gravados.
+- A agenda usa o fuso do espaço para separar atrasados, hoje, próximos sete dias e pedidos sem data. As ações de concluir e reagendar ficam no pedido, com histórico e formulário atualizados após a gravação.
+- O menu prioriza **Hoje**, **Orçamentos** e **Saints IA**. A assistente usa perguntas do dia a dia e direciona a pessoa à ação correspondente. O rascunho de proposta preserva a revisão antes do salvamento.
+
 ## 2026-11-29 · Saída da conta
 
 - Adicionado **Sair da conta** ao cabeçalho do workspace e à configuração inicial do espaço.

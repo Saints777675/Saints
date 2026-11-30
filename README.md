@@ -10,4 +10,6 @@ Consulte o [relatório da landing page](docs/LANDING_PAGE.md), o [Design System]
 
 Consulte a [arquitetura do backend e o mapa de navegação](docs/BACKEND_ARCHITECTURE.md) e o [relatório de validação local](docs/MVP.md). Execute `pnpm test:auth` para a integração com provedor simulado, `pnpm test:db` para as migrations no PostgreSQL embarcado e `pnpm test:unit` para os contratos e simulações.
 
+Para iniciar o chat local com Gemini, consulte o [guia da Saints IA](docs/SAINTS_AI.md). O serviço FastAPI roda em loopback e usa o login da Saints.
+
 As rotinas para validar a configuração e verificar uma prévia estão em [Homologação](docs/HOMOLOGACAO.md).

@@ -3,8 +3,10 @@ import { Assistant } from "@/features/assistant/Assistant";
 import { OfferComposer } from "@/features/assistant/OfferComposer";
 import { offerChoices,openOffer } from "@/server/modules/crm/workflow";
 import { z } from "zod";
-export default async function Page({params,searchParams}:{params:Promise<{section:string}>;searchParams:Promise<{offer?:string}>}){
- const [{section},{offer}]=await Promise.all([params,searchParams]);
+import { GeminiChat } from "@/features/assistant/GeminiChat";
+import { geminiConfigured } from "@/server/modules/assistant/gemini-gateway";
+export default async function Page({params,searchParams}:{params:Promise<{section:string}>;searchParams:Promise<{offer?:string;organization?:string;page?:string}>}){
+ const [{section},{offer,organization,page}]=await Promise.all([params,searchParams]);
  if(section==="assistant"){
   const choices=await offerChoices().catch(()=>null);
   const selection=z.tuple([z.uuid(),z.uuid(),z.uuid()]).safeParse(typeof offer==="string"?offer.split(":"):[]);
@@ -16,7 +18,9 @@ export default async function Page({params,searchParams}:{params:Promise<{sectio
     if(target)choices.unshift({org,crm_id:model,id:opportunity,title:target.title,workspace:"Modelo selecionado"});
    }
   }
-  return <><Assistant server/>{choices?<OfferComposer choices={choices} selected={selected}/>:<p role="status">O catálogo para ofertas está indisponível.</p>}</>;
+  const composer=choices?<OfferComposer choices={choices} selected={selected}/>:<p role="status">Os orçamentos para preparar propostas estão indisponíveis.</p>;
+  if(geminiConfigured()) return <GeminiChat offer={composer} contextual={Boolean(selected)}/>;
+  return <><Assistant server beforeChat={selected?composer:undefined}/>{!selected&&composer}</>;
  }
- return <SectionPage demo={false} section={section}/>;
+ return <SectionPage demo={false} section={section} organization={organization} page={page}/>;
 }

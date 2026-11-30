@@ -3,7 +3,7 @@ import { Crm } from "./Crm";
 import { listOrganizations } from "@/server/modules/organizations/access";
 
 export async function CrmEntry({demo,view}:{demo:boolean;view?:"new"|"templates"}){
-  if(demo) return <Crm view={view}/>;
+  if(demo) return <Crm demo view={view}/>;
   let organizations: Awaited<ReturnType<typeof listOrganizations>>;
   try {
     organizations = await listOrganizations();

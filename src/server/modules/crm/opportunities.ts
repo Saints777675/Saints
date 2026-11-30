@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { ApiError, parse } from "@/server/core/api";
 import { listOrganizations, organizationAccess } from "@/server/modules/organizations/access";
-import { workspaceDate } from "@/features/crm/follow-ups";
+import { addCalendarDays, workspaceDate } from "@/features/crm/follow-ups";
 
 const fields = z.object({
   title:z.string().trim().min(1).max(90), contact:z.string().trim().min(1).max(90),
@@ -12,9 +12,12 @@ const row = fields.extend({id:z.uuid(),organization_id:z.uuid(),crm_id:z.uuid(),
 const columns = "id,organization_id,crm_id,title,contact,stage,next_contact,revision,outcome";
 export type Opportunity = z.infer<typeof row>;
 
-export async function listOpportunities(organizationId:string, crmId:string, selected?:string) {
+export async function listOpportunities(organizationId:string, crmId?:string, selected?:string) {
   const {client} = await organizationAccess(organizationId,"read");
-  const scoped=()=>client.from("crm_opportunities").select(columns).eq("organization_id",organizationId).eq("crm_id",crmId);
+  const scoped=()=>{
+    const query=client.from("crm_opportunities").select(columns).eq("organization_id",organizationId);
+    return crmId?query.eq("crm_id",crmId):query;
+  };
   const {data,error} = await scoped().order("updated_at",{ascending:false}).order("id").limit(100);
   if(error) throw new ApiError("unavailable");
   const items=row.array().parse(data);
@@ -47,12 +50,24 @@ export async function listFollowUps() {
     const {client} = await organizationAccess(org.id,"read");
     const today = workspaceDate(org.timeZone);
     const scoped = () => client.from("crm_opportunities").select(columns).eq("organization_id",org.id).eq("outcome","open");
-    const queries = [scoped().eq("next_contact",today),scoped().lt("next_contact",today),scoped().is("next_contact",null)];
+    const queries = [
+      scoped().lt("next_contact",today), scoped().eq("next_contact",today),
+      scoped().gt("next_contact",today).lte("next_contact",addCalendarDays(today,7)),
+      scoped().is("next_contact",null),
+    ];
     const groups = await Promise.all(queries.map(query => query.order("next_contact").order("id").limit(20)));
-    return groups.flatMap(group => {
+    const items = groups.flatMap(group => {
       if(group.error) throw new ApiError("unavailable");
       return row.array().parse(group.data).map(item => ({...item,today,workspace:org.name}));
     });
+    if (items.length) return {items, hasBudgets:true};
+    const existing = await client.from("crm_opportunities").select("id").eq("organization_id",org.id).limit(1);
+    if (existing.error) throw new ApiError("unavailable");
+    return {items, hasBudgets:Boolean(existing.data?.length)};
   }));
-  return results.flat();
+  return {
+    items:results.flatMap(result=>result.items),
+    hasBudgets:results.some(result=>result.hasBudgets),
+    canCreate:organizations.some(org=>org.role!=="viewer"),
+  };
 }

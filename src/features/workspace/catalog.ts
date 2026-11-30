@@ -1,5 +1,5 @@
 export const tools = [
-  ["Visão geral",""],["Saints AI","assistant"],["Meu CRM","crm"],["Automações","automations"],
+  ["Hoje",""],["Saints IA","assistant"],["Orçamentos","crm"],["Automações","automations"],
   ["Atendimento","support"],["Vendas","sales"],["Administração","administration"],
   ["Planos","plans"],["Configurações","settings"],["Feedback","feedback"],["Ajuda","help"],
 ] as const;
@@ -12,7 +12,7 @@ export const childrenBySection={
   sales:[["Leads","leads"],["Oportunidades","opportunities"],["Propostas","proposals"],["Atividades","activities"]],
   administration:[["Tarefas","tasks"],["Documentos","documents"],["Solicitações","requests"],["Processos","processes"]],
   plans:[["Comparar planos","compare"]],
-  settings:[["Perfil","profile"],["Workspace","workspace"],["Segurança","security"],["Privacidade","privacy"],["Aparência","appearance"]],
+  settings:[["Perfil","profile"],["Seu espaço","workspace"],["Segurança","security"],["Privacidade","privacy"],["Aparência","appearance"]],
 } as const;
 
 export function allowedSubview(section:string,view:string){

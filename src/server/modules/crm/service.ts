@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { configuration } from "@/features/crm/templates";
+import { configuration, suggestion } from "@/features/crm/templates";
 import { organizationAccess } from "@/server/modules/organizations/access";
 import { ApiError, parse } from "@/server/core/api";
 
@@ -45,6 +45,23 @@ export async function createCrm(organizationId:string, input:unknown) {
   }).select(columns).single();
   checkDatabase(error);
   return row.parse(data);
+}
+
+export async function startBudgetModel(organizationId:string) {
+  const {models}=await listCrm(organizationId);
+  const preferred=models.find(model=>model.configuration.segment==="Serviços")??models[0];
+  if(preferred) return preferred;
+  const template={...suggestion("Acompanhar pedidos de orçamento de serviços"),name:"Meus orçamentos"};
+  try {
+    return await createCrm(organizationId,template);
+  } catch(error) {
+    if(error instanceof ApiError&&error.code==="conflict"){
+      const {models}=await listCrm(organizationId);
+      const existing=models.find(model=>model.name===template.name)??models[0];
+      if(existing) return existing;
+    }
+    throw error;
+  }
 }
 
 export async function updateCrm(organizationId:string, crmId:string, input:unknown) {

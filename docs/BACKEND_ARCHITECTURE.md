@@ -1,5 +1,9 @@
 # Arquitetura do backend Saints V2.1
 
+## Inferência e chat
+
+O Next.js continua responsável pelas rotas, pela sessão e pelos módulos do produto. Na integração local, encaminha a sessão autenticada ao FastAPI por uma rota de mesma origem. O serviço Python valida a sessão novamente e usa o SDK oficial do Gemini para inferência em streaming. As propostas continuam no serviço de CRM e exigem revisão humana antes de gravar. O [guia da Saints IA](SAINTS_AI.md) descreve o contrato, a privacidade, os limites e a inicialização.
+
 ## CRM piloto
 
 A migration de acompanhamento adiciona o desfecho da negociação, histórico de retornos e oferta vinculada. `record_crm_follow_up` usa um invólucro público invocador e uma função privada com privilégios restritos. A função valida a associação e o papel pelo identificador da sessão, bloqueia a linha para escrita concorrente, confere a revisão e grava o evento junto da atualização. Repetir o mesmo identificador de evento com a mesma ação devolve o resultado já confirmado. A agenda considera negociações abertas, conforme o fuso da organização.
@@ -8,7 +12,9 @@ A oferta tem uma versão salva por oportunidade. A assistente prepara localmente
 
 `crm_opportunities` vincula cada oportunidade à organização e ao CRM por chave estrangeira composta. Guarda título, contato, etapa, próximo retorno e revisão. A etapa precisa existir no modelo ao gravar. Se uma etapa for removida posteriormente, a oportunidade continua visível e a próxima edição pede uma etapa válida. A exclusão confirmada do modelo remove as oportunidades associadas.
 
-A leitura exige associação à organização. A gravação exige papel owner, admin ou member e valida a revisão na edição. As ações do formulário usam o serviço do módulo e atualizam o painel e o modelo. A agenda consulta até 20 itens por categoria e organização. O modelo mostra as 100 oportunidades atualizadas mais recentemente e pode carregar diretamente a oportunidade indicada pelo painel. A data de retorno é civil. A classificação usa `organizations.time_zone`, com valor inicial `America/Sao_Paulo`.
+A leitura exige associação à organização. A gravação exige papel owner, admin ou member e valida a revisão na edição. As ações do formulário usam o serviço do módulo e atualizam o painel e o modelo. A agenda consulta até 20 pedidos abertos por categoria e organização. Os próximos sete dias incluem amanhã até o sétimo dia de calendário seguinte. O modelo mostra as 100 oportunidades atualizadas mais recentemente e pode carregar diretamente a oportunidade indicada pelo painel. A data de retorno é civil. A classificação usa `organizations.time_zone`, com valor inicial `America/Sao_Paulo`.
+
+O atalho de cadastro seleciona um espaço editável e reutiliza um modelo existente, com preferência pelo segmento Serviços. Na ausência de modelos, usa o template de serviços e o nome inicial **Meus orçamentos**. A restrição de nome do banco resolve a concorrência. Ao receber conflito, o serviço relê e reutiliza o modelo já gravado. Nenhuma migration adicional é necessária para esse percurso.
 
 ## Decisões arquiteturais
 
@@ -48,7 +54,7 @@ O onboarding cria o papel `owner` dentro da transação do workspace. O schema s
 | `POST /api/v1/organizations/{org}/crm` | Modelo persistido, status 201 | Criador de CRM |
 | `PATCH /api/v1/organizations/{org}/crm/{id}` | Modelo com nova revisão | Configurações do modelo |
 | `DELETE /api/v1/organizations/{org}/crm/{id}` | Identificador excluído | Confirmação no modelo |
-| `POST /api/v1/assistant/chat` | `{answer}` para `{question}` de até 500 caracteres | Saints AI privada |
+| `POST /api/v1/assistant/chat` | `{answer,next?}` para `{question}` de até 500 caracteres. O campo opcional aponta para orçamento, agenda ou proposta. | Saints IA privada |
 
 As mutações exigem JSON e a origem configurada em `SITE_URL`. Os limites são 12 KiB no CRM, 256 bytes na exclusão e 4 KiB na assistente. A edição recebe `{configuration,revision}` e a exclusão recebe `{revision}`. A revisão retornada pela API deve acompanhar a próxima gravação.
 
