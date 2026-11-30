@@ -20,6 +20,8 @@ Quando o Supabase retorna uma sessão no cadastro por senha, a Saints abre o onb
 
 Marque **Manter conectado neste navegador** ao criar a conta ou entrar para conservar o cookie de sessão ao fechar o navegador. Desmarcado, os cookies desse novo acesso duram a sessão do navegador. Teste o retorno pela tela de login e o encerramento explícito com **Sair da conta** no cabeçalho do workspace. Sessões emitidas antes desta atualização preservam a validade original.
 
+No login e no cadastro, digite uma senha fictícia e alterne **Mostrar** e **Ocultar** com toque e teclado. Confira que os campos começam ocultos, que o valor permanece ao alternar e que o botão de confirmação no cadastro afeta somente seu campo. A alternância nunca envia o formulário.
+
 Use [.env.example](../.env.example) como referência para `.env.local` em desenvolvimento e para as variáveis do ambiente hospedado. Rode a verificação do perfil antes do build. Gere um novo build ao mudar de perfil, pois metadados, sitemap e robots são pré-renderizados.
 
 | Perfil | Configuração |

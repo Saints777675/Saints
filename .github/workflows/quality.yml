@@ -48,4 +48,7 @@ jobs:
       - run: pnpm test --project Chrome --project Firefox --project WebKit
       - run: pnpm test:auth
       - run: pnpm test:gemini
+      - run: pnpm test:gemini
+        env:
+          SAINTS_AI_TRANSPORT: json
       - run: pnpm audit --prod

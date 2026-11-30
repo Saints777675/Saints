@@ -9,9 +9,9 @@ from tests.test_brain import GATEWAY, MemoryHistory, settings
 
 class BrowserModel:
     async def stream(self, messages, agenda=None) -> AsyncIterator[Piece]:
-        yield Piece("**Orçamentos**")
+        yield Piece("**Fases da Lua**")
         await asyncio.sleep(0.7)
-        yield Piece("\n\nAbra o pedido para revisar o retorno.")
+        yield Piece("\n\nVemos partes diferentes da metade iluminada da Lua à medida que ela orbita a Terra.")
 
 
 app = create_app(settings(

@@ -2,7 +2,7 @@
 
 ## Inferência e chat
 
-O Next.js continua responsável pelas rotas, pela sessão e pelos módulos do produto. Na integração local, encaminha a sessão autenticada ao FastAPI por uma rota de mesma origem. O serviço Python valida a sessão novamente e usa o SDK oficial do Gemini para inferência em streaming. As propostas continuam no serviço de CRM e exigem revisão humana antes de gravar. O [guia da Saints IA](SAINTS_AI.md) descreve o contrato, a privacidade, os limites e a inicialização.
+O Next.js continua responsável pelas rotas, pela sessão e pelos módulos do produto. No ambiente local e na prévia HTTPS autorizada, encaminha a sessão autenticada ao FastAPI de loopback por uma rota de mesma origem. O serviço Python valida a sessão novamente e usa o SDK oficial do Gemini para inferência. O ambiente local pode receber streaming. A prévia recebe a resposta completa em JSON para funcionar atrás do túnel temporário. As propostas continuam no serviço de CRM e exigem revisão humana antes de gravar. O [guia da Saints IA](SAINTS_AI.md) descreve o contrato, a privacidade, os limites e a inicialização.
 
 ## CRM piloto
 

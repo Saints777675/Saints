@@ -31,7 +31,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return (await response.json()).data;
 }
 
-export function GeminiChat({ offer, contextual }: { offer: ReactNode; contextual: boolean }) {
+export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode; contextual: boolean; transport: "json" | "stream" }) {
   const [messages, setMessages] = useState<Turn[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [current, setCurrent] = useState<string | null>(null);
@@ -144,35 +144,41 @@ export function GeminiChat({ offer, contextual }: { offer: ReactNode; contextual
     setMessage("");
     setWorking(true);
     setError("");
-    setPhase("Enviando pergunta…");
+    setPhase(transport === "json" ? "Preparando resposta…" : "Enviando pergunta…");
     setMessages(previous => [...previous, { id, role: "user", content: value }]);
     let answer = "";
-    let completed = false;
-    let saved: string | null = null;
+    let result: { conversation_id?: string | null } | undefined;
+
+    function append(text: string) {
+      answer += text;
+      const turn: Turn = { id: reply, role: "assistant", content: answer };
+      setMessages(previous => previous.at(-1)?.id === reply ? [...previous.slice(0, -1), turn] : [...previous, turn]);
+    }
+
     try {
-      const response = await fetch(api + "ai/chat/stream", {
+      const response = await fetch(api + (transport === "json" ? "ai/chat" : "ai/chat/stream"), {
         method: "POST", signal: controller.signal, cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ request_id: id, conversation_id: current, message: value,
           acknowledge_privacy: consent, include_agenda: includeAgenda }),
       });
       if (!response.ok || !response.body) throw await responseError(response);
-      await consumeGemini(response.body, ({ type, data }) => {
-        if (type === "status" && typeof data.message === "string") setPhase(data.message);
-        if (type === "error") throw new Error(typeof data.message === "string" ? data.message : "Falha ao gerar resposta.");
-        if (type === "delta" && typeof data.text === "string") {
-          answer += data.text;
-          const content = answer;
-          setMessages(previous => previous.at(-1)?.id === reply
-            ? [...previous.slice(0, -1), { id: reply, role: "assistant", content }]
-            : [...previous, { id: reply, role: "assistant", content }]);
+      if (transport === "json") {
+        const { data } = await response.json();
+        if (typeof data?.answer === "string" && data.answer.trim()) {
+          append(data.answer);
+          result = { conversation_id: typeof data.conversation_id === "string" ? data.conversation_id : null };
         }
-        if (type === "done") {
-          completed = true;
-          if (typeof data.conversation_id === "string") saved = data.conversation_id;
-        }
-      });
-      if (!completed) throw new Error("A conexão com a Saints IA foi interrompida.");
+      } else {
+        await consumeGemini(response.body, ({ type, data }) => {
+          if (type === "status" && typeof data.message === "string") setPhase(data.message);
+          if (type === "error") throw new Error(typeof data.message === "string" ? data.message : "Falha ao gerar resposta.");
+          if (type === "delta" && typeof data.text === "string") append(data.text);
+          if (type === "done") result = { conversation_id: typeof data.conversation_id === "string" ? data.conversation_id : null };
+        });
+      }
+      if (!result) throw new Error("A conexão com a Saints IA foi interrompida.");
+      const saved = result.conversation_id;
       if (saved) {
         setCurrent(saved);
         try { await loadChats(1); }
@@ -180,14 +186,14 @@ export function GeminiChat({ offer, contextual }: { offer: ReactNode; contextual
       }
       setPhase(saved ? "Resposta gravada no histórico." : "Resposta pronta.");
     } catch (reason) {
-      if (controller.signal.aborted) setPhase("Resposta interrompida.");
+      if (controller.signal.aborted) setPhase(transport === "json" ? "Espera interrompida." : "Resposta interrompida.");
       else {
         setPhase("");
         setError(String((reason as Error).message));
-        if (!answer) {
-          setMessages(previous => previous.filter(turn => turn.id !== id));
-          setMessage(value);
-        }
+      }
+      if (!answer) {
+        setMessages(previous => previous.filter(turn => turn.id !== id));
+        setMessage(value);
       }
     } finally {
       active.current = null;
@@ -202,7 +208,7 @@ export function GeminiChat({ offer, contextual }: { offer: ReactNode; contextual
   return <div className="saints-ia-focus">
     <div className="saints-chat-heading">
       <div className="saints-chat-icon" aria-hidden="true"><Orbit size={24}/></div>
-      <div><h1>Saints IA</h1><p>Orientação para pedidos, retornos e propostas</p></div>
+      <div><h1>Saints IA</h1><p>Assistente do seu espaço</p></div>
       <Link href="/app" className="button secondary sa-compact-action saints-chat-back" prefetch={false}>Voltar ao espaço</Link>
     </div>
     {contextual && <div className="saints-chat-offer">{offer}</div>}
@@ -246,7 +252,7 @@ export function GeminiChat({ offer, contextual }: { offer: ReactNode; contextual
         </div>}
         {fresh && <div className="saints-chat-empty">
           <h2 id="saints-chat-title">O que você quer resolver hoje?</h2>
-          <p>Pergunte sobre um orçamento, um retorno ou uma proposta.</p>
+          <p>Faça uma pergunta sobre a Saints ou sobre outro assunto.</p>
         </div>}
         {hasMessages && current && <Button variant="secondary" disabled={locked} onClick={() => void withHistory(() => openChat(current, messagePage + 1))}>Carregar mensagens anteriores</Button>}
         <div className="saints-chat-messages" aria-label="Mensagens da conversa">
@@ -269,7 +275,7 @@ export function GeminiChat({ offer, contextual }: { offer: ReactNode; contextual
               <textarea id="saints-chat-message" ref={composer} rows={2} value={message} maxLength={8000}
                 onChange={event => setMessage(event.target.value)} placeholder="Escreva sua pergunta" disabled={working} required/>
             </div>
-            {working ? <Button variant="secondary" onClick={() => active.current?.abort()}><Square size={14} aria-hidden="true"/> Interromper</Button>
+            {working ? <Button variant="secondary" onClick={event => { event.preventDefault(); active.current?.abort(); }}><Square size={14} aria-hidden="true"/> {transport === "json" ? "Parar de esperar" : "Interromper"}</Button>
               : <Button type="submit" disabled={locked || !message.trim() || !consent || Boolean(current && !preferences.history_enabled)}><ArrowUp size={16} aria-hidden="true"/> Enviar</Button>}
           </div>
           <p className="saints-chat-privacy">{!preferences.history_available && !initializing && <strong>Chat temporário. </strong>}Um serviço externo de IA processa as mensagens e pode usá-las para melhorar seus serviços. Use exemplos fictícios e retire dados pessoais ou confidenciais.</p>

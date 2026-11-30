@@ -1,5 +1,11 @@
 # Saints · MVP demonstrativo
 
+## Saints IA na prévia HTTPS · 30/11/2026
+
+- Lint, tipagem no build de prévia, 11 testes unitários, 6 do backend, 44 de navegador e 10 de autenticação passaram. A suíte autenticada do chat passou em streaming e JSON com provedor simulado. Cobriu pergunta digitada, cancelamento, busca, exclusão do histórico, rejeição de outra origem, axe e layout em 390, 768 e 1440 px.
+- No link público, o provedor real respondeu corretamente à multiplicação de 17 por 24 e explicou as fases da Lua. Na pergunta sobre reagendar, citou **Reagendar** e **Confirmar nova data**, como na interface do CRM. A API recusou o acesso sem sessão. A prévia mantém conversas temporárias e entrega respostas completas em JSON devido ao limite de transporte do túnel.
+- Em navegador com provedor simulado, **Mostrar** e **Ocultar** preservaram o valor e o foco com teclado no login. A confirmação de senha do cadastro alternou de forma independente, sem envio do formulário e sem overflow em 320 px. Os dois formulários da prévia HTTPS exibiram os controles e iniciaram com os campos ocultos.
+
 ## Do cadastro ao primeiro orçamento · 30/11/2026
 
 - `pnpm lint`, `pnpm typecheck` e `pnpm build` concluíram com sucesso. `pnpm test:unit` passou em 10 testes. `pnpm test:db` passou no cenário de RLS com duas contas e acesso anônimo em PostgreSQL embarcado.

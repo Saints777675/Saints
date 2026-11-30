@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-test("abre o chat, recebe streaming, reabre e apaga o histórico em uma sessão autenticada", async ({ page }, info) => {
+test("abre o chat, recebe uma resposta, reabre e apaga o histórico em uma sessão autenticada", async ({ page }, info) => {
+  const json = process.env.SAINTS_AI_TRANSPORT === "json";
+  const endpoint = "/api/v1/assistant/gemini/ai/chat";
+  const stop = page.getByRole("button", { name: json ? "Parar de esperar" : "Interromper", exact: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/login");
   await page.getByRole("button", { name: "Continuar com Google" }).click();
@@ -11,22 +14,32 @@ test("abre o chat, recebe streaming, reabre e apaga o histórico em uma sessão 
   await page.goto("/app/assistant");
   await expect(page.getByRole("heading", { name: "Saints IA", exact: true })).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText(/gemini/i);
+  const wrongOrigin = await page.request.post(endpoint, { headers: { Origin: "https://other.example" }, data: {} });
+  expect(wrongOrigin.status()).toBe(403);
+  if (json) expect((await page.request.post(endpoint + "/stream")).status()).toBe(404);
   const consent = page.getByLabel("Autorizo o processamento da minha mensagem pelo serviço externo de IA.");
   await expect(page.getByRole("button", { name: "Novo chat" })).toBeEnabled();
   await page.getByRole("button", { name: "Histórico", exact: true }).click();
   await page.getByText("Privacidade e histórico", { exact: true }).click();
   await page.getByLabel("Salvar novas conversas").check();
   await expect(page.getByLabel("Usar mensagens recentes como contexto")).toBeEnabled();
-  const question = "Como organizo meus retornos de hoje?";
-  await page.getByRole("button", { name: question }).click();
-  await expect(page.getByLabel("Sua mensagem")).toHaveValue(question);
+  const suggestion = "Como organizo meus retornos de hoje?";
+  const question = "Por que vemos diferentes fases da Lua?";
+  const explanation = "Vemos partes diferentes da metade iluminada da Lua";
+  await page.getByRole("button", { name: suggestion }).click();
+  await expect(page.getByLabel("Sua mensagem")).toHaveValue(suggestion);
+  await page.getByLabel("Sua mensagem").fill(question);
   await expect(page.getByRole("button", { name: "Enviar", exact: true })).toBeDisabled();
   await consent.check();
+  const pending = page.waitForResponse(response => new URL(response.url()).pathname === (json ? endpoint : endpoint + "/stream"));
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Interromper" })).toBeVisible();
+  await expect(stop).toBeVisible();
+  const response = await pending;
+  expect(response.ok()).toBeTruthy();
+  expect(await response.headerValue("content-type")).toContain(json ? "application/json" : "text/event-stream");
   await expect(page.getByText("Resposta gravada no histórico.", { exact: true })).toBeVisible();
-  await expect(page.locator(".saints-chat-messages")).toContainText("Abra o pedido para revisar o retorno.");
-  await expect(page.locator(".saints-chat-turn.assistant strong").last()).toHaveText("Orçamentos");
+  await expect(page.locator(".saints-chat-messages")).toContainText(explanation);
+  await expect(page.locator(".saints-chat-turn.assistant strong").last()).toHaveText("Fases da Lua");
   await expect(page.getByRole("button", { name: "Copiar resposta" })).toBeVisible();
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
@@ -41,11 +54,11 @@ test("abre o chat, recebe streaming, reabre e apaga o histórico em uma sessão 
   await expect(page.getByLabel("Sua mensagem")).toHaveValue(blocked);
   await expect(page.locator(".saints-chat-turn.user").getByText(blocked, { exact: true })).toHaveCount(0);
   await page.reload();
-  await page.getByLabel("Buscar no histórico").fill("retornos");
+  await page.getByLabel("Buscar no histórico").fill("Lua");
   const history = page.getByRole("region", { name: "Conversas" });
   const savedConversation = history.getByRole("button", { name: question, exact: true });
   await savedConversation.click();
-  await expect(page.locator(".saints-chat-messages")).toContainText("Abra o pedido para revisar o retorno.");
+  await expect(page.locator(".saints-chat-messages")).toContainText(explanation);
   await page.getByRole("button", { name: "Excluir conversa" }).click();
   await page.getByRole("button", { name: "Confirmar exclusão" }).click();
   await expect(page.getByRole("heading", { name: "O que você quer resolver hoje?", exact: true })).toBeVisible();
@@ -54,6 +67,6 @@ test("abre o chat, recebe streaming, reabre e apaga o histórico em uma sessão 
   await page.getByLabel("Sua mensagem").fill("Como acompanho um retorno?");
   await consent.check();
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
-  await page.getByRole("button", { name: "Interromper" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Resposta interrompida." })).toBeVisible();
+  await stop.click();
+  await expect(page.getByRole("status").filter({ hasText: json ? "Espera interrompida." : "Resposta interrompida." })).toBeVisible();
 });

@@ -42,6 +42,40 @@ async function login(page: Page, email: string, password: string, remember = fal
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
 }
 
+test("permite conferir a senha sem enviar os formulários", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/login");
+  const password = page.getByLabel("Senha", { exact: true });
+  const show = page.getByRole("button", { name: "Mostrar senha", exact: true });
+  const hide = page.getByRole("button", { name: "Ocultar senha", exact: true });
+  await expect(password).toHaveAttribute("type", "password");
+  await password.fill(pass);
+  await password.press("Tab");
+  await expect(show).toBeFocused();
+  await show.press("Enter");
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(password).toHaveValue(pass);
+  await expect(hide).toBeFocused();
+  await hide.press("Space");
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.goto("/register");
+  const confirmation = page.getByLabel("Confirme sua senha", { exact: true });
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(confirmation).toHaveAttribute("type", "password");
+  await confirmation.fill(newPass);
+  await page.getByRole("button", { name: "Mostrar confirmação de senha" }).click();
+  await expect(confirmation).toHaveAttribute("type", "text");
+  await expect(confirmation).toHaveValue(newPass);
+  await expect(password).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Ocultar confirmação de senha" }).click();
+  await expect(confirmation).toHaveAttribute("type", "password");
+  await expect(confirmation).toHaveValue(newPass);
+  await expect(page).toHaveURL(/\/register$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 test("cadastro imediato e opção de manter a sessão no navegador", async ({page, browser, request, baseURL}) => {
   const email = "cadastro-direto@saints.example";
   const toggle = (enabled: boolean) => request.post("http://127.0.0.1:3182/test/signup-auto-confirm", {data:{enabled}});

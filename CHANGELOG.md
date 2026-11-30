@@ -1,7 +1,13 @@
 # Histórico de mudanças
 
+## 2026-11-30 · Visibilidade da senha
+
+- Login e cadastro ganharam a opção de mostrar e ocultar a senha. A confirmação do cadastro tem um controle independente. Os campos começam ocultos.
+
 ## 2026-11-30 · Saints IA com Gemini
 
+- A prévia HTTPS autorizada pode usar a interface nova da Saints IA e receber a resposta completa pelo túnel, com o serviço de IA restrito ao servidor.
+- A Saints IA responde a perguntas gerais digitadas no chat e usa instruções da plataforma quando forem relevantes.
 - A aba Saints IA ganhou chat dedicado, respostas em streaming, interrupção da geração, cópia e atalhos para os módulos da Saints.
 - A interface usa apenas a marca Saints IA e informa sobre o processamento externo das mensagens antes do envio.
 - O backend FastAPI usa sessão validada do Supabase, limite por usuário e limite global local. A opção de contexto da agenda envia somente contagens.

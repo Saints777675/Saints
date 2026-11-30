@@ -83,6 +83,8 @@ dialog::backdrop {background:rgb(0 0 0 /.75)}
 .dialog-heading h2 {font-size:28px;margin:0}.icon-button{width:44px;padding:0}
 .field {margin-top:24px;display:grid;gap:8px;font-size:14px}
 .field input {width:100%;min-height:44px;padding:0 12px;border-radius:6px;border:1px solid var(--muted);background:var(--bg);color:var(--primary)}
+.field-input-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:8px}
+.field-input-row > input {min-width:0}
 input::placeholder {color:var(--secondary)}.error,[aria-invalid=true]{color:var(--error)}
 .field input[aria-invalid=true] {border-color:var(--error)}
 .checkbox {min-height:44px;display:flex;align-items:center;gap:10px;font-size:14px;margin:8px 0 18px}

@@ -30,12 +30,18 @@ A migration `20261130105521_saints_ai_history.sql` acrescenta `ai_conversations`
 
 Para usar o hook local, instale Gitleaks no PATH e configure o repositório com `git config --local core.hooksPath .githooks`. O GitHub Actions verifica segredos e dependências e executa os testes com credenciais fictícias. O lockfile Python fica em `backend/uv.lock`.
 
+### Prévia HTTPS autorizada
+
+Use `SITE_ENVIRONMENT=preview` e o valor HTTPS exato de `SITE_URL`. Para habilitar o chat, configure `SAINTS_AI_PUBLIC_PREVIEW=1`, a URL de loopback do FastAPI (`SAINTS_AI_BACKEND_URL`) e um segredo privado compartilhado (`SAINTS_AI_GATEWAY_SECRET`). Inicie o FastAPI em `127.0.0.1` com o mesmo segredo e com `FRONTEND_ORIGIN` igual a `SITE_URL`. O túnel deve apontar apenas para o Next.js. O backend confere a origem, o segredo e a sessão a cada chamada.
+
+A prévia envia a resposta completa em JSON. O Quick Tunnel não suporta o transporte SSE usado no ambiente local. Durante a geração, a interface apresenta o estado de espera. **Parar de esperar** encerra a espera no navegador, e a chamada no servidor continua sujeita aos limites de tempo e de uso. Para reproduzir esse transporte localmente, use `SAINTS_AI_TRANSPORT=json`. [Limitações do Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/#limitations)
+
 ### Uso, privacidade e limites
 
 - A configuração inicial usa `gemini-3.1-flash-lite`, elegível à camada gratuita na documentação consultada. A franquia efetiva depende do projeto do Google AI Studio. O aplicativo sinaliza HTTP 429 e limita entradas a 8.000 caracteres, saídas a 1.024 tokens, contexto a 12 mensagens recentes e a 12.000 caracteres no total, geração a 30 segundos, cada conta a 5 chamadas por minuto e 30 por dia e a instalação a 10 por minuto e 60 por dia. A concorrência padrão é de dois chats simultâneos, no máximo um por conta. O limite global é por processo e assume um worker local. Uma falha 5xx transitória pode provocar uma única repetição antes do primeiro trecho recebido. [Preço e elegibilidade](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite)
 - O formulário exige aceite antes de enviar texto e bloqueia padrões conhecidos de contatos, números longos e credenciais. Isso não identifica todo conteúdo pessoal. Use casos fictícios no modo gratuito. A Google informa que conteúdo e respostas da camada não paga podem ser usados para melhorar serviços. [Termos do Gemini](https://aistudio.google.com/docs/terms)
 - O contexto da agenda inclui apenas contagens, limitadas aos registros que a agenda recupera por grupo e espaço. O modelo não recebe nomes, títulos de pedidos, contatos ou UUIDs da agenda. O histórico é opcional, fica disponível até exclusão pela conta e as conversas salvas não são apagadas ao desativar o salvamento. Registros de reserva da conta com mais de 24 horas são limpos na próxima reserva. As métricas do provedor ficam nos logs operacionais sem conteúdo das conversas.
-- O envio por túnel público e a ativação da persistência em produção exigem autorização e homologação próprias. O backend assume um processo local. Para escalar, valide limites distribuídos, retenção de métricas, privacidade e disponibilidade das rotas antes de divulgar o serviço.
+- A prévia temporária roda com um único processo de IA local e sem histórico persistente. A ativação da persistência em ambiente remoto exige homologação própria. Para escalar, valide limites distribuídos, retenção de métricas, privacidade e disponibilidade das rotas antes de divulgar o serviço em produção.
 
 ### Verificações
 

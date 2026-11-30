@@ -7,9 +7,14 @@ export function Button({ className = "", variant = "primary", ...props }: Button
 export function IconButton({ label, children, ...props }: ButtonProps & {label: string; children: ReactNode}) {
   return <button type="button" className="icon-button" aria-label={label} {...props}>{children}</button>;
 }
-export function Field({label, help, error, ...props}: React.ComponentPropsWithRef<"input"> & {label: string; help: string; error?: string}) {
+export function Field({label, help, error, trailing, ...props}: React.ComponentPropsWithRef<"input"> & {label: string; help: string; error?: string; trailing?: ReactNode}) {
   const id = useId();
-  return <div className="field"><label htmlFor={id}>{label}</label><input {...props} id={id} aria-invalid={Boolean(error)} aria-describedby={id + "-note"}/><small id={id+"-note"} className={error ? "error" : ""}>{error || help}</small></div>;
+  const input = <input {...props} id={id} aria-invalid={Boolean(error)} aria-describedby={id + "-note"}/>;
+  return <div className="field">
+    <label htmlFor={id}>{label}</label>
+    {trailing ? <div className="field-input-row">{input}{trailing}</div> : input}
+    <small id={id+"-note"} className={error ? "error" : ""}>{error || help}</small>
+  </div>;
 }
 export function Checkbox({children, ...props}: InputHTMLAttributes<HTMLInputElement> & {children: ReactNode}) {
   return <label className="checkbox"><input type="checkbox" {...props}/>{children}</label>;

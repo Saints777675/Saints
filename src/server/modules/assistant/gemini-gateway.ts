@@ -10,20 +10,23 @@ function configuration() {
   const site = siteOrigin();
   const secret = process.env.SAINTS_AI_GATEWAY_SECRET;
   const backend = process.env.SAINTS_AI_BACKEND_URL;
-  if (process.env.SITE_ENVIRONMENT !== "local" || !site || !secret || secret.length < 32 || !backend) return;
+  const stage = process.env.SITE_ENVIRONMENT;
+  const preview = stage === "preview" && process.env.SAINTS_AI_PUBLIC_PREVIEW === "1";
+  if ((stage !== "local" && !preview) || !site || !secret || secret.length < 32 || !backend) return;
   try {
     const siteUrl = new URL(site);
     const origin = new URL(backend);
-    if (!["127.0.0.1", "localhost", "[::1]"].includes(siteUrl.hostname)
+    if ((preview ? siteUrl.protocol !== "https:" : !["127.0.0.1", "localhost", "[::1]"].includes(siteUrl.hostname))
       || origin.protocol !== "http:" || origin.hostname !== "127.0.0.1" || origin.pathname !== "/"
       || origin.username || origin.password || origin.search || origin.hash) return;
-    return { origin: origin.origin, site, secret };
+    const transport = preview || process.env.SAINTS_AI_TRANSPORT === "json" ? "json" : "stream";
+    return { origin: origin.origin, site, secret, transport } as const;
   } catch {
     return;
   }
 }
 
-export const geminiConfigured = () => Boolean(configuration());
+export const geminiTransport = () => configuration()?.transport;
 
 const chatInput = z.strictObject({
   message: z.string().trim().min(1).max(8000),
@@ -64,6 +67,7 @@ export async function forwardGemini(request: Request, resource: string[]) {
   try {
     const config = configuration();
     if (!config || !allowed(resource, request.method)) throw new ApiError("not_found");
+    if (config.transport === "json" && resource.join("/") === "ai/chat/stream") throw new ApiError("not_found");
     if (request.method !== "GET") checkOrigin(request);
     const identity = await loadIdentity();
     if (!identity) throw new ApiError("unauthenticated");
