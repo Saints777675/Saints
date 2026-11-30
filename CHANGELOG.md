@@ -5,6 +5,7 @@
 - A aba Saints IA ganhou chat dedicado, respostas em streaming, interrupção da geração, cópia e atalhos para os módulos da Saints.
 - A interface usa apenas a marca Saints IA e informa sobre o processamento externo das mensagens antes do envio.
 - O backend FastAPI usa sessão validada do Supabase, limite por usuário e limite global local. A opção de contexto da agenda envia somente contagens.
+- A listagem do histórico é compatível com Python 3.12, versão usada no GitHub Actions.
 - O histórico e a memória recente são opcionais. A migration adiciona isolamento por conta, exclusão em cascata das mensagens e reserva atômica de cota por usuário.
 - A verificação local e o CI ganharam testes Python, auditoria de dependências e Gitleaks. A demonstração interna e os ambientes públicos continuam usando a base local da Saints até configuração autorizada.
 

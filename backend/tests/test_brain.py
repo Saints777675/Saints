@@ -74,7 +74,7 @@ class MemoryHistory:
         self.turns[key] = []
         return self.items[key]
 
-    async def list(self, _page):
+    async def list_conversations(self, _page):
         return {"items": list(self.items.values()), "has_more": False}
 
     async def conversation(self, key, method="GET", title=None):

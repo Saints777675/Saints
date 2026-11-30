@@ -136,7 +136,7 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
     @app.get("/api/v1/conversations")
     async def conversations(request: Request, store: Store, page: Page = 1):
         persistent(request)
-        return {"data": await store.list(page)}
+        return {"data": await store.list_conversations(page)}
 
     @app.post("/api/v1/conversations", status_code=201)
     async def create_conversation(data: ConversationInput, request: Request, store: Store):
