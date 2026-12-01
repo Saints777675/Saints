@@ -1,5 +1,9 @@
 # Histórico de mudanças
 
+## 2026-12-01 · Execução local no Windows
+
+- Adicionado o supervisor da tarefa **Saints Local**. O site abre em `http://localhost:3000` e a Saints IA roda em `127.0.0.1:8000`. A tarefa inicia com a sessão do Windows e verifica e reinicia os serviços automaticamente.
+
 ## Acesso · Verificação de senhas expostas
 
 - O cadastro e a definição de uma nova senha bloqueiam senhas encontradas em vazamentos. A consulta envia somente o prefixo do hash e a aplicação pede para tentar novamente se a verificação estiver indisponível.
