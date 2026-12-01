@@ -1,5 +1,9 @@
 # Histórico de mudanças
 
+## 2026-12-01 · Marca da página inicial
+
+- O S de cromo escolhido pelo fundador aparece no cabeçalho, no grafismo principal e no rodapé da página inicial. A imagem usa versões WebP para telas grandes e pequenas.
+
 ## 2026-12-01 · Execução local no Windows
 
 - Adicionado o supervisor da tarefa **Saints Local**. O site abre em `http://localhost:3000` e a Saints IA roda em `127.0.0.1:8000`. A tarefa inicia com a sessão do Windows e verifica e reinicia os serviços automaticamente.

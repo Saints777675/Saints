@@ -33,15 +33,15 @@ export default function Home(){
   return <div id="inicio" className="landing"><AccessProvider>
     <a className="skip" href="#conteudo">Ir para o conteúdo</a><SiteHeader/>
     <main id="conteudo">
-      <section className="orbit-hero" aria-labelledby="promise">
-        <div className="orbit-grid" aria-hidden="true"/>
+      <section className="landing-hero" aria-labelledby="promise">
+        <div className="hero-grid" aria-hidden="true"/>
         <div className="hero-copy"><h1 id="promise">{first}.<br/>{second}</h1>
         <p>{budgetPromise}</p>
         <div className="hero-actions"><Link prefetch={false} href="/register" className="button primary">Criar conta <ArrowRight size={16}/></Link>
         <Link prefetch={false} href="/login" className="button secondary">Entrar</Link></div></div>
-        <div className="orbit-stage"><picture>
-          <source media="(max-width: 560px), (max-width: 820px) and (max-resolution: 1.5dppx)" srcSet="/graphics/orbita-mobile.webp"/>
-          <Image src="/graphics/orbita.webp" alt="" width={1000} height={667} unoptimized loading="eager" fetchPriority="high"/>
+        <div className="hero-art"><picture>
+          <source media="(max-width: 560px), (max-width: 820px) and (max-resolution: 1.5dppx)" srcSet="/graphics/saints-cromo-mobile.webp"/>
+          <Image src="/graphics/saints-cromo.webp" alt="" width={960} height={754} unoptimized loading="eager" fetchPriority="high"/>
         </picture></div>
       </section>
       <section id="plataforma" tabIndex={-1} className="wrap marketing-block"><div className="section-lead"><div><span className="overline">Exemplo ilustrativo</span><h2>Do pedido à proposta</h2></div>
@@ -53,7 +53,7 @@ export default function Home(){
       <section id="duvidas" className="wrap marketing-block split-block"><h2>Perguntas<br/>frequentes.</h2><div className="accordion">{questions.map(([q,a])=><details key={q}><summary>{q}<ChevronDown size={17}/></summary><p>{a}</p></details>)}</div></section>
       <section className="final-cta"><h2>Seu próximo passo começa aqui.</h2><Link prefetch={false} href="/register" className="button primary">Criar conta <ArrowRight size={16}/></Link></section>
     </main>
-    <footer className="site-footer"><div className="wrap footer-columns"><div><a href="#inicio" aria-label="Saints, voltar ao início"><Signature/></a></div>
+    <footer className="site-footer"><div className="wrap footer-columns"><div><a href="#inicio" aria-label="Saints, voltar ao início"><Signature chromeMark/></a></div>
       <div><h3>Plataforma</h3>{navigation.map(([name,href])=><Link prefetch={false} key={href} href={href}>{name}</Link>)}</div>
       <div><h3>Institucional</h3><NoticeButton notice="contact">Contato</NoticeButton><NoticeButton notice="status">Status dos recursos</NoticeButton><Link prefetch={false} href="/help">Ajuda</Link><Link prefetch={false} href="/design-system">Design System <ArrowUpRight size={13}/></Link></div>
       <div><h3>Políticas</h3>{policyLinks.map(({href,title})=><Link prefetch={false} key={href} href={href}>{title}</Link>)}<CookieControls/></div></div></footer>

@@ -10,7 +10,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const items = navigation.map(([label,url])=><Link prefetch={false} href={url} key={url} aria-current={pathname===url?"page":undefined}>{label}</Link>);
   return <header className="site-header"><div className="site-bar">
-    <Link prefetch={false} href="/" aria-label="Saints, início"><Signature/></Link>
+    <Link prefetch={false} href="/" aria-label="Saints, início"><Signature chromeMark={pathname === "/"}/></Link>
     <nav aria-label="Navegação principal">{items}</nav>
     <div className="header-actions"><Link prefetch={false} className="ai-link" href="/features#saints-ai"><Sparkles size={14}/>Saints IA</Link><Link prefetch={false} className="login" href="/login">Entrar</Link>
     <Link prefetch={false} className="button primary" href="/register">Criar conta</Link></div>

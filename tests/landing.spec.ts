@@ -7,6 +7,9 @@ test("navegação, acesso privado e status dos recursos", async ({ page }) => {
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
   await page.goto("/");
   await page.getByRole("button",{name:"Rejeitar opcionais"}).click();
+  const mark = page.locator('.signature img[src="/graphics/saints-cromo-marca.webp"]');
+  await expect(mark).toHaveCount(2);
+  await expect.poll(() => mark.first().evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(64);
   await expect(page.getByRole("heading", {level: 1})).toContainText("Multiplique o potencial.");
   await expect(page.getByText("Organize seus pedidos de orçamento e saiba quem precisa de retorno hoje.",{exact:true})).toBeVisible();
   await expect(page.getByRole("heading",{name:"Do pedido à proposta"})).toBeVisible();
@@ -51,14 +54,16 @@ test("menu móvel, largura e contraste",async({page},info)=>{
   await page.goto("/");
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.evaluate(()=>document.fonts.ready);
+  const heroImage = page.locator(".hero-art img");
   for (const width of [320,360,375,390,430,768,1024,1280,1440,1920,2560]){
     await page.setViewportSize({width,height:900});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(info.project.name==="Chrome" && width===768){
-      await expect.poll(() => page.locator(".orbit-stage img").evaluate(image => (image as HTMLImageElement).currentSrc)).toContain("orbita-mobile.webp");
+      await expect.poll(() => heroImage.evaluate(image => (image as HTMLImageElement).currentSrc)).toContain("saints-cromo-mobile.webp");
     }
     if(info.project.name==="Chrome" && [390,1440].includes(width)){
-      await expect.poll(() => page.locator(".orbit-stage img").evaluate(image => (image as HTMLImageElement).currentSrc)).toContain(width===390?"orbita-mobile.webp":"orbita.webp");
+      await expect.poll(() => heroImage.evaluate(image => (image as HTMLImageElement).currentSrc)).toContain(width===390?"saints-cromo-mobile.webp":"saints-cromo.webp");
+      await expect.poll(() => heroImage.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(width===390?480:960);
       await page.screenshot({path:info.outputPath(`landing-${width}.png`)});
       expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
     }

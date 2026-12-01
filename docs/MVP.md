@@ -63,6 +63,7 @@ A configuração de contas e e-mails exige um projeto Saints. As políticas são
 
 ## Verificação local
 
+- Em 1º de dezembro de 2026, a revisão da página inicial com o S cromado passou em lint, tipagem, build e 12 testes de navegador no Windows. O cenário visual foi inspecionado no Chromium em 390 e 1440 px. [Verificação da landing](LANDING_PAGE.md)
 - `pnpm lint`, `pnpm typecheck` e `pnpm build` passaram.
 - `pnpm test --reporter=line` passou com 44 testes em Chrome, Edge, Firefox e WebKit no Windows. A suíte cobre proteção de rotas sem sessão, PF/PJ, CRM, assistente, operações, políticas, consentimento e navegação pelo teclado na prévia da landing com JavaScript desativado. O axe retornou zero violações nos cenários automatizados cobertos.
 - A revisão visual pelo Chromium verificou a landing e o workspace nas larguras de 390 e 1440 px, sem overflow horizontal.
