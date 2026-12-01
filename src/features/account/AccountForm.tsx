@@ -28,7 +28,7 @@ export function AccountForm({mode,enabled,providers}:{mode:string;enabled:boolea
  <Field name="name" label={type==="PJ"?"Nome do responsável":"Nome completo"} help="" required maxLength={100}/>
  {type==="PJ" && <><Field name="company" label="Nome da empresa" help="" required maxLength={100}/><Field name="alias" label="Nome fantasia (opcional)" help="" maxLength={100}/><Field name="cnpj" label="CNPJ (opcional)" help="Cadastro sem verificação jurídica." maxLength={18}/></>}</>}
  {!reset && <Field name="email" label="E-mail" help="" type="email" autoComplete="email" required/>}
- {mode!=="forgot-password" && <PasswordField name="password" help={registration || reset?"De 10 a 128 caracteres.":""} autoComplete={mode==="login"?"current-password":"new-password"} reveal={!reset}/>}
+ {mode!=="forgot-password" && <PasswordField name="password" help={registration || reset?"De 10 a 128 caracteres. Senhas expostas em vazamentos são recusadas.":""} autoComplete={mode==="login"?"current-password":"new-password"} reveal={!reset}/>}
  {(registration||reset) && <PasswordField name="confirm" autoComplete="new-password" reveal={registration}/>}
  {registration && <Checkbox name="terms" required>Aceito os <a href="/terms" target="_blank" rel="noreferrer">Termos de Uso</a>.</Checkbox>}
  {(registration||mode==="login") && <Checkbox name="remember" checked={remember} onChange={event=>setRemember(event.target.checked)}>Manter conectado neste navegador</Checkbox>}

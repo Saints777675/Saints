@@ -4,6 +4,7 @@ import { addCalendarDays, workspaceDate } from "../../src/features/crm/follow-up
 
 const pass = "exemplo-saints-42";
 const newPass = "teste-saints-43";
+const exposedPassword = "SenhaExposta-Saints-42";
 
 async function link(request: APIRequestContext, email: string, expected: string) {
   const response = await request.get("http://127.0.0.1:3182/test/latest-email", { params: { address: email } });
@@ -74,6 +75,24 @@ test("permite conferir a senha sem enviar os formulários", async ({ page }) => 
   await expect(confirmation).toHaveValue(newPass);
   await expect(page).toHaveURL(/\/register$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("impede cadastro com senha vazada e com verificação indisponível", async ({ page, request }) => {
+  const email = "senha-vazada@saints.example";
+  await page.goto("/register");
+  for (const [password, status] of [[exposedPassword, /senha apareceu em vazamentos/],
+    ["FalhaConsulta-Saints-42", /Não foi possível verificar a segurança da senha/]] as const) {
+    await page.getByLabel("Nome completo").fill("Pessoa fictícia");
+    await page.getByLabel("E-mail").fill(email);
+    await page.getByLabel("Senha", { exact: true }).fill(password);
+    await page.getByLabel("Confirme sua senha").fill(password);
+    await page.getByRole("checkbox", { name: /Aceito os Termos de Uso/ }).check();
+    await page.getByRole("button", { name: "Criar conta" }).click();
+    await expect(page.getByRole("status")).toContainText(status);
+    await expect(page).toHaveURL(/\/register$/);
+  }
+  const mail = await request.get("http://127.0.0.1:3182/test/latest-email", { params: { address: email } });
+  expect(await mail.json()).toBeNull();
 });
 
 test("cadastro imediato e opção de manter a sessão no navegador", async ({page, browser, request, baseURL}) => {
@@ -174,6 +193,10 @@ test("recuperação de senha aceita link único e permite novo login", async ({ 
   const recovery = await link(request, email, "recovery");
   await page.goto(recovery);
   await expect(page).toHaveURL(/\/reset-password$/);
+  await page.getByLabel("Senha", { exact: true }).fill(exposedPassword);
+  await page.getByLabel("Confirme sua senha").fill(exposedPassword);
+  await page.getByRole("button", { name: "Alterar senha" }).click();
+  await expect(page.getByRole("status")).toContainText("Essa senha apareceu em vazamentos de dados.");
   await page.getByLabel("Senha", { exact: true }).fill(newPass);
   await page.getByLabel("Confirme sua senha").fill(newPass);
   await page.getByRole("button", { name: "Alterar senha" }).click();

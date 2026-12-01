@@ -22,6 +22,8 @@ Marque **Manter conectado neste navegador** ao criar a conta ou entrar para cons
 
 No login e no cadastro, digite uma senha fictícia e alterne **Mostrar** e **Ocultar** com toque e teclado. Confira que os campos começam ocultos, que o valor permanece ao alternar e que o botão de confirmação no cadastro afeta somente seu campo. A alternância nunca envia o formulário.
 
+No cadastro e na definição de uma nova senha, a Saints consulta o Pwned Passwords pelo prefixo de cinco caracteres do hash. A correlação do sufixo ocorre no servidor. Senhas expostas são recusadas. A indisponibilidade da consulta adia a criação ou troca de senha. No plano gratuito, a proteção se aplica aos formulários da Saints. A política nativa que também cobre chamadas diretas ao Supabase requer plano Pro ou superior. [Consulta por prefixo](https://haveibeenpwned.com/API/v3#PwnedPasswords) · [Proteção nativa do Supabase](https://supabase.com/docs/guides/auth/password-security)
+
 Use [.env.example](../.env.example) como referência para `.env.local` em desenvolvimento e para as variáveis do ambiente hospedado. Rode a verificação do perfil antes do build. Gere um novo build ao mudar de perfil, pois metadados, sitemap e robots são pré-renderizados.
 
 | Perfil | Configuração |

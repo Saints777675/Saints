@@ -54,6 +54,16 @@ const server = createServer(async (request, response) => {
   const identity = access.get(token);
   const account = identity && identity.expires > Date.now() / 1000 ? identity.account : undefined;
   if (pathname === "/auth/v1/health") return send(response, 200, { ok: true });
+  if (pathname.startsWith("/test/password-range/") && method === "GET") {
+    const prefix = pathname.slice("/test/password-range/".length);
+    if (!/^[0-9A-F]{5}$/.test(prefix) || request.headers["add-padding"] !== "true") return send(response, 400);
+    const hash = value => createHash("sha1").update(value).digest("hex").toUpperCase();
+    if (hash("FalhaConsulta-Saints-42").startsWith(prefix)) return send(response, 503);
+    const exposed = hash("SenhaExposta-Saints-42");
+    response.writeHead(200, { "Content-Type": "text/plain" });
+    response.end(exposed.startsWith(prefix) ? `${exposed.slice(5)}:10\r\n` : `${"0".repeat(35)}:0\r\n`);
+    return;
+  }
   if (pathname === "/test/latest-email") return send(response, 200, emails.get(searchParams.get("address")) ?? null);
   if (pathname === "/test/signup-auto-confirm" && method === "POST") {
     signupAutoConfirm = (await read(request)).enabled === true;

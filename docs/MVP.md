@@ -1,5 +1,10 @@
 # Saints · MVP demonstrativo
 
+## Proteção contra senhas expostas
+
+- Os 11 testes de autenticação passaram com serviços simulados. O cadastro recusou a senha de teste exposta e uma consulta indisponível. A recuperação recusou a senha exposta e aceitou uma senha válida no mesmo fluxo. A consulta real por prefixo reconheceu um exemplo público de senha exposta.
+- A prévia HTTPS publicou o aviso sobre senhas expostas no cadastro e exigiu login para abrir o workspace. A organização do Supabase está no plano gratuito. A política nativa de detecção de senhas vazadas permanece fora do plano. [Documentação do Supabase](https://supabase.com/docs/guides/auth/password-security)
+
 ## Projetos e respostas progressivas da Saints IA
 
 - No endereço público publicado, a interface mostrou um trecho antes da conclusão da resposta. **Novo chat** preservou o conteúdo e permitiu reabrir a conversa. Projetos, limpeza confirmada e reagendamento por **Ações da Saints** foram verificados com provedor e dados fictícios nos testes de navegador.

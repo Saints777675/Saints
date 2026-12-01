@@ -1,5 +1,9 @@
 # Histórico de mudanças
 
+## Acesso · Verificação de senhas expostas
+
+- O cadastro e a definição de uma nova senha bloqueiam senhas encontradas em vazamentos. A consulta envia somente o prefixo do hash e a aplicação pede para tentar novamente se a verificação estiver indisponível.
+
 ## Saints IA · Projetos, histórico e respostas progressivas
 
 - A barra lateral permite criar projetos, mover conversas e retomar chats anteriores. Abrir um novo chat preserva o histórico. Limpar uma conversa exige confirmação.

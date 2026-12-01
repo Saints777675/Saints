@@ -3,6 +3,7 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { authClient, authEnabled, requireUser, setSessionPersistence } from "@/lib/auth";
 import { siteOrigin } from "@/config/site";
+import { leakedPasswordError } from "@/server/modules/account/password-breach";
 const email = z.email().max(254);
 const password = z.string().min(10).max(128);
 const short = z.string().trim().min(2).max(100);
@@ -31,6 +32,8 @@ export async function submitAccount(mode:string,_state:string,form:FormData):Pro
   if(!password.safeParse(pass).success || value("confirm")!==pass) return "Use de 10 a 128 caracteres e confirme a mesma senha.";
   if(mode==="reset-password"){
     const {client}=await requireUser();
+    const warning=await leakedPasswordError(pass);
+    if(warning)return warning;
     const {error}=await client.auth.updateUser({password:pass});
     if(error) return "Solicite um novo link de recuperação ou escolha outra senha.";
     redirect("/app");
@@ -41,6 +44,8 @@ export async function submitAccount(mode:string,_state:string,form:FormData):Pro
   const company=value("company").trim(), alias=value("alias").trim(), cnpj=value("cnpj").replace(/[.\/-]/g,"");
   if(type==="PJ" && (!short.safeParse(company).success || alias.length>100 || (cnpj && !/^\d{14}$/.test(cnpj)))) return "Confira os dados da empresa.";
   if(!site) return "O endereço de confirmação precisa ser configurado.";
+  const warning=await leakedPasswordError(pass);
+  if(warning)return warning;
   await setSessionPersistence(form.has("remember"));
   const client=await authClient();
   const {error,data}=await client.auth.signUp({email:address,password:pass,options:{emailRedirectTo:site+"/auth/confirm",data:{
