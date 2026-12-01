@@ -3,6 +3,7 @@
 ## 2026-12-01 · Marca da página inicial
 
 - O S de cromo escolhido pelo fundador aparece no cabeçalho, no grafismo principal e no rodapé da página inicial. A imagem usa versões WebP para telas grandes e pequenas.
+- O cabeçalho da página inicial exibe apenas o símbolo cromado. O link para o início mantém um nome acessível e uma área de toque de 44 × 44 px.
 
 ## 2026-12-01 · Execução local no Windows
 

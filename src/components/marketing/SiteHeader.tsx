@@ -8,9 +8,10 @@ import { Signature } from "@/components/layout/Signature";
 export function SiteHeader() {
   const menu = useRef<HTMLDetailsElement>(null);
   const pathname = usePathname();
+  const isHome = pathname === "/";
   const items = navigation.map(([label,url])=><Link prefetch={false} href={url} key={url} aria-current={pathname===url?"page":undefined}>{label}</Link>);
   return <header className="site-header"><div className="site-bar">
-    <Link prefetch={false} href="/" aria-label="Saints, início"><Signature chromeMark={pathname === "/"}/></Link>
+    <Link prefetch={false} href="/" className="site-brand" aria-label="Saints, início"><Signature chromeMark={isHome} symbolOnly={isHome}/></Link>
     <nav aria-label="Navegação principal">{items}</nav>
     <div className="header-actions"><Link prefetch={false} className="ai-link" href="/features#saints-ai"><Sparkles size={14}/>Saints IA</Link><Link prefetch={false} className="login" href="/login">Entrar</Link>
     <Link prefetch={false} className="button primary" href="/register">Criar conta</Link></div>

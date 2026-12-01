@@ -1,6 +1,7 @@
 #inicio.landing {background:var(--black)}
 .site-header {position:relative;z-index:3;background:var(--black)}
 .site-bar {width:min(1512px,calc(100% - clamp(32px,6vw,100px)));margin:auto;display:flex;align-items:center;gap:clamp(16px,2.7vw,44px);min-height:72px}
+.site-brand {display:inline-flex;align-items:center;min-width:44px;min-height:44px}
 .site-bar nav {margin:0;gap:clamp(12px,1.9vw,32px)}
 .site-bar nav a {font-size:13px;color:var(--secondary)}
 @media (hover:hover) and (pointer:fine) {.site-bar nav a:hover,.site-footer :is(a,button):hover {color:var(--white)}}

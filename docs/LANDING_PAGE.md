@@ -6,6 +6,7 @@ A prévia local alterna entre visão geral, CRM, automações e Saints AI. Os ex
 
 ## Verificação
 
+- O cabeçalho com o S sem texto passou em lint, tipagem, build e 12 testes em Chrome, Edge, Firefox e WebKit. A suíte verificou o nome acessível do link, a área de toque e a assinatura do rodapé.
 - A revisão do S cromado passou em lint, tipagem, build e 12 testes da página inicial em Chrome, Edge, Firefox e WebKit. As verificações cobriram 11 larguras de 320 a 2560 px, carregamento das imagens e acessibilidade com axe em 390 e 1440 px. A inspeção visual foi emulada no Chromium.
 
 - `pnpm lint`, `pnpm typecheck` e `pnpm build` passaram. As duas páginas foram pré-renderizadas.

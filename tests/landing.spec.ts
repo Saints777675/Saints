@@ -10,6 +10,10 @@ test("navegação, acesso privado e status dos recursos", async ({ page }) => {
   const mark = page.locator('.signature img[src="/graphics/saints-cromo-marca.webp"]');
   await expect(mark).toHaveCount(2);
   await expect.poll(() => mark.first().evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(64);
+  const homeLink = page.getByRole("link", {name:"Saints, início", exact:true});
+  await expect(homeLink).toHaveText("");
+  await expect(homeLink).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", {name:"Saints, voltar ao início"})).toHaveText("Saints");
   await expect(page.getByRole("heading", {level: 1})).toContainText("Multiplique o potencial.");
   await expect(page.getByText("Organize seus pedidos de orçamento e saiba quem precisa de retorno hoje.",{exact:true})).toBeVisible();
   await expect(page.getByRole("heading",{name:"Do pedido à proposta"})).toBeVisible();
@@ -69,6 +73,9 @@ test("menu móvel, largura e contraste",async({page},info)=>{
     }
   }
   await page.setViewportSize({width:390,height:844});
+  const homeLinkBounds = await page.getByRole("link",{name:"Saints, início",exact:true}).boundingBox();
+  expect(homeLinkBounds?.width).toBeGreaterThanOrEqual(44);
+  expect(homeLinkBounds?.height).toBeGreaterThanOrEqual(44);
   await page.getByLabel("Menu de navegação").click();
   await page.getByRole("navigation",{name:"Navegação móvel"}).getByRole("link",{name:"Soluções"}).click();
   await expect(page).toHaveURL(/\/solutions$/);
