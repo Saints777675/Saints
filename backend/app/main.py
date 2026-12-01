@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from .chat import Limits, run_turn
 from .config import Settings
 from .contracts import ChatError, ChatInput, ConversationInput, Preferences
+from .progress import ProgressiveTurns
 from .provider import GeminiProvider, Provider
 from .store import Actor, ConversationStore, SupabaseAuth, unauthorized
 
@@ -66,9 +67,11 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
             app.state.provider = provider or gemini
             app.state.auth = SupabaseAuth(http, settings) if settings.supabase_url and settings.supabase_publishable_key else None
             app.state.limits = Limits(settings)
+            app.state.progress = ProgressiveTurns()
             try:
                 yield
             finally:
+                await app.state.progress.close()
                 if gemini:
                     await gemini.close()
 
@@ -191,6 +194,19 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
                 yield f"event: error\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
         return StreamingResponse(events(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
+
+    @app.post("/api/v1/ai/chat/progressive")
+    async def start_progress(data: ChatInput, request: Request, actor: Authenticated, store: Store):
+        return {"data": request.app.state.progress.start(actor.id, data.request_id, turn(data, request, actor, store))}
+
+    @app.get("/api/v1/ai/chat/progressive/{key}")
+    async def read_progress(key: UUID, request: Request, actor: Authenticated):
+        return {"data": request.app.state.progress.get(actor.id, key)}
+
+    @app.delete("/api/v1/ai/chat/progressive/{key}")
+    async def cancel_progress(key: UUID, request: Request, actor: Authenticated):
+        await request.app.state.progress.cancel(actor.id, key)
+        return {"data": {"id": str(key)}}
 
     def turn(data: ChatInput, request: Request, actor: Actor, store: ConversationStore):
         return run_turn(data, actor, store, settings, request.app.state.provider, request.app.state.limits)

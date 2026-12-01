@@ -6,6 +6,7 @@ import { ArrowUp, ArrowUpRight, Copy, Orbit, Plus, Square } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { Button, Checkbox } from "@/components/ui/controls";
 import { consumeGemini } from "./gemini-stream";
+import { emptyLibrary, readLibrary, type ChatLibrary, type Conversation, type Turn } from "./chat-library";
 import "@/styles/saints-chat.css";
 
 const api = "/api/v1/assistant/gemini/";
@@ -14,10 +15,9 @@ const suggestions = [
   "Como organizo meus retornos de hoje?",
   "O que devo conferir antes de enviar uma proposta?",
 ];
-type Turn = { id: string; role: "user" | "assistant"; content: string };
-type Conversation = { id: string; title: string };
 type Page<T> = { items: T[]; has_more: boolean };
 type Preferences = { history_available: boolean; history_enabled: boolean; memory_enabled: boolean };
+type Progress = { done: boolean; phase: string; answer: string; conversation_id: string | null; error?: {message: string} };
 const defaultPreferences: Preferences = { history_available: false, history_enabled: false, memory_enabled: false };
 
 async function responseError(response: Response) {
@@ -31,15 +31,20 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return (await response.json()).data;
 }
 
-export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode; contextual: boolean; transport: "json" | "stream" }) {
+export function GeminiChat({ accountId, offer, actions, contextual, transport }: { accountId: string; offer: ReactNode; actions: ReactNode; contextual: boolean; transport: "json" | "stream" | "poll" }) {
+  const storageKey = "saints-chat-session:" + accountId;
   const [messages, setMessages] = useState<Turn[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [library, setLibrary] = useState(emptyLibrary);
+  const [project, setProject] = useState("");
+  const [projectName, setProjectName] = useState("");
+  const [creatingProject, setCreatingProject] = useState(false);
+  const [actionsExpanded, setActionsExpanded] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
   const [preferences, setPreferences] = useState(defaultPreferences);
   const [initializing, setInitializing] = useState(true);
-  const [consent, setConsent] = useState(false);
   const [includeAgenda, setIncludeAgenda] = useState(false);
   const [working, setWorking] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -54,13 +59,16 @@ export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode;
   const active = useRef<AbortController | null>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const latest = useRef<HTMLDivElement>(null);
+  const localChat = library.chats.find(chat => chat.id === current);
 
   useEffect(() => {
     let canceled = false;
     async function load() {
       try {
+        const local = readLibrary(storageKey);
         const prefs = await request<Preferences>("ai/preferences");
         if (canceled) return;
+        setLibrary(local);
         setPreferences(prefs);
         if (prefs.history_available) {
           const list = await request<Page<Conversation>>("conversations");
@@ -77,7 +85,28 @@ export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode;
     }
     void load();
     return () => { canceled = true; active.current?.abort(); };
-  }, []);
+  }, [storageKey]);
+
+  function saveLibrary(next: ChatLibrary) {
+    setLibrary(next);
+    try { sessionStorage.setItem(storageKey, JSON.stringify(next)); }
+    catch { setError("A organização do chat fica disponível até você fechar ou recarregar a página."); }
+  }
+
+  function createProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = projectName.trim();
+    if (!title) return;
+    if (library.projects.some(item => item.title.toLocaleLowerCase("pt-BR") === title.toLocaleLowerCase("pt-BR"))) {
+      setError("Já há um projeto com esse nome.");
+      return;
+    }
+    const id = crypto.randomUUID();
+    saveLibrary({ ...library, projects: [...library.projects, { id, title }] });
+    setProject(id);
+    setProjectName("");
+    setCreatingProject(false);
+  }
 
   function start() {
     setCurrent(null);
@@ -88,6 +117,7 @@ export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode;
     setHasMessages(false);
     setConfirmDelete(false);
     setHistoryExpanded(false);
+    setActionsExpanded(false);
     composer.current?.focus();
   }
 
@@ -99,6 +129,15 @@ export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode;
   }
 
   async function openChat(id: string, page = 1) {
+    const local = library.chats.find(chat => chat.id === id);
+    if (local) {
+      setMessages(local.turns);
+      setCurrent(id);
+      setHasMessages(false);
+      setConfirmDelete(false);
+      setHistoryExpanded(false);
+      return;
+    }
     const list = await request<Page<Turn>>("conversations/" + id + "/messages?page=" + page);
     setMessages(previous => page === 1 ? list.items : [...list.items, ...previous]);
     setCurrent(id);
@@ -136,7 +175,9 @@ export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode;
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = message.trim();
-    if (!value || active.current || !consent || (current && !preferences.history_enabled)) return;
+    if (!value || active.current || (current && !localChat && !preferences.history_enabled)) return;
+    if (/\b(reagend\w*|conclu\w*|reabr\w*|marc\w*|alter\w*|edit\w*)\b/i.test(value)
+      && /\b(retorno|pedido|orçamento|negociação)\b/i.test(value)) setActionsExpanded(true);
     const controller = new AbortController();
     const id = crypto.randomUUID();
     const reply = id + "-assistant";
@@ -144,10 +185,12 @@ export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode;
     setMessage("");
     setWorking(true);
     setError("");
-    setPhase(transport === "json" ? "Preparando resposta…" : "Enviando pergunta…");
-    setMessages(previous => [...previous, { id, role: "user", content: value }]);
+    setPhase("Enviando pergunta…");
+    const question: Turn = { id, role: "user", content: value };
+    setMessages(previous => [...previous, question]);
     let answer = "";
     let result: { conversation_id?: string | null } | undefined;
+    const progressPath = "ai/chat/progressive/" + id;
 
     function append(text: string) {
       answer += text;
@@ -156,14 +199,29 @@ export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode;
     }
 
     try {
-      const response = await fetch(api + (transport === "json" ? "ai/chat" : "ai/chat/stream"), {
+      const endpoint = transport === "poll" ? "ai/chat/progressive" : transport === "json" ? "ai/chat" : "ai/chat/stream";
+      const response = await fetch(api + endpoint, {
         method: "POST", signal: controller.signal, cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ request_id: id, conversation_id: current, message: value,
-          acknowledge_privacy: consent, include_agenda: includeAgenda }),
+        body: JSON.stringify({ request_id: id, conversation_id: localChat ? null : current, message: value,
+          acknowledge_privacy: true, include_agenda: includeAgenda }),
       });
       if (!response.ok || !response.body) throw await responseError(response);
-      if (transport === "json") {
+      if (transport === "poll") {
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(80_000)]);
+        while (!signal.aborted) {
+          const progress = await request<Progress>(progressPath, { signal });
+          if (progress.error) throw new Error(progress.error.message);
+          if (progress.answer.length > answer.length) append(progress.answer.slice(answer.length));
+          if (progress.done) {
+            result = progress;
+            break;
+          }
+          setPhase(progress.answer ? "Escrevendo resposta…" : progress.phase);
+          await new Promise(resolve => window.setTimeout(resolve, 350));
+        }
+        signal.throwIfAborted();
+      } else if (transport === "json") {
         const { data } = await response.json();
         if (typeof data?.answer === "string" && data.answer.trim()) {
           append(data.answer);
@@ -179,10 +237,19 @@ export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode;
       }
       if (!result) throw new Error("A conexão com a Saints IA foi interrompida.");
       const saved = result.conversation_id;
+      const target = saved ?? localChat?.id ?? id;
+      const previousProject = current ? library.membership[current] : project;
+      const membership = previousProject ? { ...library.membership, [target]: previousProject } : library.membership;
       if (saved) {
         setCurrent(saved);
+        if (membership !== library.membership) saveLibrary({ ...library, membership });
         try { await loadChats(1); }
         catch { setError("A conversa foi salva. Reabra o histórico para localizar o registro."); }
+      } else if ((!preferences.history_available || localChat) && answer.trim()) {
+        const entry = { id: target, title: localChat?.title ?? value.split("\n")[0].slice(0, 80),
+          turns: [...messages, question, { id: reply, role: "assistant" as const, content: answer }] };
+        saveLibrary({ ...library, membership, chats: [entry, ...library.chats.filter(chat => chat.id !== target)] });
+        setCurrent(target);
       }
       setPhase(saved ? "Resposta gravada no histórico." : "Resposta pronta.");
     } catch (reason) {
@@ -196,13 +263,16 @@ export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode;
         setMessage(value);
       }
     } finally {
+      if (transport === "poll") void request(progressPath, { method: "DELETE", signal: AbortSignal.timeout(5000) }).catch(() => undefined);
       active.current = null;
       setWorking(false);
       latest.current?.scrollIntoView({ block: "nearest" });
     }
   }
 
-  const visibleChats = conversations.filter(chat => chat.title.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR")));
+  const allChats = [...library.chats, ...conversations];
+  const visibleChats = allChats.filter(chat => (!project || library.membership[chat.id] === project)
+    && chat.title.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR")));
   const locked = working || loading || initializing;
   const fresh = messages.length === 0 && !current;
   return <div className="saints-ia-focus">
@@ -220,35 +290,57 @@ export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode;
             aria-expanded={historyExpanded} onClick={() => setHistoryExpanded(value => !value)}>Histórico</Button>
         </div>
         <div id="saints-chat-history-content" className="saints-chat-history-content" data-expanded={historyExpanded}>
-        <h2 id="saints-chat-history">Conversas</h2>
         {initializing && <p>Carregando preferências…</p>}
-        {!initializing && !preferences.history_available && <p>Use um chat temporário. Você pode copiar a resposta antes de fechar.</p>}
-        {preferences.history_available && <>
+        {!initializing && !preferences.history_available && <p>As conversas e os projetos ficam nesta aba enquanto ela estiver aberta.</p>}
+        <h2>Projetos</h2>
+        <div className="sa-actions saints-chat-projects">
+          <Button variant="secondary" disabled={locked} onClick={() => setCreatingProject(value => !value)}><Plus size={16} aria-hidden="true"/> Novo projeto</Button>
+        </div>
+        {creatingProject && <form className="saints-chat-project-form" onSubmit={createProject}>
+          <label>Nome do projeto<input className="sa-input" value={projectName} maxLength={80} required onChange={event => setProjectName(event.target.value)}/></label>
+          <Button type="submit" disabled={locked || !projectName.trim()}>Criar projeto</Button>
+        </form>}
+        {library.projects.length > 0 && <ul aria-label="Projetos desta aba">
+          <li><button type="button" aria-current={project === "" ? "true" : undefined} disabled={locked} onClick={() => setProject("")}>Todas as conversas</button></li>
+          {library.projects.map(item => <li key={item.id}><button type="button" aria-current={project === item.id ? "true" : undefined} disabled={locked} onClick={() => setProject(item.id)}>{item.title}</button></li>)}
+        </ul>}
+          <h2 id="saints-chat-history">Conversas</h2>
           <label className="saints-chat-search">Buscar no histórico<input type="search" className="sa-input" value={search} onChange={event => setSearch(event.target.value)}/></label>
           {visibleChats.length === 0 && <p>{search ? "Nenhuma conversa carregada corresponde à busca." : "Nenhuma conversa salva."}</p>}
           <ul>{visibleChats.map(chat => <li key={chat.id}><button type="button" aria-current={current === chat.id ? "true" : undefined} disabled={locked} onClick={() => void withHistory(() => openChat(chat.id))}>{chat.title}</button></li>)}</ul>
           {hasChats && <Button variant="secondary" disabled={locked} onClick={() => void withHistory(() => loadChats(chatPage + 1))}>Ver conversas anteriores</Button>}
-          <details className="saints-chat-prefs"><summary>Privacidade e histórico</summary>
+          {preferences.history_available && <details className="saints-chat-prefs"><summary>Privacidade e histórico</summary>
             <Checkbox checked={preferences.history_enabled} disabled={locked} onChange={event => void updatePreferences(event.target.checked, preferences.memory_enabled)}>Salvar novas conversas</Checkbox>
             <Checkbox checked={preferences.memory_enabled} disabled={locked || !preferences.history_enabled} onChange={event => void updatePreferences(preferences.history_enabled, event.target.checked)}>Usar mensagens recentes como contexto</Checkbox>
             <p>Desativar o histórico afeta novas mensagens. Você pode excluir conversas já salvas.</p>
-          </details>
-        </>}
+          </details>}
         </div>
       </section>
       <section className="saints-chat-main" aria-labelledby="saints-chat-title">
         <div className="saints-chat-stage">
         {!fresh && <div className="saints-chat-title">
-          <h2 id="saints-chat-title">{conversations.find(chat => chat.id === current)?.title ?? "Nova conversa"}</h2>
-          {current && !confirmDelete && <Button variant="secondary" disabled={locked} onClick={() => setConfirmDelete(true)}>Excluir conversa</Button>}
-          {current && confirmDelete && <div className="sa-actions">
+          <h2 id="saints-chat-title">{allChats.find(chat => chat.id === current)?.title ?? "Nova conversa"}</h2>
+          {!confirmDelete && <Button variant="secondary" disabled={locked} onClick={() => setConfirmDelete(true)}>Limpar conversa</Button>}
+          {confirmDelete && <div className="sa-actions">
+            <p>Limpar remove esta conversa do histórico.</p>
             <Button variant="secondary" disabled={locked} onClick={() => void withHistory(async () => {
-              await request("conversations/" + current, { method: "DELETE" });
+              if (current) {
+                if (!localChat) await request("conversations/" + current, { method: "DELETE" });
+                const membership = { ...library.membership };
+                delete membership[current];
+                saveLibrary({ ...library, membership, chats: library.chats.filter(chat => chat.id !== current) });
+              }
               start();
-              await loadChats(1);
-            })}>Confirmar exclusão</Button>
+              if (current && !localChat) await loadChats(1);
+            })}>Limpar e excluir</Button>
             <Button variant="secondary" onClick={() => setConfirmDelete(false)}>Cancelar</Button>
           </div>}
+          {current && library.projects.length > 0 && <label className="saints-chat-project-select">Projeto desta conversa
+            <select className="sa-input" value={library.membership[current] ?? ""} disabled={locked} onChange={event => {
+              const membership = { ...library.membership, [current]: event.target.value };
+              saveLibrary({ ...library, membership });
+            }}><option value="">Sem projeto</option>{library.projects.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
+          </label>}
         </div>}
         {fresh && <div className="saints-chat-empty">
           <h2 id="saints-chat-title">O que você quer resolver hoje?</h2>
@@ -276,14 +368,13 @@ export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode;
                 onChange={event => setMessage(event.target.value)} placeholder="Escreva sua pergunta" disabled={working} required/>
             </div>
             {working ? <Button variant="secondary" onClick={event => { event.preventDefault(); active.current?.abort(); }}><Square size={14} aria-hidden="true"/> {transport === "json" ? "Parar de esperar" : "Interromper"}</Button>
-              : <Button type="submit" disabled={locked || !message.trim() || !consent || Boolean(current && !preferences.history_enabled)}><ArrowUp size={16} aria-hidden="true"/> Enviar</Button>}
+              : <Button type="submit" aria-describedby="saints-chat-privacy" disabled={locked || !message.trim() || Boolean(current && !localChat && !preferences.history_enabled)}><ArrowUp size={16} aria-hidden="true"/> Enviar</Button>}
           </div>
-          <p className="saints-chat-privacy">{!preferences.history_available && !initializing && <strong>Chat temporário. </strong>}Um serviço externo de IA processa as mensagens e pode usá-las para melhorar seus serviços. Use exemplos fictícios e retire dados pessoais ou confidenciais.</p>
-          <Checkbox checked={consent} onChange={event => setConsent(event.target.checked)} disabled={working}>Autorizo o processamento da minha mensagem pelo serviço externo de IA.</Checkbox>
+          <p id="saints-chat-privacy" className="saints-chat-privacy">Ao enviar, um serviço externo de IA processa a mensagem e pode usá-la para melhorar seus serviços. Use exemplos fictícios e retire dados pessoais ou confidenciais.</p>
           <details className="saints-chat-context"><summary>Contexto da conversa</summary>
             <Checkbox checked={includeAgenda} onChange={event => setIncludeAgenda(event.target.checked)} disabled={working}>Incluir somente os totais da minha agenda</Checkbox>
           </details>
-          {current && !preferences.history_enabled && <p>Para continuar este histórico, ative o salvamento ou abra um novo chat.</p>}
+          {current && !localChat && !preferences.history_enabled && <p>Para continuar este histórico, ative o salvamento ou abra um novo chat.</p>}
           <p className="saints-chat-status" role="status" aria-live="polite">{phase}</p>
           {error && <p role="alert">{error}</p>}
         </form>
@@ -296,6 +387,7 @@ export function GeminiChat({ offer, contextual, transport }: { offer: ReactNode;
         </div>
       </section>
     </div>
+    <details className="sa-card saints-chat-offer" open={actionsExpanded} onToggle={event => setActionsExpanded(event.currentTarget.open)}><summary>Ações da Saints</summary>{actions}</details>
     {!contextual && <details className="sa-card saints-chat-offer"><summary>Preparar uma proposta a partir de um orçamento</summary>{offer}</details>}
   </div>;
 }

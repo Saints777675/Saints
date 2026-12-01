@@ -50,5 +50,6 @@ jobs:
       - run: pnpm test:gemini
       - run: pnpm test:gemini
         env:
-          SAINTS_AI_TRANSPORT: json
+          SAINTS_AI_TRANSPORT: poll
+          SAINTS_AI_TEST_TEMPORARY: '1'
       - run: pnpm audit --prod

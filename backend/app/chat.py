@@ -74,7 +74,7 @@ async def run_turn(
     status = "incomplete"
     try:
         yield "status", {"message": "Preparando a conversa…"}
-        prefs = await store.preferences() if settings.ai_persistence_enabled else Preferences()
+        prefs = await store.preferences(initialize=True) if settings.ai_persistence_enabled else Preferences()
         conversation = data.conversation_id
         previous = []
         if conversation:

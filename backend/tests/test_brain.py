@@ -1,6 +1,7 @@
 import asyncio
 import time
 from collections.abc import AsyncIterator
+from threading import Event
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -59,7 +60,7 @@ class MemoryHistory:
         self.turns = {}
         self.prefs = Preferences()
 
-    async def preferences(self):
+    async def preferences(self, initialize=False):
         return self.prefs
 
     async def set_preferences(self, prefs):
@@ -196,6 +197,42 @@ def test_history_is_optional_isolated_and_delete_cascades_in_store():
         assert browser.delete(endpoint, headers=HEADERS).status_code == 200
         assert browser.get(endpoint + "/messages", headers=HEADERS).status_code == 404
         assert browser.get(base + "conversations", headers=HEADERS).json()["data"]["items"] == []
+
+
+def test_progress_shows_partial_answer_and_isolates_accounts():
+    finish = Event()
+
+    class SlowModel:
+        async def stream(self, messages, agenda=None):
+            yield Piece("Primeiro trecho. ")
+            await asyncio.to_thread(finish.wait, 5)
+            yield Piece("Resposta concluída.")
+
+    app, stores, verify = assemble(SlowModel())
+    app.dependency_overrides[get_store] = lambda: stores[ACTOR]
+    with TestClient(app) as browser:
+        app.state.auth.verify = verify
+        endpoint = "/api/v1/ai/chat/progressive"
+        data = message()
+        key = endpoint + "/" + data["request_id"]
+        other = {**HEADERS, "authorization": "Bearer test-other"}
+        assert browser.post(endpoint, headers=HEADERS, json=data).status_code == 200
+        assert browser.get(key).status_code == 401
+        assert browser.get(key, headers=other).status_code == 404
+        assert browser.delete(key, headers=other).status_code == 200
+        response = browser.get(key, headers=HEADERS)
+        assert response.headers["cache-control"] == "private, no-store"
+        assert response.json()["data"]["done"] is False
+        assert response.json()["data"]["answer"] == "Primeiro trecho. "
+        finish.set()
+        deadline = time.monotonic() + 3
+        result = browser.get(key, headers=HEADERS).json()["data"]
+        while not result["done"] and time.monotonic() < deadline:
+            time.sleep(0.025)
+            result = browser.get(key, headers=HEADERS).json()["data"]
+        assert result["done"] is True and result["answer"] == "Primeiro trecho. Resposta concluída."
+        assert browser.delete(key, headers=HEADERS).status_code == 200
+        assert browser.get(key, headers=HEADERS).status_code == 404
 
 
 @pytest.mark.parametrize(("cause", "status", "code"), [("quota", 429, "provider_quota"), ("timeout", 504, "timeout")])

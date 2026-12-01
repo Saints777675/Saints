@@ -86,9 +86,16 @@ class ConversationStore:
         except (httpx.HTTPError, ValueError):
             raise ChatError("history_unavailable", "O histórico está temporariamente indisponível.") from None
 
-    async def preferences(self) -> Preferences:
+    async def preferences(self, initialize=False) -> Preferences:
         rows = await self.call("GET", "ai_preferences", params={"select": "history_enabled,memory_enabled"})
-        return Preferences.model_validate(rows[0]) if rows else Preferences()
+        if rows:
+            return Preferences.model_validate(rows[0])
+        defaults = Preferences(history_enabled=True)
+        if initialize:
+            await self.call("POST", "ai_preferences", params={"on_conflict": "user_id"}, body=defaults.model_dump(),
+                            prefer="resolution=ignore-duplicates")
+            return await self.preferences()
+        return defaults
 
     async def set_preferences(self, preferences: Preferences) -> Preferences:
         values = preferences.model_dump()

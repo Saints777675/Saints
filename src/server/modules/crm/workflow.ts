@@ -42,6 +42,17 @@ export async function recordFollowUp(target:unknown,input:unknown){
   check(error);
 }
 
+export async function openFollowUpControls(target:unknown){
+  const {org,model,opportunity}=parse(ids,target);
+  const {client}=await organizationAccess(org,"write");
+  const {data,error}=await client.from("crm_opportunities").select("title,revision,outcome")
+    .eq("organization_id",org).eq("crm_id",model).eq("id",opportunity).maybeSingle();
+  check(error);
+  if(!data)throw new ApiError("not_found");
+  const details=parse(z.object({title:z.string(),revision:z.int().positive(),outcome:z.enum(["open","won","lost"])}),data);
+  return {org,model,id:opportunity,title:details.title,revision:details.revision,closed:details.outcome!=="open",request:crypto.randomUUID()};
+}
+
 export async function modelWorkflow(org:string, model:string, selected?:string) {
   const {client,userId}=await organizationAccess(org,"read");
   const events=()=>client.from("crm_follow_up_events").select("id,opportunity_id,actor_id,actor_name,kind,note,next_contact,occurred_at")

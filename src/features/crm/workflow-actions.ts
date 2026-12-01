@@ -1,9 +1,18 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { ApiError } from "@/server/core/api";
-import { openOffer, recordFollowUp, saveOffer } from "@/server/modules/crm/workflow";
+import { openFollowUpControls, openOffer, recordFollowUp, saveOffer } from "@/server/modules/crm/workflow";
 
 type FollowUpState={message?:string;conflict?:boolean};
+type ChatFollowUpState={controls?:Awaited<ReturnType<typeof openFollowUpControls>>;error?:string};
+
+export async function prepareFollowUpControls(_state:ChatFollowUpState,form:FormData):Promise<ChatFollowUpState>{
+  const choice=form.get("opportunity");
+  if(typeof choice!=="string")return {error:"Escolha um pedido de orçamento."};
+  const [org,model,opportunity]=choice.split(":");
+  try{return {controls:await openFollowUpControls({org,model,opportunity})};}
+  catch{return {error:"Este pedido está indisponível para alterações."};}
+}
 
 export async function submitFollowUp(org:string,model:string,opportunity:string,revision:number,request:string,_state:FollowUpState,form:FormData):Promise<FollowUpState>{
   const kind=form.get("kind");

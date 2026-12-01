@@ -21,6 +21,9 @@
 .saints-chat-new {width:100%}
 .saints-chat-history .saints-chat-history-toggle {display:none}
 .saints-chat-search {display:grid;gap:6px}
+.saints-chat-project-form,.saints-chat-project-form label,.saints-chat-project-select {display:grid;gap:8px}
+.saints-chat-project-form {margin-block:10px}
+.saints-chat-project-select {max-width:100%}
 .saints-chat-prefs {margin-top:18px;color:var(--secondary)}
 .saints-chat-prefs summary {min-height:44px;align-content:center;cursor:pointer}
 .saints-chat-title {display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:10px}

@@ -1,5 +1,11 @@
 # Saints · MVP demonstrativo
 
+## Projetos e respostas progressivas da Saints IA
+
+- No endereço público publicado, a interface mostrou um trecho antes da conclusão da resposta. **Novo chat** preservou o conteúdo e permitiu reabrir a conversa. Projetos, limpeza confirmada e reagendamento por **Ações da Saints** foram verificados com provedor e dados fictícios nos testes de navegador.
+- O backend rejeitou consulta sem sessão e isolou o progresso entre duas contas. Os testes em PGlite confirmaram RLS para o CRM e histórico. As auditorias das dependências JavaScript e Python não apontaram vulnerabilidades conhecidas. O Supabase hospedado informa que a verificação de senhas vazadas está desativada. [Proteção de senhas no Supabase](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
+- A prévia preserva o endereço durante esta atualização e depende do túnel temporário. A migration do histórico de IA ainda não consta no Supabase hospedado. Nesta prévia, projetos e histórico ficam na aba.
+
 ## Saints IA na prévia HTTPS · 30/11/2026
 
 - Lint, tipagem no build de prévia, 11 testes unitários, 6 do backend, 44 de navegador e 10 de autenticação passaram. A suíte autenticada do chat passou em streaming e JSON com provedor simulado. Cobriu pergunta digitada, cancelamento, busca, exclusão do histórico, rejeição de outra origem, axe e layout em 390, 768 e 1440 px.

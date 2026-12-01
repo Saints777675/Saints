@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## Saints IA · Projetos, histórico e respostas progressivas
+
+- A barra lateral permite criar projetos, mover conversas e retomar chats anteriores. Abrir um novo chat preserva o histórico. Limpar uma conversa exige confirmação.
+- A prévia exibe trechos conforme a resposta é produzida e mantém o aviso de privacidade junto ao envio.
+- Ações da Saints permite selecionar um orçamento e registrar alterações de retorno e negociação com as permissões do CRM.
+
 ## 2026-11-30 · Visibilidade da senha
 
 - Login e cadastro ganharam a opção de mostrar e ocultar a senha. A confirmação do cadastro tem um controle independente. Os campos começam ocultos.

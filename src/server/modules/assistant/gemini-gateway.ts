@@ -19,7 +19,8 @@ function configuration() {
     if ((preview ? siteUrl.protocol !== "https:" : !["127.0.0.1", "localhost", "[::1]"].includes(siteUrl.hostname))
       || origin.protocol !== "http:" || origin.hostname !== "127.0.0.1" || origin.pathname !== "/"
       || origin.username || origin.password || origin.search || origin.hash) return;
-    const transport = preview || process.env.SAINTS_AI_TRANSPORT === "json" ? "json" : "stream";
+    const selected = process.env.SAINTS_AI_TRANSPORT;
+    const transport = selected === "json" ? "json" : preview || selected === "poll" ? "poll" : "stream";
     return { origin: origin.origin, site, secret, transport } as const;
   } catch {
     return;
@@ -39,9 +40,12 @@ const chatInput = z.strictObject({
 function allowed(resource: string[], method: string) {
   if (resource[0] === "ai") {
     const rest = resource.slice(1).join("/");
+    if (resource[1] === "chat" && resource[2] === "progressive" && resource.length === 4) {
+      return z.uuid().safeParse(resource[3]).success && ["GET", "DELETE"].includes(method);
+    }
     return rest === "usage" && method === "GET"
       || rest === "preferences" && ["GET", "PATCH"].includes(method)
-      || ["chat", "chat/stream"].includes(rest) && method === "POST";
+      || ["chat", "chat/stream", "chat/progressive"].includes(rest) && method === "POST";
   }
   if (resource[0] !== "conversations") return false;
   if (resource.length === 1) return ["GET", "POST"].includes(method);
@@ -67,7 +71,7 @@ export async function forwardGemini(request: Request, resource: string[]) {
   try {
     const config = configuration();
     if (!config || !allowed(resource, request.method)) throw new ApiError("not_found");
-    if (config.transport === "json" && resource.join("/") === "ai/chat/stream") throw new ApiError("not_found");
+    if (config.transport !== "stream" && resource.join("/") === "ai/chat/stream") throw new ApiError("not_found");
     if (request.method !== "GET") checkOrigin(request);
     const identity = await loadIdentity();
     if (!identity) throw new ApiError("unauthenticated");
