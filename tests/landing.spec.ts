@@ -13,6 +13,7 @@ test("navegação, acesso privado e status dos recursos", async ({ page }) => {
   const homeLink = page.getByRole("link", {name:"Saints, início", exact:true});
   await expect(homeLink).toHaveText("");
   await expect(homeLink).toHaveAttribute("href", "/");
+  await expect(homeLink.locator("img")).toHaveCSS("width", "36px");
   await expect(page.getByRole("link", {name:"Saints, voltar ao início"})).toHaveText("Saints");
   await expect(page.getByRole("heading", {level: 1})).toContainText("Multiplique o potencial.");
   await expect(page.getByText("Organize seus pedidos de orçamento e saiba quem precisa de retorno hoje.",{exact:true})).toBeVisible();
@@ -39,8 +40,42 @@ test("navegação, acesso privado e status dos recursos", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test.describe("demonstração interna sem JavaScript", () => {
+test("revela os cartões conforme a página rola", async ({page}) => {
+  await page.setViewportSize({width:390,height:720});
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.goto("/");
+  await page.getByRole("button", {name:"Rejeitar opcionais"}).click();
+  const first = page.locator("#saints-ai");
+  const last = page.locator("#recursos article").last();
+  await expect(first).toHaveAttribute("data-scroll-reveal", "pending");
+  await expect(first).toHaveCSS("opacity", "0");
+  await first.evaluate(card => window.scrollBy(0, card.getBoundingClientRect().top - window.innerHeight + 60));
+  await expect(first).toHaveAttribute("data-scroll-reveal", "shown");
+  await expect(first).toHaveCSS("opacity", "1");
+  await expect(last).toHaveAttribute("data-scroll-reveal", "pending");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(first).toHaveAttribute("data-scroll-reveal", "shown");
+
+  const question = page.getByText("Posso contratar um plano?", {exact:true});
+  await question.focus();
+  await expect(question.locator("..")).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Enter");
+  await expect(question.locator("..")).toHaveAttribute("open", "");
+
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.reload();
+  await expect(first).toHaveCSS("opacity", "1");
+  await expect(first).toHaveCSS("transition-duration", "0s");
+});
+
+test.describe("navegação sem JavaScript", () => {
   test.use({ javaScriptEnabled: false });
+
+  test("exibe todo o conteúdo da página inicial", async ({page}) => {
+    await page.goto("/");
+    await expect(page.locator("#saints-ai")).toHaveCSS("opacity", "1");
+    await expect(page.getByRole("heading", {name:"Seu próximo passo começa aqui."})).toBeVisible();
+  });
 
   test("permite trocar a vista pelo teclado", async ({page}) => {
     await page.goto("/demo");

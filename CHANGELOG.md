@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-02 · Página inicial
+
+- O S cromado do canto superior esquerdo passou de 27 para 36 px e ficou mais claro sobre o fundo preto.
+- Ao rolar a página, títulos, cartões e etapas aparecem uma vez. Quem usa movimento reduzido ou navega sem JavaScript pode ler todo o conteúdo de imediato.
+
 ## 2026-12-01 · Marca da página inicial
 
 - O S de cromo escolhido pelo fundador aparece no cabeçalho, no grafismo principal e no rodapé da página inicial. A imagem usa versões WebP para telas grandes e pequenas.

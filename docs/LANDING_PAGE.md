@@ -6,6 +6,12 @@ A prévia local alterna entre visão geral, CRM, automações e Saints AI. Os ex
 
 ## Verificação
 
+O símbolo do cabeçalho ocupa 36 px dentro do link de pelo menos 44 × 44 px. O brilho adicional se aplica apenas ao símbolo desse link.
+
+Os blocos abaixo da primeira tela aparecem durante a rolagem com uma transição de 420 ms. Um único observador acompanha a entrada de cada bloco e deixa de observá-lo depois. Itens com foco pelo teclado aparecem imediatamente. O conteúdo permanece legível em impressão, com movimento reduzido e sem JavaScript.
+
+Em 2 de dezembro, passaram `pnpm lint`, `pnpm typecheck`, `pnpm build` e os 20 testes de `tests/landing.spec.ts` em Chrome, Edge, Firefox e WebKit no Windows. A suíte cobriu 11 larguras emuladas, de 320 a 2560 px, e a captura móvel em 390 px foi inspecionada visualmente.
+
 - O cabeçalho com o S sem texto passou em lint, tipagem, build e 12 testes em Chrome, Edge, Firefox e WebKit. A suíte verificou o nome acessível do link, a área de toque e a assinatura do rodapé.
 - A revisão do S cromado passou em lint, tipagem, build e 12 testes da página inicial em Chrome, Edge, Firefox e WebKit. As verificações cobriram 11 larguras de 320 a 2560 px, carregamento das imagens e acessibilidade com axe em 390 e 1440 px. A inspeção visual foi emulada no Chromium.
 

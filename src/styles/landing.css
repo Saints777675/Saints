@@ -2,6 +2,7 @@
 .site-header {position:relative;z-index:3;background:var(--black)}
 .site-bar {width:min(1512px,calc(100% - clamp(32px,6vw,100px)));margin:auto;display:flex;align-items:center;gap:clamp(16px,2.7vw,44px);min-height:72px}
 .site-brand {display:inline-flex;align-items:center;min-width:44px;min-height:44px}
+.site-brand .signature-image {width:36px;filter:brightness(1.5)}
 .site-bar nav {margin:0;gap:clamp(12px,1.9vw,32px)}
 .site-bar nav a {font-size:13px;color:var(--secondary)}
 @media (hover:hover) and (pointer:fine) {.site-bar nav a:hover,.site-footer :is(a,button):hover {color:var(--white)}}
@@ -22,6 +23,14 @@
 .hero-art picture {display:contents}
 .hero-art img {position:absolute;inset-block:0;width:min(100%,calc(var(--hero-art-height) * 1.273));height:100%;object-fit:contain;mix-blend-mode:screen}
 .marketing-block {padding-block:clamp(54px,6vw,96px);border-bottom:1px solid var(--border);scroll-margin-top:18px}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .landing [data-scroll-reveal="pending"]:not(:focus-within) {opacity:0;transform:translateY(14px)}
+  .landing [data-scroll-reveal="shown"]:not(:focus-within) {transition:opacity 420ms cubic-bezier(.2,.7,.3,1),transform 420ms cubic-bezier(.2,.7,.3,1)}
+  @media (min-width:741px) {
+    .feature-list [data-scroll-reveal="shown"]:nth-child(3n + 2):not(:focus-within) {transition-delay:45ms}
+    .feature-list [data-scroll-reveal="shown"]:nth-child(3n):not(:focus-within) {transition-delay:90ms}
+  }
+}
 .marketing-block h2,.final-cta h2 {margin:0;font-size:clamp(36px,4.1vw,68px);letter-spacing:-.064em}
 .overline {font:12px var(--font-geist-mono),monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--secondary);display:block;margin-bottom:16px}
 .section-lead,.split-block {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:clamp(30px,6vw,96px)}
