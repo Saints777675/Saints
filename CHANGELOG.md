@@ -1,5 +1,9 @@
 # Histórico de mudanças
 
+## 2026-12-02 · Catálogo Stripe
+
+- Criados e verificados no sandbox da Saints os preços mensais ilustrativos de Plus, Pro e Ultra. O roteiro de homologação registra os IDs de teste e as etapas pendentes da integração.
+
 ## 2026-12-02 · Página inicial
 
 - O S cromado do canto superior esquerdo passou de 27 para 36 px e ficou mais claro sobre o fundo preto.

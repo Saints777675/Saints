@@ -51,6 +51,20 @@ Execute `pnpm env:check local`, `pnpm env:check preview` ou `pnpm env:check stag
 
 `pnpm test:auth` inicia um servidor de teste separado em 3183. O provedor simulado usa 3182 e a saída do Next fica em `.next-auth`, o que permite manter `pnpm dev` aberto em 3000. A suíte verifica a troca PKCE, os cabeçalhos do callback, a renovação da sessão, a revogação e o retorno ao formulário quando o link de recuperação expirou. `pnpm test:db` aplica as migrations em PostgreSQL embarcado e verifica as permissões. O projeto hospedado e a entrega de e-mail aguardam um ambiente Saints acessível.
 
+## Catálogo de assinaturas Stripe
+
+O sandbox Saints (`acct_1UiHBpPMLjHYSXTd`) tem três produtos de teste com preços mensais em BRL. Os valores são ilustrativos e foram cadastrados sem configuração de Stripe Tax. O Free é oferecido no app e o Enterprise permanece sob consulta.
+
+| Plano no app | Produto na Stripe | Mensalidade de teste | ID do preço |
+| --- | --- | --- | --- |
+| `plus` | `saints_plus` | R$ 49,00 | `price_1UiHDDPMLjHYSXTdeshHYVpT` |
+| `pro` | `saints_pro` | R$ 149,00 | `price_1UiHDFPMLjHYSXTdDm2jIYfN` |
+| `ultra` | `saints_ultra` | R$ 399,00 | `price_1UiHDEPMLjHYSXTdQmFh4muV` |
+
+Para reconciliar o catálogo, localize cada produto pelo ID e confira o preço padrão, a moeda, a periodicidade e o modo de teste antes de criar qualquer recurso. A consulta após a configuração retornou três produtos ativos, três preços ativos e nenhum preço inativo.
+
+A integração com o app depende de Checkout para assinaturas, webhook com verificação de assinatura e tratamento de reenvios, e Portal do Cliente. A etapa seguinte deve vincular a assinatura à organização no servidor e testar os fluxos no sandbox. Armazene a chave da API e o segredo de assinatura do webhook no cofre do servidor. [Stripe Checkout](https://docs.stripe.com/billing/quickstart) · [Webhooks](https://docs.stripe.com/billing/subscriptions/webhooks) · [Portal do Cliente](https://docs.stripe.com/customer-management)
+
 ## Dados para a revisão jurídica
 
 As minutas em `/terms`, `/privacy`, `/cookies`, `/refund-policy`, `/acceptable-use` e `/security` descrevem o MVP. Para fechar a revisão, reúna a identificação e o canal oficial do controlador, os operadores efetivos, finalidades e bases de tratamento, retenção, exclusão, transferência internacional e o fluxo de atendimento aos titulares. Confirme quem responde por incidentes e solicitações. As condições comerciais devem ser aprovadas quando houver contratação.
