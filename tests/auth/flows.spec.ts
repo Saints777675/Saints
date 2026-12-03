@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { test } from "../fixtures/csp";
 import AxeBuilder from "@axe-core/playwright";
 import { addCalendarDays, workspaceDate } from "../../src/features/crm/follow-ups";
 
@@ -341,17 +342,47 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
   await page.getByRole("button",{name:"Confirmar nova data"}).click();
   await page.getByText("Histórico de retornos",{exact:true}).click();
   await expect(page.getByText("Cliente pediu novo contato.")).toBeVisible();
-  await page.getByRole("link",{name:"Preparar proposta com IA"}).click();
+  const prepareLink=page.getByRole("link",{name:"Preparar proposta com IA"});
+  const assistantUrl=await prepareLink.getAttribute("href");
+  expect(assistantUrl).toBeTruthy();
+  await page.getByText("Cadastrar orçamento",{exact:true}).click();
+  const secondOrder=page.getByRole("group",{name:"Novo pedido de orçamento"});
+  await secondOrder.getByLabel("Serviço solicitado").fill("Pedido de pintura");
+  await secondOrder.getByLabel("Cliente ou contato").fill("Cliente de exemplo");
+  await secondOrder.getByRole("button",{name:"Salvar orçamento"}).click();
+  await expect(page.getByRole("heading",{name:"Pedido de pintura"})).toBeVisible();
+  await page.goto(assistantUrl!);
   await expect(page.getByLabel("Pedido de orçamento").locator("option:checked")).toContainText("Orçamento de manutenção");
+  const picker=page.getByRole("combobox",{name:"Pedido de orçamento",exact:true});
+  const maintenance=await picker.inputValue();
+  await page.getByRole("button",{name:"Preparar rascunho"}).click();
+  await expect(page.getByLabel("Título da proposta")).toHaveValue("Orçamento de manutenção");
+  await picker.selectOption({label:"Pedido de pintura · Workspace de Diego"});
+  await expect(page.getByRole("button",{name:"Salvar proposta"})).toHaveCount(0);
+  await page.getByRole("button",{name:"Preparar rascunho"}).click();
+  await expect(page.getByLabel("Título da proposta")).toHaveValue("Pedido de pintura");
+  await picker.selectOption(maintenance);
   await page.getByRole("button",{name:"Preparar rascunho"}).click();
   await page.getByLabel("Itens da proposta").fill("Uma revisão preventiva");
   await page.getByLabel("Valor total em reais").fill("300,50");
   await page.getByLabel("Validade").fill("2099-01-05");
   await page.getByRole("textbox",{name:"Condições",exact:true}).fill("Prazo após aprovação do orçamento.");
   await page.getByRole("checkbox",{name:"Revisei os itens, o valor e as condições."}).check();
+  await page.getByLabel("Valor total em reais").fill("310,50");
+  await expect(page.getByRole("checkbox",{name:/Revisei os itens/})).not.toBeChecked();
+  await page.getByRole("checkbox",{name:/Revisei os itens/}).check();
   await page.getByRole("button",{name:"Salvar proposta"}).click();
   await page.getByRole("link",{name:"Ver proposta no orçamento"}).click();
   await expect(page.getByText("Uma revisão preventiva",{exact:true})).toBeVisible();
+  const revisit=await browser.newContext({baseURL});
+  try{
+    const crm=await revisit.newPage();
+    await login(crm,email,pass);
+    await expect(crm).toHaveURL(/\/app(?:#.*)?$/);
+    await crm.goto(page.url());
+    await expect(crm.getByText("Uma revisão preventiva",{exact:true})).toBeVisible();
+    await expect(crm.getByText(/310,50/)).toBeVisible();
+  }finally{await revisit.close();}
   await page.goto("/app");
   await expect(page.getByRole("link",{name:"Orçamento de manutenção"})).toHaveCount(0);
   await page.goto(`/app/crm/${model.id}?organization=${organization}`);
@@ -461,6 +492,12 @@ test("encaminha ao primeiro orçamento e sincroniza a agenda após reagendar", a
       await createWorkspace(other,"Espaço separado");
       await expect(other.getByRole("link",{name:"Instalar ventilador"})).toHaveCount(0);
       expect((await other.goto(privateUrl))?.status()).toBe(404);
+      const target=new URL(privateUrl).searchParams.get("opportunity");
+      expect(target).toBeTruthy();
+      await other.goto(`/app/assistant?offer=${org}:${models[0].id}:${target}#oferta`);
+      await expect(other.getByText("Este pedido está indisponível no seu espaço.")).toBeVisible();
+      await expect(other.getByText("Instalar ventilador",{exact:true})).toHaveCount(0);
+      await expect(other.getByRole("button",{name:"Salvar proposta"})).toHaveCount(0);
     }finally{await stranger.close();}
   }finally{await next.close();}
 });

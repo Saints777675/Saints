@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-03 · Revisão da proposta no primeiro orçamento
+
+- Ao trocar o pedido na Saints IA, a prévia e a confirmação passam a pertencer ao pedido escolhido. Alterar o texto ou o valor exige revisar novamente antes de salvar.
+- Links para pedidos indisponíveis agora explicam o problema sem selecionar outro orçamento. Uma falha ao cadastrar o próximo pedido também oculta a confirmação anterior.
+- A verificação de prévia confere a política de scripts da landing, do login e da entrada do workspace. Em HTTPS, também verifica o prazo do HSTS.
+
 ## 2026-12-03 · Jornada de orçamento e acesso seguro
 
 - A rolagem revela conteúdo nas páginas públicas e nas abas do workspace. O conteúdo permanece disponível sem JavaScript e com movimento reduzido.

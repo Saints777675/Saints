@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "../fixtures/csp";
 import AxeBuilder from "@axe-core/playwright";
 import { addCalendarDays, workspaceDate } from "../../src/features/crm/follow-ups";
 

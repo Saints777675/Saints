@@ -36,10 +36,21 @@ if (!origin) {
 
   for (const [path, verify] of routes) {
     try {
-      await verify(await fetch(origin + path, { redirect: "manual", signal: AbortSignal.timeout(10_000) }));
+      const response = await fetch(origin + path, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
+      if (["/", "/login", "/app"].includes(path)) {
+        if (origin.startsWith("https://")) {
+          const hsts = response.headers.get("strict-transport-security") ?? "";
+          assert.ok(Number(/(?:^|;)\s*max-age=(\d+)/i.exec(hsts)?.[1]) > 0, "HSTS ausente ou desativado");
+        }
+        const header = process.env.SAINTS_CSP_REPORT_ONLY === "1" ? "content-security-policy-report-only" : "content-security-policy";
+        const policy = response.headers.get(header) ?? "";
+        assert.match(policy, /(?:^|;)\s*script-src\s+[^;]*'nonce-[^']+'/i, "Política de scripts sem nonce");
+        assert.doesNotMatch(policy, /(?:^|;)\s*script-src\s+[^;]*'unsafe-inline'/i);
+      }
+      await verify(response);
       console.log(path + " OK");
-    } catch {
-      console.error(path + " falhou na verificação.");
+    } catch (error) {
+      console.error(path + " falhou na verificação.", error.message);
       process.exitCode = 1;
     }
   }

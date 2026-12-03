@@ -9,6 +9,13 @@
 
 Use o próprio celular do participante e faça a primeira rodada sem orientação. Registre em cada tarefa o ambiente, o aparelho, se foi concluída, se exigiu ajuda, onde a pessoa parou e o que esperava encontrar. Use os bloqueios recorrentes para definir a próxima revisão. Separe registros de emulação e de aparelhos físicos. Na homologação hospedada, inclua a entrega de e-mail real e a restauração em projeto isolado com dados fictícios.
 
+Na revisão da proposta, peça à pessoa que alterne entre dois pedidos fictícios. Observe se identifica qual pedido está editando, se revisa o preço depois de uma alteração e se reencontra a proposta depois de sair e entrar novamente. Registre uma linha por participante e tarefa, sem nomes, e-mails ou dados de clientes.
+
+| Perfil e aparelho | Tarefa | Concluiu sem ajuda? | Onde parou e o que esperava | Ajuste a avaliar |
+| --- | --- | --- | --- | --- |
+| MEI · a preencher na sessão | | | | |
+| Pequena equipe · a preencher na sessão | | | | |
+
 ### Ativação do acesso social e e-mail
 
 1. Em um projeto Supabase da Saints, aplique as migrations em ordem. Configure a origem usada para acessar a aplicação em `SITE_URL`, a URL do projeto em `NEXT_PUBLIC_SUPABASE_URL` e sua chave publicável em `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.

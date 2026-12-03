@@ -38,7 +38,7 @@ function OpportunityForm({organization,crm,stages,item,open}:{organization:strin
         {state.conflict&&<Button variant="secondary" onClick={()=>window.location.reload()}>Atualizar dados</Button>}
       </form>
     </details>
-    {!item&&<div role="status">{savedUrl&&<div className="sa-card">
+    {!item&&<div role="status">{savedUrl&&!state.error&&<div className="sa-card">
       <p>Orçamento salvo no seu espaço.</p>
       <div className="sa-actions"><Link className="button secondary sa-compact-action" href={savedUrl} prefetch={false}>Abrir orçamento</Link><Link className="button secondary sa-compact-action" href="/app#agenda" prefetch={false}>Ver agenda</Link></div>
     </div>}</div>}
