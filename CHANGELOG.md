@@ -6,6 +6,11 @@
 - Links para pedidos indisponíveis agora explicam o problema sem selecionar outro orçamento. Uma falha ao cadastrar o próximo pedido também oculta a confirmação anterior.
 - A verificação de prévia confere a política de scripts da landing, do login e da entrada do workspace. Em HTTPS, também verifica o prazo do HSTS.
 
+## 2026-12-03 · Preparação para uso em dois aparelhos
+
+- A Saints IA inclui projetos por conta, vínculos protegidos no banco e importação de projetos da aba com prévia e confirmação.
+- O guia de execução local descreve como usar o mesmo commit e o mesmo Supabase no PC e no notebook.
+
 ## 2026-12-03 · Jornada de orçamento e acesso seguro
 
 - A rolagem revela conteúdo nas páginas públicas e nas abas do workspace. O conteúdo permanece disponível sem JavaScript e com movimento reduzido.

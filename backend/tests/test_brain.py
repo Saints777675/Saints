@@ -187,12 +187,15 @@ def test_history_is_optional_isolated_and_delete_cascades_in_store():
         assert update.status_code == 200
         response = browser.post(base + "ai/chat", headers=HEADERS, json=message())
         saved = response.json()["data"]["conversation_id"]
+        temporary = browser.post(base + "ai/chat", headers=HEADERS, json=message(temporary=True))
+        assert temporary.json()["data"]["conversation_id"] is None
+        assert len(stores[ACTOR].items) == 1
         endpoint = base + "conversations/" + saved
         assert browser.get(endpoint + "/messages", headers=other_headers).status_code == 404
         assert browser.delete(endpoint, headers=other_headers).status_code == 404
         assert browser.get(endpoint + "/messages", headers=HEADERS).json()["data"]["items"][0]["role"] == "user"
         browser.post(base + "ai/chat", headers=HEADERS, json=message(conversation_id=saved))
-        assert len(model.calls[1][0]) == 3
+        assert len(model.calls[-1][0]) == 3
         assert browser.patch(endpoint, headers=HEADERS, json={"title": "Orçamentos"}).json()["data"]["title"] == "Orçamentos"
         assert browser.delete(endpoint, headers=HEADERS).status_code == 200
         assert browser.get(endpoint + "/messages", headers=HEADERS).status_code == 404

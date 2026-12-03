@@ -23,6 +23,10 @@ A migration `20261130105521_saints_ai_history.sql` acrescenta `ai_conversations`
 
 ### Configuração local no Windows
 
+Os projetos pertencem à conta Saints e são compartilhados entre os aparelhos com a migration `20261203150000_ai_projects.sql`. Ao abrir ou recarregar a Saints IA, o aplicativo busca a versão salva. O Next.js lê e grava projetos pelo endpoint `/api/v1/assistant/projects`. O FastAPI serve histórico, mensagens e preferências. O banco exige a mesma conta no vínculo entre projeto e conversa.
+
+Na aba antiga, abra **Histórico** e escolha **Prévia da importação desta aba**. A prévia lista contagens de novos projetos, vínculos com conversas já salvas, itens existentes e conflitos. A confirmação preserva o conteúdo original no navegador e os vínculos já definidos no Supabase. Os projetos antigos não continham datas, portanto o banco registra a data da importação. Alterar um vínculo preserva as datas da conversa. Conversas temporárias ficam na aba de origem. Se a aba já foi fechada e os dados desapareceram, não há como recuperá-los por este fluxo.
+
 1. Instale as dependências com `pnpm install --frozen-lockfile` e `uv sync --project backend --locked`.
 2. Use `backend/.env.example` como referência para `backend/.env`. Configure `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e um `SAINTS_AI_GATEWAY_SECRET` de pelo menos 32 caracteres. Restrinja o arquivo ao usuário que executa o backend.
 3. No arquivo ignorado `.env.local` do Next.js, configure o mesmo segredo do gateway e `SAINTS_AI_BACKEND_URL=http://127.0.0.1:8000`. Mantenha as variáveis de sessão já usadas pela Saints. O `SITE_URL` local deve coincidir com `FRONTEND_ORIGIN` do backend.

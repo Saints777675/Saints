@@ -30,6 +30,7 @@ class AgendaSummary(Input):
 class ChatInput(Input):
     request_id: UUID
     conversation_id: UUID | None = None
+    temporary: bool = False
     message: Text
     acknowledge_privacy: Literal[True]
     agenda: AgendaSummary | None = None

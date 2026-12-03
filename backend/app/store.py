@@ -112,7 +112,7 @@ class ConversationStore:
 
     async def list_conversations(self, page: int) -> dict:
         rows = await self.call("GET", "ai_conversations", params={
-            "select": "id,title,updated_at", "order": "updated_at.desc,id", "limit": "21",
+            "select": "id,title,updated_at,project_id", "order": "updated_at.desc,id", "limit": "21",
             "offset": str((page - 1) * 20),
         })
         return {"items": rows[:20], "has_more": len(rows) > 20}

@@ -103,3 +103,50 @@ test("abre o chat, recebe uma resposta, reabre e apaga o histórico em uma sess�
     await expect(controls.getByText("Histórico e próximo retorno atualizados.")).toBeVisible();
   }
 });
+
+test("a importação da aba mostra contagens e pede confirmação", async ({page}) => {
+  await page.setViewportSize({width:1440,height:844});
+  await page.goto("/login");
+  await page.getByRole("button",{name:"Continuar com Google"}).click();
+  await page.waitForURL(/\/(onboarding|app)$/);
+  const setup = page.getByLabel("Nome do seu espaço");
+  if (new URL(page.url()).pathname === "/onboarding") {
+    await setup.fill("Workspace de importação");
+    await page.getByRole("button",{name:"Criar meu espaço"}).click();
+  }
+  let ready = false;
+  let confirmed = false;
+  const project = "59000000-0000-4000-8000-000000000001";
+  const temporary = "59000000-0000-4000-8000-000000000002";
+  await page.route("**/api/v1/assistant/projects", async route => {
+    if (route.request().method()==="GET") {
+      await route.fulfill(ready ? {json:{data:[]}} : {status:503,json:{error:{message:"Sem sincronização"}}});
+      return;
+    }
+    const input=route.request().postDataJSON();
+    expect(input.projects).toEqual([{id:project,title:"Projeto de exemplo"}]);
+    expect(input.links).toEqual([]);
+    expect(input.chats).toBeUndefined();
+    confirmed ||= input.confirm;
+    await route.fulfill({json:{data:{projects:1,links:0,existing:0,conflicts:0}}});
+  });
+  await page.goto("/app/assistant");
+  await page.getByRole("button",{name:"Novo projeto"}).click();
+  await page.getByLabel("Nome do projeto").fill("Projeto de exemplo");
+  await page.getByRole("button",{name:"Criar projeto"}).click();
+  await expect(page.getByRole("button",{name:"Projeto de exemplo"})).toBeVisible();
+  await page.evaluate(({project,temporary}) => {
+    const key = Object.keys(sessionStorage).find(value=>value.startsWith("saints-chat-session:"))!;
+    sessionStorage.setItem(key,JSON.stringify({projects:[{id:project,title:"Projeto de exemplo"}],
+      chats:[{id:temporary,title:"Chat temporário",turns:[]}],membership:{[temporary]:project}}));
+  },{project,temporary});
+  ready=true;
+  await page.reload();
+  await page.getByRole("button",{name:"Prévia da importação desta aba"}).click();
+  await expect(page.getByRole("status").filter({hasText:"Projetos novos: 1"})).toBeVisible();
+  expect(confirmed).toBe(false);
+  await page.getByRole("button",{name:"Confirmar importação"}).click();
+  await expect(page.getByRole("status").filter({hasText:"Projetos importados: 1"})).toBeVisible();
+  expect(confirmed).toBe(true);
+  await expect(page.getByRole("button",{name:"Chat temporário"})).toBeVisible();
+});

@@ -18,6 +18,8 @@ const suggestions = [
 type Page<T> = { items: T[]; has_more: boolean };
 type Preferences = { history_available: boolean; history_enabled: boolean; memory_enabled: boolean };
 type Progress = { done: boolean; phase: string; answer: string; conversation_id: string | null; error?: {message: string} };
+type ImportSummary = { projects:number; links:number; existing:number; conflicts:number };
+type ImportSource = { projects:ChatLibrary["projects"]; links:{conversation:string;project:string}[] };
 const defaultPreferences: Preferences = { history_available: false, history_enabled: false, memory_enabled: false };
 
 async function responseError(response: Response) {
@@ -31,11 +33,23 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return (await response.json()).data;
 }
 
+async function requestProjects<T>(body?: object): Promise<T> {
+  const response = await fetch("/api/v1/assistant/projects", body ? {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body),
+  } : {cache:"no-store"});
+  if (response.status === 409) throw new Error("Já existe um projeto com este nome.");
+  if (!response.ok) throw await responseError(response);
+  return (await response.json()).data;
+}
+
 export function GeminiChat({ accountId, offer, actions, contextual, transport }: { accountId: string; offer: ReactNode; actions: ReactNode; contextual: boolean; transport: "json" | "stream" | "poll" }) {
   const storageKey = "saints-chat-session:" + accountId;
   const [messages, setMessages] = useState<Turn[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [library, setLibrary] = useState(emptyLibrary);
+  const [remoteProjects, setRemoteProjects] = useState<ChatLibrary["projects"] | null>(null);
+  const [importPreview, setImportPreview] = useState<{summary:ImportSummary;source:ImportSource} | null>(null);
+  const [importMessage, setImportMessage] = useState("");
   const [project, setProject] = useState("");
   const [projectName, setProjectName] = useState("");
   const [creatingProject, setCreatingProject] = useState(false);
@@ -60,15 +74,20 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
   const composer = useRef<HTMLTextAreaElement>(null);
   const latest = useRef<HTMLDivElement>(null);
   const localChat = library.chats.find(chat => chat.id === current);
+  const projects = [...new Map([...library.projects, ...(remoteProjects ?? [])].map(item => [item.id,item])).values()];
 
   useEffect(() => {
     let canceled = false;
     async function load() {
       try {
         const local = readLibrary(storageKey);
-        const prefs = await request<Preferences>("ai/preferences");
+        const [prefs, sync] = await Promise.all([
+          request<Preferences>("ai/preferences"),
+          requestProjects<ChatLibrary["projects"]>().catch(() => null),
+        ]);
         if (canceled) return;
         setLibrary(local);
+        setRemoteProjects(sync);
         setPreferences(prefs);
         if (prefs.history_available) {
           const list = await request<Page<Conversation>>("conversations");
@@ -97,15 +116,53 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
     event.preventDefault();
     const title = projectName.trim();
     if (!title) return;
-    if (library.projects.some(item => item.title.toLocaleLowerCase("pt-BR") === title.toLocaleLowerCase("pt-BR"))) {
+    if (projects.some(item => item.title.toLocaleLowerCase("pt-BR") === title.toLocaleLowerCase("pt-BR"))) {
       setError("Já há um projeto com esse nome.");
       return;
     }
     const id = crypto.randomUUID();
-    saveLibrary({ ...library, projects: [...library.projects, { id, title }] });
-    setProject(id);
-    setProjectName("");
-    setCreatingProject(false);
+    void withHistory(async () => {
+      if (remoteProjects) {
+        const saved = await requestProjects<{id:string;title:string}>({action:"create",project:{id,title}});
+        setRemoteProjects(previous => [...(previous ?? []),saved]);
+      } else {
+        saveLibrary({ ...library, projects: [...library.projects, { id, title }] });
+      }
+      setProject(id);
+      setProjectName("");
+      setCreatingProject(false);
+    });
+  }
+
+  function importProjects(confirm: boolean) {
+    void withHistory(async () => {
+      const localProjects = library.projects;
+      const localChats = new Set(library.chats.map(chat => chat.id));
+      const links = Object.entries(library.membership)
+        .filter(([id,value]) => value && !localChats.has(id) && localProjects.some(item=>item.id===value))
+        .map(([conversation,project]) => ({conversation,project}));
+      const source = confirm ? importPreview?.source : {projects:localProjects,links};
+      if (!source) return;
+      const result = await requestProjects<ImportSummary>({action:"import",account:accountId,confirm,...source});
+      if (!confirm) { setImportPreview({summary:result,source}); return; }
+      setImportPreview(null);
+      setImportMessage(`Projetos importados: ${result.projects}. Vínculos importados: ${result.links}. Já existentes: ${result.existing}. Conflitos: ${result.conflicts}.`);
+      setRemoteProjects(await requestProjects<ChatLibrary["projects"]>());
+      if (preferences.history_available) await loadChats(1);
+    });
+  }
+
+  async function assignProject(conversation: string, target: string) {
+    if (!remoteProjects || library.chats.some(chat=>chat.id===conversation)) {
+      saveLibrary({...library,membership:{...library.membership,[conversation]:target}});
+      return;
+    }
+    await requestProjects({action:"assign",conversation,project:target || null});
+    setConversations(items => items.map(item=>item.id===conversation?{...item,project_id:target || null}:item));
+  }
+
+  function projectOf(chat: Conversation) {
+    return remoteProjects && !library.chats.some(item=>item.id===chat.id) ? chat.project_id : library.membership[chat.id];
   }
 
   function start() {
@@ -204,6 +261,7 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
         method: "POST", signal: controller.signal, cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ request_id: id, conversation_id: localChat ? null : current, message: value,
+          temporary: Boolean(localChat) || !preferences.history_enabled,
           acknowledge_privacy: true, include_agenda: includeAgenda }),
       });
       if (!response.ok || !response.body) throw await responseError(response);
@@ -238,11 +296,15 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
       if (!result) throw new Error("A conexão com a Saints IA foi interrompida.");
       const saved = result.conversation_id;
       const target = saved ?? localChat?.id ?? id;
-      const previousProject = current ? library.membership[current] : project;
+      const previousProject = !current ? project : localChat ? library.membership[current] : "";
       const membership = previousProject ? { ...library.membership, [target]: previousProject } : library.membership;
       if (saved) {
         setCurrent(saved);
-        if (membership !== library.membership) saveLibrary({ ...library, membership });
+        try {
+          if (previousProject && (!remoteProjects || remoteProjects.some(item=>item.id===previousProject))) {
+            await assignProject(saved,previousProject);
+          }
+        } catch { setError("A conversa foi salva. Escolha o projeto novamente para vincular."); }
         try { await loadChats(1); }
         catch { setError("A conversa foi salva. Reabra o histórico para localizar o registro."); }
       } else if ((!preferences.history_available || localChat) && answer.trim()) {
@@ -271,7 +333,7 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
   }
 
   const allChats = [...library.chats, ...conversations];
-  const visibleChats = allChats.filter(chat => (!project || library.membership[chat.id] === project)
+  const visibleChats = allChats.filter(chat => (!project || projectOf(chat) === project)
     && chat.title.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR")));
   const locked = working || loading || initializing;
   const fresh = messages.length === 0 && !current;
@@ -291,7 +353,8 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
         </div>
         <div id="saints-chat-history-content" className="saints-chat-history-content" data-expanded={historyExpanded}>
         {initializing && <p>Carregando preferências…</p>}
-        {!initializing && !preferences.history_available && <p>As conversas e os projetos ficam nesta aba enquanto ela estiver aberta.</p>}
+        {!initializing && !preferences.history_available && <p>As conversas ficam nesta aba enquanto ela estiver aberta.</p>}
+        {!initializing && !remoteProjects && <p>Os projetos ficam nesta aba enquanto a sincronização estiver indisponível.</p>}
         <h2>Projetos</h2>
         <div className="sa-actions saints-chat-projects">
           <Button variant="secondary" disabled={locked} onClick={() => setCreatingProject(value => !value)}><Plus size={16} aria-hidden="true"/> Novo projeto</Button>
@@ -300,9 +363,18 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
           <label>Nome do projeto<input className="sa-input" value={projectName} maxLength={80} required onChange={event => setProjectName(event.target.value)}/></label>
           <Button type="submit" disabled={locked || !projectName.trim()}>Criar projeto</Button>
         </form>}
-        {library.projects.length > 0 && <ul aria-label="Projetos desta aba">
+        {remoteProjects && library.projects.length > 0 && <div className="sa-actions">
+          <Button variant="secondary" disabled={locked} onClick={() => importProjects(false)}>Prévia da importação desta aba</Button>
+          {importPreview && <>
+            <p role="status">Origem: esta aba. Destino: sua conta Saints. Projetos novos: {importPreview.summary.projects}. Vínculos novos: {importPreview.summary.links}. Já existentes: {importPreview.summary.existing}. Conflitos: {importPreview.summary.conflicts}. Conversas temporárias continuam nesta aba.</p>
+            <Button variant="secondary" disabled={locked} onClick={() => importProjects(true)}>Confirmar importação</Button>
+            <Button variant="secondary" disabled={locked} onClick={() => setImportPreview(null)}>Cancelar importação</Button>
+          </>}
+          {importMessage && <p role="status">{importMessage}</p>}
+        </div>}
+        {projects.length > 0 && <ul aria-label="Projetos">
           <li><button type="button" aria-current={project === "" ? "true" : undefined} disabled={locked} onClick={() => setProject("")}>Todas as conversas</button></li>
-          {library.projects.map(item => <li key={item.id}><button type="button" aria-current={project === item.id ? "true" : undefined} disabled={locked} onClick={() => setProject(item.id)}>{item.title}</button></li>)}
+          {projects.map(item => <li key={item.id}><button type="button" aria-current={project === item.id ? "true" : undefined} disabled={locked} onClick={() => setProject(item.id)}>{item.title}</button></li>)}
         </ul>}
           <h2 id="saints-chat-history">Conversas</h2>
           <label className="saints-chat-search">Buscar no histórico<input type="search" className="sa-input" value={search} onChange={event => setSearch(event.target.value)}/></label>
@@ -335,11 +407,11 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
             })}>Limpar e excluir</Button>
             <Button variant="secondary" onClick={() => setConfirmDelete(false)}>Cancelar</Button>
           </div>}
-          {current && library.projects.length > 0 && <label className="saints-chat-project-select">Projeto desta conversa
-            <select className="sa-input" value={library.membership[current] ?? ""} disabled={locked} onChange={event => {
-              const membership = { ...library.membership, [current]: event.target.value };
-              saveLibrary({ ...library, membership });
-            }}><option value="">Sem projeto</option>{library.projects.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
+          {current && projects.length > 0 && <label className="saints-chat-project-select">Projeto desta conversa
+            <select className="sa-input" value={projectOf(allChats.find(chat=>chat.id===current) ?? {id:current,title:""}) ?? ""} disabled={locked} onChange={event => {
+              const target = event.target.value;
+              void withHistory(() => assignProject(current,target));
+            }}><option value="">Sem projeto</option>{(remoteProjects && !localChat ? remoteProjects : projects).map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
           </label>}
         </div>}
         {fresh && <div className="saints-chat-empty">

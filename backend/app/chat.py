@@ -78,7 +78,7 @@ async def run_turn(
         conversation = data.conversation_id
         previous = []
         if conversation:
-            if not settings.ai_persistence_enabled or not prefs.history_enabled:
+            if data.temporary or not settings.ai_persistence_enabled or not prefs.history_enabled:
                 raise ChatError("history_disabled", "Ative o histórico antes de continuar esta conversa.", 409)
             await store.conversation(conversation)
             if prefs.memory_enabled and settings.ai_max_context_messages:
@@ -132,7 +132,7 @@ async def run_turn(
         if not answer.strip():
             raise ChatError("empty_answer", "A Saints IA não conseguiu responder. Reformule a pergunta.")
 
-        if prefs.history_enabled:
+        if prefs.history_enabled and not data.temporary:
             created = conversation is None
             if created:
                 record = await store.create(data.message.splitlines()[0][:80].strip() or "Nova conversa")

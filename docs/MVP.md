@@ -1,5 +1,11 @@
 # Saints · MVP demonstrativo
 
+## Sincronização entre aparelhos
+
+- No checkout isolado desta entrega, passaram lint, tipagem, build, 11 testes unitários, duas suítes PostgreSQL, 52 testes de navegador, 11 testes de autenticação e dois testes com Gemini simulado. O backend passou sete testes no Python 3.12. Os testes de importação cobriram prévia sem gravação, repetição, conflitos e isolamento. O endpoint de projetos retornou `401` sem sessão e usou `private, no-store`.
+- As auditorias de dependências de produção de JavaScript e do ambiente Python não apontaram vulnerabilidades conhecidas. Bandit e a varredura de segredos passaram.
+- No PC, o site e o backend responderam nas portas locais e usam o projeto Supabase Saints. A persistência da IA está desligada no serviço instalado. Publicação, migrations e importação real aguardam autorização. O notebook e o teste bidirecional entre aparelhos estão pendentes.
+
 ## Proteção contra senhas expostas
 
 - Os 11 testes de autenticação passaram com serviços simulados. O cadastro recusou a senha de teste exposta e uma consulta indisponível. A recuperação recusou a senha exposta e aceitou uma senha válida no mesmo fluxo. A consulta real por prefixo reconheceu um exemplo público de senha exposta.

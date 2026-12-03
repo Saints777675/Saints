@@ -33,6 +33,7 @@ const chatInput = z.strictObject({
   message: z.string().trim().min(1).max(8000),
   request_id: z.uuid(),
   conversation_id: z.uuid().nullable().optional(),
+  temporary: z.boolean().default(false),
   include_agenda: z.boolean().default(false),
   acknowledge_privacy: z.literal(true),
 });
