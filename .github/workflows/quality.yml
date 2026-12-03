@@ -46,10 +46,22 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test --project Chrome --project Firefox --project WebKit
+      - run: pnpm build
+        env:
+          SAINTS_AUTH_TEST: '1'
+          SITE_ENVIRONMENT: local
+          SITE_URL: http://127.0.0.1:3183
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:3182
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_saints_test
       - run: pnpm test:auth
-      - run: pnpm test:gemini
+        env:
+          SAINTS_TEST_PRODUCTION: '1'
       - run: pnpm test:gemini
         env:
+          SAINTS_TEST_PRODUCTION: '1'
+      - run: pnpm test:gemini
+        env:
+          SAINTS_TEST_PRODUCTION: '1'
           SAINTS_AI_TRANSPORT: poll
           SAINTS_AI_TEST_TEMPORARY: '1'
       - run: pnpm audit --prod

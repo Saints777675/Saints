@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-03 · Consolidação da infraestrutura e da Saints IA
+
+- O FastAPI aplica limites configuráveis por conta e por instalação em uma janela de 30 dias por processo, além das janelas de minuto e dia.
+- O CI executa as suítes de autenticação e chat com a aplicação compilada para verificar o comportamento da política de scripts de produção.
+- O relatório de auditoria reúne as evidências da revisão, os bloqueios de homologação e os procedimentos para uso em dois computadores.
+
 ## 2026-12-03 · Revisão da proposta no primeiro orçamento
 
 - Ao trocar o pedido na Saints IA, a prévia e a confirmação passam a pertencer ao pedido escolhido. Alterar o texto ou o valor exige revisar novamente antes de salvar.

@@ -13,6 +13,8 @@ from .provider import Provider
 from .store import Actor, ConversationStore
 
 logger = logging.getLogger("uvicorn.error.saints.ai")
+DAY_SECONDS = 86400
+MONTH_SECONDS = 30 * DAY_SECONDS
 PRIVATE_INPUT = re.compile(
     r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\d[ .()/+-]*){8,}|"
     r"(?:AIza[\w-]{20,}|AQ\.[\w-]{20,}|(?:sk|sb_secret)-[\w-]{18,}|"
@@ -30,14 +32,16 @@ class Limits:
 
     def usage(self, user: UUID) -> dict:
         now = time.monotonic()
-        while self.events and self.events[0][0] <= now - 86400:
+        while self.events and self.events[0][0] <= now - MONTH_SECONDS:
             self.events.popleft()
-        own = [(moment, key) for moment, actor, key in self.events if actor == user]
+        own = [moment for moment, actor, _ in self.events if actor == user]
         return {
-            "minute": sum(moment > now - 60 for moment, _ in own),
-            "day": len(own),
+            "minute": sum(moment > now - 60 for moment in own),
+            "day": sum(moment > now - DAY_SECONDS for moment in own),
+            "month": len(own),
             "minute_limit": self.settings.ai_max_requests_per_minute,
             "day_limit": self.settings.ai_max_requests_per_day,
+            "month_limit": self.settings.ai_max_requests_per_month,
         }
 
     def claim(self, user: UUID, key: UUID) -> None:
@@ -49,7 +53,9 @@ class Limits:
         now = time.monotonic()
         if (
             counts["minute"] >= counts["minute_limit"] or counts["day"] >= counts["day_limit"]
-            or len(self.events) >= self.settings.ai_global_requests_per_day
+            or counts["month"] >= counts["month_limit"]
+            or len(self.events) >= self.settings.ai_global_requests_per_month
+            or sum(moment > now - DAY_SECONDS for moment, _, _ in self.events) >= self.settings.ai_global_requests_per_day
             or sum(moment > now - 60 for moment, _, _ in self.events) >= self.settings.ai_global_requests_per_minute
         ):
             raise ChatError("limit", "O limite temporário da Saints IA foi atingido. Tente mais tarde.", 429)

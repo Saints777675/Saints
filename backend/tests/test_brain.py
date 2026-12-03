@@ -255,3 +255,23 @@ def test_limits_reserve_a_slot_before_provider():
     limits.claim(ACTOR, uuid4())
     with pytest.raises(ChatError, match="Aguarde"):
         limits.claim(OTHER, uuid4())
+
+
+def test_monthly_limits_count_previous_days_and_expire(monkeypatch):
+    from app import chat
+
+    now = [100.0]
+    monkeypatch.setattr(chat.time, "monotonic", lambda: now[0])
+    limits = Limits(settings(ai_max_requests_per_month=1, ai_global_requests_per_month=2))
+    limits.claim(ACTOR, uuid4())
+    limits.active.clear()
+    now[0] += chat.DAY_SECONDS
+    assert limits.usage(ACTOR)["day"] == 0
+    with pytest.raises(ChatError, match="limite"):
+        limits.claim(ACTOR, uuid4())
+    limits.claim(OTHER, uuid4())
+    limits.active.clear()
+    with pytest.raises(ChatError, match="limite"):
+        limits.claim(uuid4(), uuid4())
+    now[0] = 100 + chat.MONTH_SECONDS
+    limits.claim(ACTOR, uuid4())

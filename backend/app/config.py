@@ -26,8 +26,10 @@ class Settings(BaseSettings):
     ai_request_timeout_seconds: float = Field(default=30, gt=0, le=60)
     ai_max_requests_per_minute: int = Field(default=5, ge=1, le=5)
     ai_max_requests_per_day: int = Field(default=30, ge=1, le=30)
+    ai_max_requests_per_month: int = Field(default=300, ge=1, le=900)
     ai_global_requests_per_minute: int = Field(default=10, ge=1, le=60)
     ai_global_requests_per_day: int = Field(default=60, ge=1, le=500)
+    ai_global_requests_per_month: int = Field(default=1200, ge=1, le=15000)
     ai_max_concurrent: int = Field(default=2, ge=1, le=4)
 
     @field_validator("gemini_model")

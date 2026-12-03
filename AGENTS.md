@@ -2,6 +2,8 @@
 
 Antes de alterar o projeto, consulte o [Master Prompt V2.0](docs/MASTER_PROMPT_V2.md), o [adendo V2.1](docs/MASTER_PROMPT_V2_1.md) e o trecho pertinente do [plano de trabalho](docs/MASTER_PLAN.md). A V2.1 prevalece nos temas que atualiza. A [V1.0](docs/MASTER_PROMPT.md) e as instruções anteriores complementam os pontos compatíveis. Registre mudanças de escopo aprovadas pelo fundador.
 
+Para a execução das etapas 01–05 do Master Development Protocol V1.0, use o [relatório de auditoria](docs/AUDIT_REPORT.md) e os [procedimentos de sincronização](docs/DEVICE_SYNC.md). Registre aprovação de cada verificação com evidência local, simulada ou hospedada.
+
 ## Entregas e autorização
 
 - A Entrega 0 cobre auditoria e planejamento. O fundador autorizou todas as entregas locais do Master Prompt, com avanço contínuo entre elas. Registre evidências e pendências em cada marco.
