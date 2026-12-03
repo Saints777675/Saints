@@ -46,6 +46,7 @@ test("PostgreSQL RLS protege workspaces com duas contas e acesso anônimo",async
   await db.exec(await readFile(new URL("../migrations/20261128144512_organization_crm.sql",import.meta.url),"utf8"));
   await db.exec(await readFile(new URL("../migrations/20261128150000_crm_opportunities.sql",import.meta.url),"utf8"));
   await db.exec(await readFile(new URL("../migrations/20261128153000_crm_pilot_workflow.sql",import.meta.url),"utf8"));
+  await db.exec(await readFile(new URL("../migrations/20261203110000_follow_up_indexes.sql",import.meta.url),"utf8"));
   const organizations=(await db.query("select id,workspace_owner_id from organizations")).rows;
   assert.equal(organizations.length,2);
   const id=organizations.find(row=>row.workspace_owner_id===alice).id;

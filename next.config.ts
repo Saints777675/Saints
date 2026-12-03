@@ -10,6 +10,7 @@ const config: NextConfig = {
       {key:"Referrer-Policy",value:"no-referrer"},
     ];
     return [{source:"/:path*",headers:[
+      ...(process.env.SITE_URL?.startsWith("https://") ? [{key:"Strict-Transport-Security",value:"max-age=31536000"}] : []),
       {key:"X-Content-Type-Options",value:"nosniff"},
       {key:"Referrer-Policy",value:"strict-origin-when-cross-origin"},
       {key:"Content-Security-Policy",value:"frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"},

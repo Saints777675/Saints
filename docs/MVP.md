@@ -81,4 +81,4 @@ O WebP de 9.198 bytes atende às telas de até 560 px e até 820 px com densidad
 
 O pipeline de qualidade também passou no GitHub Actions para o commit inicial da V2.1. [Execução da V2.1](https://github.com/Saints777675/Saints/actions/runs/46158760370)
 
-O conector não identificou um projeto Saints. Cadastro real, entrega de e-mail, renovação de sessão e aplicação das migrations no Supabase dependem desse ambiente. A avaliação de performance em campo aguarda tráfego real.
+Em 3 de dezembro, o projeto Saints no Supabase estava ativo e as oito tabelas existentes no esquema público tinham RLS habilitada. O acesso por e-mail exigia confirmação. Google e GitHub estavam desativados. As tabelas do histórico persistente da IA e os novos índices do histórico de retornos aguardam migrations remotas. A entrega de e-mail e as métricas de campo dependem de homologação com usuários.

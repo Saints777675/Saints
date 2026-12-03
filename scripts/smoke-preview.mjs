@@ -15,7 +15,7 @@ if (!origin) {
     }],
     ["/demo", response => {
       assert.equal(response.status, 307);
-      assert.equal(new URL(response.headers.get("location"), origin).pathname, "/login");
+      assert.equal(new URL(response.headers.get("location"), origin).href, origin + "/login");
       assert.equal(response.headers.get("cache-control"), "private, no-store");
     }],
     ["/login", response => {
@@ -29,7 +29,7 @@ if (!origin) {
     }],
     ["/app", response => {
       assert.equal(response.status, 307);
-      assert.equal(new URL(response.headers.get("location"), origin).pathname, "/login");
+      assert.equal(new URL(response.headers.get("location"), origin).href, origin + "/login");
       assert.match(response.headers.get("cache-control") ?? "", /no-store/);
     }],
   ];

@@ -68,7 +68,7 @@ export function OpportunityBoard({organization,crm,stages,items,writable,selecte
         </ul>}
       </details>
       <div className="sa-links">
-        {writable&&<Link className="button secondary sa-compact-action" prefetch={false} href={`/app/assistant?offer=${organization}:${crm}:${item.id}#oferta`}>Preparar uma proposta</Link>}
+        {writable&&<Link className="button secondary sa-compact-action" prefetch={false} href={`/app/assistant?offer=${organization}:${crm}:${item.id}#oferta`}>Preparar proposta com IA</Link>}
         {item.id!==selected&&<Link prefetch={false} href={`/app/crm/${crm}?organization=${organization}&opportunity=${item.id}#oferta-${item.id}`}>Consultar proposta</Link>}
       </div>
       {item.id===selected&&<section className="sa-card" tabIndex={-1} id={"oferta-"+item.id}><h4>Proposta do orçamento</h4>

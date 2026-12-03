@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-12-03 · Jornada de orçamento e acesso seguro
+
+- A rolagem revela conteúdo nas páginas públicas e nas abas do workspace. O conteúdo permanece disponível sem JavaScript e com movimento reduzido.
+- A tela Hoje destaca **Novo orçamento** e permite concluir ou reagendar retornos na agenda. A ação **Preparar proposta com IA** abre a assistente com o orçamento selecionado.
+- A página inicial mostra um exemplo fictício do pedido à proposta com acesso direto ao cadastro.
+- As páginas usam uma política de scripts com nonce por resposta. Versões com origem HTTPS enviam HSTS.
+- Uma migration adiciona índices para consultar o histórico por orçamento e localizar os registros de um responsável. O Git ignora conversas privadas do Codex na pasta do projeto.
+
 ## 2026-12-02 · Catálogo Stripe
 
 - Criados e verificados no sandbox da Saints os preços mensais ilustrativos de Plus, Pro e Ultra. O roteiro de homologação registra os IDs de teste e as etapas pendentes da integração.

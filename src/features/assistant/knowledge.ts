@@ -3,8 +3,8 @@ export type AssistantStep="budget"|"agenda"|"proposal";
 type Answer = readonly [string,string,string,AssistantStep?];
 
 export const knowledge:readonly Answer[]=[
- ["Tenho um cliente aguardando um orçamento. O que faço agora?","orcamento orcamentos pedido aguardando esperando cliente","Abra Orçamentos e procure o pedido do cliente. Se ele ainda não estiver registrado, cadastre o serviço, o contato e a data de retorno. Dentro do pedido, escolha Preparar uma proposta.","budget"],
- ["O que falta para minha proposta ficar pronta?","proposta oferta rascunho preco validade condicoes","Abra o orçamento e selecione Preparar uma proposta. Confira o serviço incluído e preencha os itens, o preço, a validade e as condições antes de salvar.","proposal"],
+ ["Tenho um cliente aguardando um orçamento. O que faço agora?","orcamento orcamentos pedido aguardando esperando cliente","Abra Orçamentos e procure o pedido do cliente. Se ele ainda não estiver registrado, cadastre o serviço, o contato e a data de retorno. Dentro do pedido, escolha Preparar proposta com IA.","budget"],
+ ["O que falta para minha proposta ficar pronta?","proposta oferta rascunho preco validade condicoes","Abra o orçamento e selecione Preparar proposta com IA. Confira o serviço incluído e preencha os itens, o preço, a validade e as condições antes de salvar.","proposal"],
  ["Quem precisa de retorno hoje?","retorno retornos reagendar atrasado agenda hoje","Abra a agenda e confira os atrasados e os retornos de hoje. Se o cliente pediu outra data, abra o orçamento e escolha Reagendar.","agenda"],
  ["O que é a Saints?","saints plataforma negocio","A Saints organiza pedidos de orçamento, clientes e retornos. A partir de um pedido salvo, você pode preparar uma proposta para revisar.","budget"],
  ["Como criar um CRM?","crm cadastro funil","Na área Orçamentos, escolha um template se quiser personalizar o CRM. Para começar com o modelo inicial, use Cadastrar orçamento.","budget"],

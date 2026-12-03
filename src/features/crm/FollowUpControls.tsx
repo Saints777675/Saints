@@ -8,7 +8,7 @@ const outcomeKinds=[["won","Marcar como ganha"],["lost","Marcar como perdida"]] 
 const closedKinds=[["reopen","Reabrir negociação"]] as const;
 type Kind=typeof openKinds[number][0]|typeof outcomeKinds[number][0]|typeof closedKinds[number][0];
 
-export function FollowUpControls({org,model,id,revision,request,closed}:{org:string;model:string;id:string;revision:number;request:string;closed:boolean}){
+export function FollowUpControls({org,model,id,revision,request,closed,agenda=false}:{org:string;model:string;id:string;revision:number;request:string;closed:boolean;agenda?:boolean}){
   const controls=useId();
   const [choice,setChoice]=useState<{kind:Kind;revision:number}>();
   const kind=choice?.revision===revision?choice.kind:undefined;
@@ -24,7 +24,7 @@ export function FollowUpControls({org,model,id,revision,request,closed}:{org:str
   const actionButton=([value,label]:readonly [Kind,string])=><Button key={value} variant="secondary" className="sa-compact-action" aria-expanded={kind===value} aria-controls={controls} disabled={pending} onClick={()=>choose(value)}>{label}</Button>;
   return <>
     <div className="sa-actions">{(closed?closedKinds:openKinds).map(actionButton)}</div>
-    {!closed&&<details><summary>Encerrar negociação</summary><div className="sa-actions">{outcomeKinds.map(actionButton)}</div></details>}
+    {!closed&&!agenda&&<details><summary>Encerrar negociação</summary><div className="sa-actions">{outcomeKinds.map(actionButton)}</div></details>}
     <div id={controls}>
     {kind&&<form action={action} className="sa-form">
     <input type="hidden" name="kind" value={kind}/>

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../lib/validation.mjs";
 const field = z.string().trim().min(1).max(40);
 const fields = z.array(field).min(1).max(8).refine(items=>new Set(items).size===items.length);
 export const configuration = z.object({

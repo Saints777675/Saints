@@ -58,7 +58,7 @@ export async function listFollowUps() {
     const groups = await Promise.all(queries.map(query => query.order("next_contact").order("id").limit(20)));
     const items = groups.flatMap(group => {
       if(group.error) throw new ApiError("unavailable");
-      return row.array().parse(group.data).map(item => ({...item,today,workspace:org.name}));
+      return row.array().parse(group.data).map(item => ({...item,today,workspace:org.name,writable:org.role!=="viewer"}));
     });
     if (items.length) return {items, hasBudgets:true};
     const existing = await client.from("crm_opportunities").select("id").eq("organization_id",org.id).limit(1);

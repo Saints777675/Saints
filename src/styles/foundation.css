@@ -107,3 +107,12 @@ input::placeholder {color:var(--secondary)}.error,[aria-invalid=true]{color:var(
 .cookie-banner .sa-row {margin:8px 0 0;gap:4px 8px}
 .cookie-banner .button {padding-inline:12px}
 @media (pointer:coarse) {.field input {font-size:1rem}.switcher button {min-height:44px}}
+
+@media screen and (prefers-reduced-motion:no-preference) {
+  [data-scroll-reveal="pending"]:not(:focus-within) {opacity:0;transform:translateY(14px)}
+  [data-scroll-reveal="shown"]:not(:focus-within) {transition:opacity 420ms cubic-bezier(.2,.7,.3,1),transform 420ms cubic-bezier(.2,.7,.3,1)}
+  @media (min-width:741px) {
+    .feature-list [data-scroll-reveal="shown"]:nth-child(3n + 2):not(:focus-within) {transition-delay:45ms}
+    .feature-list [data-scroll-reveal="shown"]:nth-child(3n):not(:focus-within) {transition-delay:90ms}
+  }
+}

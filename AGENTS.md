@@ -11,6 +11,7 @@ Antes de alterar o projeto, consulte o [Master Prompt V2.0](docs/MASTER_PROMPT_V
 - Obtenha autorização específica para escrita no Figma, criação de recursos externos, migrations remotas e deploy. Preserve dados, histórico e alterações de terceiros. Mantenha credenciais fora do código, dos artefatos públicos e dos relatórios.
 - O fundador autorizou criar o repositório GitHub Saints e enviar a versão validada após concluir o trabalho local. O pacote ZIP deve representar a mesma versão.
 - A cada entrega validada, sincronize o repositório privado `Saints777675/Saints` com a pasta Saints do computador, abra a pasta atualizada no VS Code e salve em Downloads um ZIP do mesmo commit. Preserve alterações locais e mantenha credenciais fora do pacote.
+- Ao encerrar uma conversa de trabalho na Saints, confira o commit local e o remoto e disponibilize o ZIP correspondente em Downloads. Se a versão não mudou, reutilize o arquivo verificado.
 
 ## Produto e interface
 

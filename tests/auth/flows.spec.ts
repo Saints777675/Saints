@@ -341,7 +341,7 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
   await page.getByRole("button",{name:"Confirmar nova data"}).click();
   await page.getByText("Histórico de retornos",{exact:true}).click();
   await expect(page.getByText("Cliente pediu novo contato.")).toBeVisible();
-  await page.getByRole("link",{name:"Preparar uma proposta"}).click();
+  await page.getByRole("link",{name:"Preparar proposta com IA"}).click();
   await expect(page.getByLabel("Pedido de orçamento").locator("option:checked")).toContainText("Orçamento de manutenção");
   await page.getByRole("button",{name:"Preparar rascunho"}).click();
   await page.getByLabel("Itens da proposta").fill("Uma revisão preventiva");
@@ -389,14 +389,14 @@ test("encaminha ao primeiro orçamento e sincroniza a agenda após reagendar", a
   await register(page,email,"PF","Marina Exemplo");
   await page.goto(await link(request,email,"signup"));
   await createWorkspace(page,"Espaço da Marina");
-  const first=page.getByRole("button",{name:"Cadastrar primeiro orçamento"});
+  const first=page.getByRole("button",{name:"Novo orçamento"});
   await page.screenshot({path:info.outputPath("painel-vazio-390.png")});
   await first.focus();
   await expect(first).toBeFocused();
   const second=await page.context().newPage();
   try{
     await second.goto("/app");
-    await Promise.all([page.keyboard.press("Enter"),second.getByRole("button",{name:"Cadastrar primeiro orçamento"}).click()]);
+    await Promise.all([page.keyboard.press("Enter"),second.getByRole("button",{name:"Novo orçamento"}).click()]);
     await expect(page).toHaveURL(/novo=1#novo-orcamento$/);
     await expect(second).toHaveURL(page.url());
   }finally{await second.close();}
@@ -428,13 +428,13 @@ test("encaminha ao primeiro orçamento e sincroniza a agenda após reagendar", a
     const session=await next.newPage();
     await login(session,email,pass);
     const agenda=session.getByRole("region",{name:"Agenda de retornos"});
-    await agenda.getByRole("heading",{name:"Hoje",exact:true}).locator("..").getByRole("link",{name:"Instalar ventilador"}).click();
-    const edit=session.getByRole("group",{name:"Editar orçamento"});
-    await expect(edit.getByLabel("Próximo retorno")).toHaveValue(today);
-    await session.getByRole("button",{name:"Reagendar",exact:true}).click();
+    const due=agenda.getByRole("heading",{name:"Hoje",exact:true}).locator("..");
+    await due.getByRole("button",{name:"Reagendar",exact:true}).click();
     await session.getByLabel("Nota opcional").fill("Beatriz pediu retorno amanhã.");
     await session.getByLabel("Nova data do retorno").fill(tomorrow);
     await session.getByRole("button",{name:"Confirmar nova data"}).click();
+    await agenda.getByRole("heading",{name:"Próximos 7 dias"}).locator("..").getByRole("link",{name:"Instalar ventilador"}).click();
+    const edit=session.getByRole("group",{name:"Editar orçamento"});
     await expect(edit.getByLabel("Próximo retorno")).toHaveValue(tomorrow);
     await edit.getByLabel("Etapa do pedido").selectOption("Proposta");
     await edit.getByRole("button",{name:"Salvar alterações",exact:true}).click();

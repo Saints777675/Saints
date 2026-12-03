@@ -34,7 +34,7 @@ function OfferEditor({draft}:{draft:OfferDraft}){
 export function OfferComposer({choices,selected}:{choices:Choice[];selected?:string}){
   const [state,action,pending]=useActionState(prepareOffer,{});
   return <section className="sa-card" id="oferta" tabIndex={-1}>
-    <h2>Preparar uma proposta</h2>
+    <h2>Preparar proposta com IA</h2>
     <p>A Saints IA usa um modelo local e os dados do pedido para montar um rascunho. Você define preço, validade e condições.</p>
     {choices.length?<form action={action} className="sa-form">
       <label>Pedido de orçamento<select name="opportunity" defaultValue={selected??""} required>

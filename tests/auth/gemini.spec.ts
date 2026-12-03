@@ -82,7 +82,7 @@ test("abre o chat, recebe uma resposta, reabre e apaga o histórico em uma sess�
 
   if (temporary) {
     await page.goto("/app");
-    await page.getByRole("button", { name: "Cadastrar primeiro orçamento" }).click();
+    await page.getByRole("button", { name: "Novo orçamento" }).click();
     const form = page.getByRole("group", { name: "Novo pedido de orçamento" });
     await form.getByLabel("Serviço solicitado").fill("Instalar luminária");
     await form.getByLabel("Cliente ou contato").fill("Cliente fictício");
