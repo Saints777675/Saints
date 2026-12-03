@@ -1,5 +1,7 @@
 # Saints · Entrega 0 — Auditoria e planejamento
 
+O [planejamento Saints Business Experience](SAINTS_BUSINESS_EXPERIENCE.md) reúne o estado auditado em 4 de dezembro de 2026 e a proposta para as subetapas 06.1–06.6. A Entrega 0 abaixo permanece como registro histórico.
+
 **Organização da Saints IA.** O fundador pediu projetos na barra lateral, retenção de conversas ao iniciar outro chat, limpeza confirmada e respostas progressivas. O envio informa o processamento externo na própria interface. A assistente pode encaminhar a edição para controles do produto que verificam as permissões e pedem confirmação.
 
 **Do cadastro ao primeiro orçamento.** O fundador aprovou priorizar o percurso de quem nunca usou CRM ou IA. A experiência autenticada destaca **Hoje**, **Orçamentos** e **Saints IA**. O formulário inicial reaproveita o módulo de CRM e os recursos de simulação continuam identificados. A validação do percurso e do piloto segue o [roteiro de homologação](HOMOLOGACAO.md).

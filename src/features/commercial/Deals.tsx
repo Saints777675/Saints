@@ -1,0 +1,373 @@
+"use client";
+
+import Link from "next/link";
+import { useId, useState, type FormEvent } from "react";
+import { Button, Checkbox, Field } from "@/components/ui/controls";
+import { configuration, initial, type Configuration } from "@/features/crm/templates";
+import { displayDate } from "@/features/crm/follow-ups";
+import { z } from "@/lib/validation.mjs";
+import { commercialCommand, commercialUrl, dealColumns, viewSettings, type CommercialCommand, type ViewSettings } from "./contracts";
+
+type Pipeline = { id: string; name: string; configuration: Configuration; revision: number };
+type Choice = { id: string; name: string };
+type DealData = { rows: unknown[]; pipelines: Pipeline[]; contacts: Choice[]; members: { id: string; label: string }[]; views: { id: string; name: string; settings: unknown }[] };
+type Dispatch = (payload: CommercialCommand) => Promise<unknown>;
+type Props = { organization: string; data: DealData; record?: string; writable: boolean; dispatch: Dispatch; settings: ViewSettings; onSettings: (settings: ViewSettings) => void };
+
+const outcomeText = { open: "Aberta", won: "Ganha", lost: "Perdida" };
+const followAction = { complete: "Concluir retorno", reschedule: "Reagendar retorno", won: "Marcar como ganha", lost: "Marcar como perdida", reopen: "Reabrir negociação" } as const;
+const columns = { contact: "Contato", amount_cents: "Valor estimado", owner_id: "Responsável", expected_close: "Previsão de fechamento", next_contact: "Próximo retorno", outcome: "Situação" };
+const defaultStages = ["Novo lead", "Qualificação", "Primeiro contato", "Negociação", "Proposta enviada", "Fechado", "Perdido"];
+const dealRow = z.object({
+  id: z.uuid(), crm_id: z.uuid(), revision: z.int().positive(), title: z.string(), contact: z.string(), contact_id: z.uuid().nullable(),
+  stage: z.string(), outcome: z.enum(["open", "won", "lost"]), owner_id: z.uuid().nullable(), amount_cents: z.number().nullable(),
+  expected_close: z.string().nullable(), next_contact: z.string().nullable(), next_action: z.string(), loss_reason: z.string(), notes: z.string(),
+  tags: z.array(z.string()), custom_fields: z.record(z.string(), z.string()), favorite: z.boolean(), archived_at: z.string().nullable(),
+});
+type DealRow = z.infer<typeof dealRow>;
+type Column = typeof dealColumns[number];
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const field = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
+const lines = (value: string) => value.split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
+const errorMessage = (error: unknown) => error instanceof Error ? error.message : "Não foi possível concluir. Tente novamente.";
+
+function PipelineEditor({ model, dispatch }: { model?: Pipeline; dispatch: Dispatch }) {
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    const parsed = configuration.safeParse({
+      ...(model?.configuration ?? initial), name: field(form, "name"),
+      stages: lines(field(form, "stages")), fields: lines(field(form, "fields")),
+    });
+    if (!parsed.success) { setMessage("Informe um nome e até oito etapas e campos distintos. Use uma linha por item."); return; }
+    setPending(true);
+    try {
+      await dispatch({ action: "save_pipeline", id: model?.id, revision: model?.revision, configuration: parsed.data });
+      setMessage(model ? "Funil atualizado." : "Funil criado.");
+    } catch (error) { setMessage(errorMessage(error)); }
+    finally { setPending(false); }
+  }
+  return <form className="sa-form" onSubmit={event => void save(event)}>
+    <Field name="name" label="Nome do funil" required minLength={2} maxLength={80} defaultValue={model?.name} help=""/>
+    <label>Etapas do funil<textarea name="stages" required maxLength={328} defaultValue={(model?.configuration.stages ?? defaultStages).join("\n")}/></label>
+    <small>Escreva uma etapa por linha. A ordem das linhas define a ordem do funil.</small>
+    <label>Campos personalizados<textarea name="fields" required maxLength={328} defaultValue={(model?.configuration.fields ?? initial.fields).join("\n")}/></label>
+    <Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar funil"}</Button>
+    {message && <p role="status">{message}</p>}
+  </form>;
+}
+
+function Pipelines({ data, dispatch }: { data: DealData; dispatch: Dispatch }) {
+  const [choice, setChoice] = useState("");
+  const model = data.pipelines.find(item => item.id === choice);
+  return <details className="sa-card"><summary>Configurar funis</summary>
+    <div className="sa-form"><label>Funil para editar<select value={choice} onChange={event => setChoice(event.target.value)}>
+      <option value="">Criar outro funil</option>{data.pipelines.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+    </select></label></div>
+    <PipelineEditor key={model ? `${model.id}:${model.revision}` : "novo"} model={model} dispatch={dispatch}/>
+  </details>;
+}
+
+function DealEditor({ organization, item, data, defaultFunnel, dispatch }: { organization: string; item?: DealRow; data: DealData; defaultFunnel?: string; dispatch: Dispatch }) {
+  const [chosenFunnel, setFunnel] = useState<string>();
+  const [saved, setSaved] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const pipeline = data.pipelines.find(model => model.id === (item?.crm_id ?? chosenFunnel ?? defaultFunnel)) ?? (item ? undefined : data.pipelines[0]);
+  const funnel = pipeline?.id ?? "";
+  const stages = pipeline?.configuration.stages ?? [];
+  const fields = pipeline?.configuration.fields ?? [];
+  const contacts = item?.contact_id && !data.contacts.some(contact => contact.id === item.contact_id)
+    ? [{ id: item.contact_id, name: item.contact }, ...data.contacts] : data.contacts;
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    const amount = field(form, "amount_cents");
+    if (amount && !/^\d{1,7}(?:[.,]\d{1,2})?$/u.test(amount)) { setMessage("Informe o valor em reais com até duas casas decimais."); return; }
+    const [units, fraction = ""] = amount.split(/[.,]/u);
+    const payload = commercialCommand.safeParse({ action: "save_deal", id: item?.id, revision: item?.revision, funnel,
+      deal: {
+        title: field(form, "title"), contact_id: field(form, "contact_id"), stage: field(form, "stage"),
+        amount_cents: amount ? Number(units) * 100 + Number(fraction.padEnd(2, "0")) : null,
+        owner_id: field(form, "owner_id") || null, expected_close: field(form, "expected_close") || null,
+        next_contact: field(form, "next_contact") || null, next_action: field(form, "next_action"), loss_reason: field(form, "loss_reason"),
+        notes: field(form, "notes"), tags: field(form, "tags").split(",").map(tag => tag.trim()).filter(Boolean),
+        custom_fields: Object.fromEntries(fields.map((label, index) => [label, field(form, `custom-${index}`)]).filter(([, value]) => value)),
+      },
+    });
+    if (!payload.success) { setMessage("Confira o contato, a etapa, os valores e as datas. Use até oito tags de 32 caracteres."); return; }
+    setPending(true);
+    try {
+      const result = await dispatch(payload.data);
+      if (typeof result === "object" && result && "id" in result && typeof result.id === "string") setSaved(result.id);
+      setMessage(item ? "Negociação atualizada." : "Negociação criada neste espaço.");
+    } catch (error) { setMessage(errorMessage(error)); }
+    finally { setPending(false); }
+  }
+
+  if (!data.pipelines.length) return <p>Crie um funil para registrar a primeira negociação.</p>;
+  if (!contacts.length) return <p>Cadastre um <Link href={commercialUrl(organization, "contacts", { new: true })} prefetch={false}>contato</Link> para vincular à negociação.</p>;
+  return <form className="sa-form" onSubmit={event => void save(event)}>
+    <Field name="title" label="Nome da negociação" help="" required maxLength={90} defaultValue={item?.title}/>
+    <label>Contato<select name="contact_id" required defaultValue={item?.contact_id ?? ""}><option value="" disabled>Selecione o contato</option>
+      {contacts.map(contact => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
+    </select></label>
+    <label>Funil<select name="funnel" required disabled={Boolean(item)} value={funnel} onChange={event => setFunnel(event.target.value)}>
+      {data.pipelines.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}
+    </select></label>
+    <label>Etapa<select key={funnel} name="stage" required defaultValue={item && stages.includes(item.stage) ? item.stage : stages[0] ?? ""}>
+      <option value="" disabled>Selecione a etapa</option>{stages.map(stage => <option key={stage}>{stage}</option>)}
+    </select></label>
+    <Field name="amount_cents" label="Valor estimado em reais" help="Ex.: 1490,00." inputMode="decimal" maxLength={10}
+      defaultValue={item?.amount_cents == null ? "" : (item.amount_cents / 100).toFixed(2).replace(".", ",")}/>
+    <label>Responsável<select name="owner_id" defaultValue={item?.owner_id ?? ""}><option value="">Sem responsável</option>
+      {data.members.map(member => <option key={member.id} value={member.id}>{member.label}</option>)}
+    </select></label>
+    <Field name="expected_close" label="Previsão de fechamento" type="date" min="1900-01-01" max="9999-12-31" help="" defaultValue={item?.expected_close ?? ""}/>
+    <Field name="next_contact" label="Data do próximo retorno" type="date" min="1900-01-01" max="9999-12-31" help="" defaultValue={item?.next_contact ?? ""}/>
+    <Field name="next_action" label="Próxima ação" help="" maxLength={140} defaultValue={item?.next_action}/>
+    <details><summary>Tags, notas e campos do funil</summary>
+      <Field name="tags" label="Tags" help="Separe por vírgula." maxLength={263} defaultValue={item?.tags.join(", ")}/>
+      <label>Notas da negociação<textarea name="notes" maxLength={2000} defaultValue={item?.notes}/></label>
+      <Field name="loss_reason" label="Motivo de perda" help="" maxLength={240} defaultValue={item?.loss_reason}/>
+      {fields.map((label, index) => <Field key={`${funnel}:${label}`} name={`custom-${index}`} label={label} help="" maxLength={250}
+        defaultValue={item?.custom_fields[label] ?? ""}/>) }
+    </details>
+    <Button type="submit" disabled={pending || (!item && Boolean(saved))}>{pending ? "Salvando…" : "Salvar negociação"}</Button>
+    {message && <p role="status">{message}</p>}
+    {!item && saved && <Link href={commercialUrl(organization, "opportunities", { id: saved })} prefetch={false}>Abrir negociação</Link>}
+  </form>;
+}
+
+function ViewControls({ settings, onSettings, data, dispatch, writable }: Pick<Props, "settings" | "onSettings" | "data" | "dispatch" | "writable">) {
+  const [view, setView] = useState("");
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  async function update(payload: CommercialCommand) {
+    if (pending) return;
+    setPending(true);
+    try {
+      await dispatch(payload);
+      setMessage(payload.action === "delete_view" ? "Visualização removida." : "Visualização salva.");
+      if (payload.action === "delete_view") setView("");
+    } catch (error) { setMessage(errorMessage(error)); }
+    finally { setPending(false); }
+  }
+  return <section className="sa-card" aria-label="Visualização das negociações">
+    <div className="sa-actions" role="group" aria-label="Formato da visualização">
+      {([["board", "Kanban"], ["table", "Tabela"], ["list", "Lista"]] as const).map(([layout, label]) =>
+        <Button key={layout} variant={settings.layout === layout ? "primary" : "secondary"} aria-pressed={settings.layout === layout}
+          onClick={() => onSettings({ ...settings, layout })}>{label}</Button>)}
+    </div>
+    <details><summary>Organizar visualização</summary><div className="sa-form">
+      <label>Agrupar por<select value={settings.group} onChange={event => onSettings({ ...settings, group: event.target.value as ViewSettings["group"] })}>
+        <option value="stage">Etapa</option><option value="owner">Responsável</option><option value="outcome">Situação</option>
+      </select></label>
+      <fieldset><legend>Colunas visíveis</legend>{dealColumns.map(column => <Checkbox key={column} checked={settings.columns.includes(column)}
+        disabled={settings.columns.length === 1 && settings.columns.includes(column)}
+        onChange={event => onSettings({ ...settings, columns: event.target.checked ? [...settings.columns, column] : settings.columns.filter(item => item !== column) })}>
+        {columns[column]}</Checkbox>)}</fieldset>
+      {data.views.length > 0 && <label>Visualizações salvas<select value={view} onChange={event => {
+        const selected = event.target.value;
+        setView(selected);
+        const parsed = viewSettings.safeParse(data.views.find(item => item.id === selected)?.settings);
+        if (parsed.success) onSettings(parsed.data);
+      }}><option value="">Escolha uma visualização</option>{data.views.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+      {writable && <form className="sa-form" onSubmit={event => {
+        event.preventDefault();
+        void update({ action: "save_view", name: field(new FormData(event.currentTarget), "view_name"), settings });
+      }}><Field name="view_name" label="Nome da visualização" help="" required maxLength={60}/>
+      <Button type="submit" disabled={pending}>Salvar visualização atual</Button></form>}
+      {writable && view && <Button variant="secondary" disabled={pending} onClick={() => void update({ action: "delete_view", id: view })}>Remover visualização salva</Button>}
+      {message && <p role="status">{message}</p>}
+    </div></details>
+  </section>;
+}
+
+function DealFollowUp({ item, pending, save }: { item: DealRow; pending: boolean; save: (payload: CommercialCommand, success: string) => Promise<void> }) {
+  const [kind, setKind] = useState<keyof typeof followAction>(item.outcome === "open" ? "complete" : "reopen");
+  const scheduling = kind === "complete" || kind === "reschedule";
+  const choices = item.outcome === "open" ? ["complete", "reschedule", "won", "lost"] as const : ["reopen"] as const;
+  return <details><summary>Registrar retorno ou resultado</summary>
+    <form className="sa-form" onSubmit={event => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      void save({ action: "follow_deal", id: item.id, funnel: item.crm_id, revision: item.revision, kind,
+        date: scheduling ? field(form, "follow_date") || null : null,
+        note: field(form, "follow_note"), request: crypto.randomUUID() }, "Acompanhamento atualizado.");
+    }}>
+      <label>Ação de acompanhamento<select value={kind} onChange={event => setKind(event.target.value as keyof typeof followAction)}>
+        {choices.map(choice => <option value={choice} key={choice}>{followAction[choice]}</option>)}
+      </select></label>
+      {scheduling && <Field name="follow_date" label="Nova data do retorno" type="date" min="1900-01-01" max="9999-12-31"
+        required={kind === "reschedule"} help={kind === "complete" ? "Deixe em branco se ainda não houver próximo contato." : ""}/>}
+      <label>{kind === "lost" ? "Motivo no histórico" : "Nota no histórico"}
+        <textarea name="follow_note" maxLength={kind === "lost" ? 240 : 500} required={kind === "lost"} defaultValue={kind === "lost" ? item.loss_reason : ""} key={kind}/>
+      </label>
+      <Button type="submit" disabled={pending}>Confirmar acompanhamento</Button>
+    </form>
+  </details>;
+}
+
+export function Deals({ organization, data, record, writable, dispatch, settings, onSettings }: Props) {
+  const heading = useId();
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmationRevision, resetConfirmation] = useState(0);
+  const [dragging, setDragging] = useState<string>();
+  const [hovered, setHovered] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const items = data.rows.flatMap(value => { const result = dealRow.safeParse(value); return result.success ? [result.data] : []; });
+  const current = record ? items.find(item => item.id === record) : undefined;
+  const selected = items.filter(item => selectedIds.includes(item.id));
+  const modelFor = (item: DealRow) => data.pipelines.find(model => model.id === item.crm_id);
+  const memberLabel = (id: string | null) => data.members.find(member => member.id === id)?.label ?? "Sem responsável";
+  const sameFunnel = selected.length > 0 && selected.every(item => item.crm_id === selected[0].crm_id);
+  const bulkStages = sameFunnel ? modelFor(selected[0])?.configuration.stages ?? [] : [];
+  const activePipeline = data.pipelines.find(model => model.id === settings.funnel);
+  const shownModels = new Set(items.map(item => item.crm_id));
+  const modelsForStages = activePipeline ? [activePipeline] : shownModels.size
+    ? data.pipelines.filter(model => shownModels.has(model.id)) : data.pipelines.slice(0, 1);
+  const stageGroups = [...new Set([...modelsForStages.flatMap(model => model.configuration.stages), ...items.map(item => item.stage)])];
+  const grouped = new Map<string, DealRow[]>();
+  for (const item of items) {
+    const key = settings.group === "stage" ? item.stage : settings.group === "owner" ? item.owner_id ?? "" : item.outcome;
+    const group = grouped.get(key);
+    if (group) group.push(item);
+    else grouped.set(key, [item]);
+  }
+  const groups = settings.group === "stage" ? stageGroups.map(stage => [stage, stage] as const)
+    : settings.group === "owner" ? [...grouped.keys()].map(id => [id, memberLabel(id)] as const)
+      : Object.entries(outcomeText);
+  const groupRecords = (group: string) => grouped.get(group) ?? [];
+
+  function cell(item: DealRow, column: Column) {
+    if (column === "owner_id") return memberLabel(item.owner_id);
+    if (column === "amount_cents") return item.amount_cents === null ? "—" : brl.format(item.amount_cents / 100);
+    if (column === "expected_close" || column === "next_contact") return item[column] ? displayDate(item[column]) : "—";
+    if (column === "outcome") return outcomeText[item.outcome];
+    return item.contact || "—";
+  }
+
+  async function save(payload: CommercialCommand, success: string) {
+    if (pending) return;
+    setPending(true);
+    setMessage("");
+    try {
+      await dispatch(payload);
+      setMessage(success);
+      if (payload.action === "bulk_deals") setSelectedIds([]);
+    } catch (error) { setMessage(errorMessage(error)); }
+    finally { setPending(false); }
+  }
+
+  function move(item: DealRow, stage: string) {
+    if (!writable || item.stage === stage || !modelFor(item)?.configuration.stages.includes(stage)) return;
+    void save({ action: "move_deal", id: item.id, revision: item.revision, stage }, "Etapa atualizada.");
+  }
+
+  const selection = (item: DealRow) => <Checkbox checked={selectedIds.includes(item.id)} disabled={pending}
+    onChange={event => setSelectedIds(current => event.target.checked ? [...current, item.id] : current.filter(id => id !== item.id))}>
+    Selecionar {item.title}</Checkbox>;
+  const titleLink = (item: DealRow) => <Link href={commercialUrl(organization, "opportunities", { id: item.id })} prefetch={false}>{item.title}</Link>;
+  const position = (item: DealRow) => writable && <label>Etapa de {item.title}<select className="sa-input" value={item.stage} disabled={pending}
+    onChange={event => move(item, event.target.value)}>
+    {!modelFor(item)?.configuration.stages.includes(item.stage) && <option value={item.stage}>{item.stage}</option>}
+    {modelFor(item)?.configuration.stages.map(stage => <option key={stage}>{stage}</option>)}
+  </select></label>;
+  const card = (item: DealRow) => <article className="sa-deal" key={item.id} draggable={writable && settings.layout === "board" && settings.group === "stage"}
+    onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.id); setDragging(item.id); }}
+    onDragEnd={() => { setDragging(undefined); setHovered(undefined); }}>
+    <h4>{titleLink(item)}</h4>
+    <dl>{settings.columns.map(column => <div key={column} className="sa-row"><dt>{columns[column]}</dt><dd>{cell(item, column)}</dd></div>)}</dl>
+    {position(item)}{writable && selection(item)}
+  </article>;
+
+  if (record) {
+    if (!current) return <p>Negociação indisponível neste espaço.</p>;
+    return <section className="sa-card" aria-labelledby={heading}>
+      <div className="sa-row"><h2 id={heading}>{current.title}</h2><span>{outcomeText[current.outcome]}</span></div>
+      <p>{modelFor(current)?.name} · {current.stage}{current.archived_at ? " · Arquivada" : ""}</p>
+      <dl>{dealColumns.map(column => <div key={column} className="sa-row"><dt>{columns[column]}</dt><dd>{cell(current, column)}</dd></div>)}</dl>
+      {current.contact_id && <Link href={commercialUrl(organization, "contacts", { id: current.contact_id })} prefetch={false}>Abrir perfil do contato</Link>}
+      {current.next_action && <p>Próxima ação · {current.next_action}</p>}
+      {current.loss_reason && <p>Motivo de perda · {current.loss_reason}</p>}
+      {current.notes && <p>{current.notes}</p>}
+      {current.tags.length > 0 && <p>Tags · {current.tags.join(", ")}</p>}
+      {Object.keys(current.custom_fields).length > 0 && <dl>{Object.entries(current.custom_fields).map(([key, value]) => <div key={key} className="sa-row"><dt>{key}</dt><dd>{value}</dd></div>)}</dl>}
+      {writable && <><div className="sa-actions"><Link className="button secondary" prefetch={false}
+        href={commercialUrl(organization, "proposals", { new: true, deal: current.id })}>Preparar proposta</Link>
+        <Button variant="secondary" disabled={pending} onClick={() => void save({ action: "set_flag", flag: "favorite", enabled: !current.favorite,
+          id: current.id, revision: current.revision, resource: "deal" }, current.favorite ? "Favorito removido." : "Negociação favoritada.")}>
+          {current.favorite ? "Remover favorito" : "Favoritar"}</Button>
+        <Button variant="secondary" disabled={pending} onClick={() => void save({ action: "set_flag", flag: "archive", enabled: !current.archived_at,
+          id: current.id, revision: current.revision, resource: "deal" }, current.archived_at ? "Negociação restaurada." : "Negociação arquivada.")}>
+          {current.archived_at ? "Restaurar negociação" : "Arquivar negociação"}</Button>
+      </div><details><summary>Editar negociação</summary><DealEditor key={current.revision} organization={organization} item={current} data={data} dispatch={dispatch}/></details>
+        {!current.archived_at && <DealFollowUp key={current.outcome} item={current} pending={pending} save={save}/>}
+      </>}
+      {message && <p role="status">{message}</p>}
+    </section>;
+  }
+
+  return <section aria-labelledby={heading}>
+    <h2 id={heading}>Negociações</h2>
+    {writable && <Pipelines data={data} dispatch={dispatch}/>}
+    {writable && <details className="sa-card" id="nova-negociacao"><summary>Nova negociação</summary>
+      <DealEditor key={settings.funnel ?? "geral"} organization={organization} data={data} defaultFunnel={settings.funnel} dispatch={dispatch}/>
+    </details>}
+    <ViewControls data={data} dispatch={dispatch} settings={settings} onSettings={onSettings} writable={writable}/>
+    {selected.length > 0 && writable && <details className="sa-card"><summary>Ações em lote · {selected.length} selecionadas</summary>
+      <form className="sa-form" onChange={event => {
+        if (event.target instanceof HTMLSelectElement) resetConfirmation(revision => revision + 1);
+      }} onSubmit={event => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const stage = field(form, "stage");
+        const change = field(form, "operation");
+        if (change === "stage" && !stage) { setMessage("Escolha a etapa de destino."); return; }
+        if (form.get("confirmed") !== "on") return;
+        const records = selected.map(({ id, revision }) => ({ id, revision }));
+        if (change === "stage") void save({ action: "bulk_deals", records, stage, confirm: true }, "Etapas atualizadas.");
+        if (change === "archive" || change === "restore") void save({ action: "bulk_deals", records, archive: change === "archive", confirm: true }, "Seleção atualizada.");
+      }}>
+        <label>Ação<select name="operation"><option value="archive">Arquivar</option><option value="restore">Restaurar</option>
+          {bulkStages.length > 0 && <option value="stage">Mover para outra etapa</option>}
+        </select></label>
+        {bulkStages.length > 0 && <label>Etapa de destino para movimentação<select name="stage">
+          <option value="">Escolha a etapa</option>{bulkStages.map(stage => <option key={stage}>{stage}</option>)}
+        </select></label>}
+        <Checkbox key={JSON.stringify([confirmationRevision,selected.map(item=>[item.id,item.revision])])} name="confirmed" required>Aplicar a ação às {selected.length} negociações selecionadas.</Checkbox>
+        <Button type="submit" disabled={pending}>Confirmar ação em lote</Button>
+      </form>
+    </details>}
+    {message && <p role="status">{message}</p>}
+    {items.length === 0 && <p>Nenhuma negociação com os filtros atuais.</p>}
+    {settings.layout === "board" ? <div className="commercial-board" role="region" aria-label="Quadro de negociações" tabIndex={0}>{groups.map(([group, label]) => {
+      const row = items.find(item => item.id === dragging);
+      return <section className="sa-card" key={group} aria-label={label} data-drop-target={hovered === group || undefined}
+        onDragOver={event => {
+          if (settings.group !== "stage" || !row || !modelFor(row)?.configuration.stages.includes(group)) return;
+          event.preventDefault(); event.dataTransfer.dropEffect = "move"; setHovered(group);
+        }} onDrop={event => {
+          if (!row || settings.group !== "stage") return;
+          event.preventDefault(); setDragging(undefined); setHovered(undefined); move(row, group);
+        }}><h3>{label}</h3>{hovered === group && <p>Solte para mover.</p>}
+        {groupRecords(group).map(card)}{!groupRecords(group).length && <p>Sem negociações nesta página.</p>}
+      </section>;
+    })}</div> : groups.filter(([group]) => groupRecords(group).length > 0).map(([group, label]) => <section key={group} className="sa-card" aria-label={label}>
+      <h3>{label}</h3>{settings.layout === "list" ? groupRecords(group).map(card) : <div className="commercial-table" role="region" aria-label={`Tabela de ${label}`} tabIndex={0}>
+        <table><thead><tr><th scope="col">Negociação</th>{settings.columns.map(column => <th key={column} scope="col">{columns[column]}</th>)}
+          {writable && <th scope="col">Editar etapa</th>}</tr></thead><tbody>{groupRecords(group).map(item => <tr key={item.id}>
+          <th scope="row">{titleLink(item)}{writable && selection(item)}</th>{settings.columns.map(column => <td key={column}>{cell(item, column)}</td>)}
+          {writable && <td>{position(item)}</td>}
+        </tr>)}</tbody></table>
+      </div>}
+    </section>)}
+  </section>;
+}
