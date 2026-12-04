@@ -4,6 +4,8 @@ Antes de alterar o projeto, consulte o [Master Prompt V2.0](docs/MASTER_PROMPT_V
 
 Para a execução das etapas 01–05 do Master Development Protocol V1.0, use o [relatório de auditoria](docs/AUDIT_REPORT.md) e os [procedimentos de sincronização](docs/DEVICE_SYNC.md). Registre aprovação de cada verificação com evidência local, simulada ou hospedada.
 
+Para continuar o Intelligence Engine da Saints IA, leia primeiro [AI_PROGRESS.md](docs/ai/AI_PROGRESS.md). Preserve esse registro no Git e mantenha a implantação das migrations e do provedor separada dos testes com dados fictícios.
+
 ## Entregas e autorização
 
 - A Entrega 0 cobre auditoria e planejamento. O fundador autorizou todas as entregas locais do Master Prompt, com avanço contínuo entre elas. Registre evidências e pendências em cada marco.

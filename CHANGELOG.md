@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-03 · Interface e personalização da Saints IA
+
+- A área autenticada da IA ganhou navegação lateral, caixa de mensagem central e atalhos compactos, com a identidade cromada da Saints. A base de ajuda autenticada usa a mesma interface quando o provedor externo está desativado.
+- Conversas podem ser pesquisadas e renomeadas. O histórico persistente com personalização habilitada também permite favoritar, arquivar, restaurar e avaliar respostas. Conversas temporárias ficam fora do histórico.
+- A personalização combina perfis, idioma, tom, detalhamento e esforço. Memórias explícitas têm consentimento, categorias, escopo por projeto, edição e exclusão.
+- A reserva persistente existente passa a limitar solicitações por conta também em uma janela de 30 dias após a migration correspondente.
+
 ## 2026-12-03 · Consolidação da infraestrutura e da Saints IA
 
 - O FastAPI aplica limites configuráveis por conta e por instalação em uma janela de 30 dias por processo, além das janelas de minuto e dia.

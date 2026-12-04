@@ -1,0 +1,41 @@
+# Saints IA · Progresso da Etapa 05
+
+## Base e escopo
+
+- Branch `codex/saints-ai-engine`, separada da entrega anterior. Base validada `03b0a8c`.
+- O protocolo novo orienta a Etapa 05. A arquitetura, as restrições de implantação e os módulos do Master Prompt V2.0 e V2.1 continuam aplicáveis.
+- A referência visual orienta a composição, com área inicial central, navegação lateral e caixa de mensagem de largura contida. O acabamento usa tipografia, cromo e cores da Saints.
+- Skills consultadas. Arquitetura, frontend, design system, segurança e testes da Saints. As instruções existentes cobrem os marcos iniciais.
+
+## Inventário anterior
+
+O FastAPI já tem autenticação própria, adaptador de streaming, paginação, histórico opcional, roteamento de transporte, cancelamento e limites de uso. O Next.js valida sessão e origem. O CRM já oferece edição e confirmação humanas. Há uma migração de projetos por conta. A instalação hospedada ainda depende da aplicação autorizada das migrations e de uma chave nova, com a credencial anterior revogada no provedor.
+
+O histórico da IA, os índices do CRM e os projetos já têm migrations versionadas. Alterações futuras devem ser incrementais. Evite duplicar rotas ou recriar tabelas existentes. Use dados fictícios em testes. A chave compartilhada anteriormente fica fora dos testes.
+
+## Plano de continuidade
+
+1. Reaproveitar a base de conversas e confirmar as lacunas de consentimento, personalização e contexto.
+2. Consolidar a interface e testar estados com e sem provedor configurado.
+3. Implementar personalização, memória explícita e controles verificáveis.
+4. Validar permissões, persistência, cotas, fluxo de ferramentas e limites dos módulos avançados.
+
+Atualize este arquivo a cada marco, com os comandos executados, o último commit e as dependências pendentes.
+
+## Estado no fim da implementação local
+
+| Marco | Estado |
+| --- | --- |
+| 01 · Auditoria | Inventário local e leitura das migrations aplicadas no Supabase. |
+| 02 · Fundação | Adaptador Gemini preservado. Contrato comum inclui contexto e configuração de geração. Inferência hospedada bloqueada pela falta de chave substituta. |
+| 03 · Conversações | Interface compartilhada, busca por título, renomeação, favoritos, arquivo, restauração, modo temporário, avaliação e geração de outra resposta sem substituir a anterior. A disponibilidade efetiva dos recursos persistentes depende das migrations. |
+| 04 e 05 · Personalidade e memória | Perfis versionados, preferências e memória explícita implementados com controles de conta, testes e flag desativada por padrão. |
+| 06 · Contexto e consumo | Seleção textual limitada, esforço configurável, reserva SQL mensal por usuário e cotas locais. Resumos automáticos e orçamento compartilhado por tokens ainda pendentes. |
+| 07 · Ferramentas | Controles do CRM e totais da agenda existentes reutilizados. A confirmação de gravação continua na interface autenticada. Registro de ferramentas invocáveis pelo modelo permanece pendente. |
+| 08 · Conhecimento | A base de ajuda existente atende a prévia. Ingestão de documentos, referências, índices e validação de arquivos seguem pendentes. |
+| 09 e 10 · Agentes e automações | Limites e dependências registrados. Jobs duráveis e execução externa dependem de ambiente aprovado. |
+| 11 e 12 · Avaliação e entrega | Cenários automatizados de segurança, persistência simulada, integração e responsividade. Validação com provedor real e piloto físico pendentes. |
+
+Para retomar, compare a branch com o último commit enviado, confira as migrations aplicadas segundo [homologação](../HOMOLOGACAO.md), use a [arquitetura](AI_ARCHITECTURE.md) e execute a [matriz de testes](AI_IMPLEMENTATION_REPORT.md). Os arquivos de ambiente são independentes por checkout.
+
+Commits de implementação local. `e0fad74` cobre backend e migrations. `4a79f39` cobre interface e integração Next.js. Use `git rev-parse HEAD` para identificar o commit que inclui os relatórios.
