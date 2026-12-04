@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from .chat import Limits, require_private_free, run_turn
+from .chat import Limits, admit_turn, require_private_free, run_turn
 from .config import Settings, load_settings
 from .contracts import (
     AnswerFeedback,
@@ -267,7 +267,14 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
 
     @app.post("/api/v1/ai/chat/progressive")
     async def start_progress(data: ChatInput, request: Request, actor: Authenticated, store: Store):
-        return {"data": request.app.state.progress.start(actor.id, data.request_id, turn(data, request, actor, store))}
+        limits = request.app.state.limits
+        provider = request.app.state.provider
+        return {"data": request.app.state.progress.start(
+            actor.id, data.request_id,
+            lambda: run_turn(data, actor, store, settings, provider, limits, admitted=True),
+            lambda: admit_turn(data, actor, settings, provider, limits),
+            lambda: limits.active.discard(actor.id),
+        )}
 
     @app.get("/api/v1/ai/chat/progressive/{key}")
     async def read_progress(key: UUID, request: Request, actor: Authenticated):

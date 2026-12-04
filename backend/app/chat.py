@@ -69,10 +69,7 @@ def require_private_free(content: str):
         raise ChatError("private_data", "Retire senhas, chaves, e-mails, documentos e telefones do texto.", 400)
 
 
-async def run_turn(
-    data: ChatInput, actor: Actor, store: ConversationStore, settings: Settings,
-    provider: Provider | None, limits: Limits,
-) -> AsyncIterator[tuple[str, dict]]:
+def admit_turn(data: ChatInput, actor: Actor, settings: Settings, provider: Provider | None, limits: Limits):
     if not settings.ready or not provider:
         raise ChatError("unavailable", "A Saints IA está indisponível neste ambiente.")
     if len(data.message) > settings.ai_max_input_chars:
@@ -80,6 +77,16 @@ async def run_turn(
     require_private_free(data.message)
 
     limits.claim(actor.id, data.request_id)
+
+
+async def run_turn(
+    data: ChatInput, actor: Actor, store: ConversationStore, settings: Settings,
+    provider: Provider | None, limits: Limits, *, admitted: bool = False,
+) -> AsyncIterator[tuple[str, dict]]:
+    if not admitted:
+        admit_turn(data, actor, settings, provider, limits)
+    if provider is None:
+        raise ChatError("unavailable", "A Saints IA está indisponível neste ambiente.")
     started = time.monotonic()
     input_tokens = output_tokens = thinking_tokens = 0
     status = "incomplete"
@@ -178,7 +185,8 @@ async def run_turn(
         status = error.code
         raise
     finally:
-        limits.active.discard(actor.id)
+        if not admitted:
+            limits.active.discard(actor.id)
         logger.info(
             "model=%s prompt_version=%s status=%s input_tokens=%s output_tokens=%s thinking_tokens=%s elapsed_ms=%s",
             settings.gemini_model, PROMPT_VERSION, status, input_tokens, output_tokens, thinking_tokens,

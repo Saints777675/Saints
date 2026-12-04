@@ -278,6 +278,8 @@ def test_progress_shows_partial_answer_and_isolates_accounts():
         key = endpoint + "/" + data["request_id"]
         other = {**HEADERS, "authorization": "Bearer test-other"}
         assert browser.post(endpoint, headers=HEADERS, json=data).status_code == 200
+        assert browser.post(endpoint, headers=HEADERS, json=message()).status_code == 429
+        assert len(app.state.progress.jobs) == 1
         assert browser.get(key).status_code == 401
         assert browser.get(key, headers=other).status_code == 404
         assert browser.delete(key, headers=other).status_code == 200
