@@ -403,6 +403,7 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
     && (!project || projectOf(chat) === project) && chat.title.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR")))
     .sort((first, second) => Number(Boolean(second.favorite)) - Number(Boolean(first.favorite)));
   const locked = working || loading || initializing;
+  const canSend = !locked && Boolean(message.trim()) && !(current && !localChat && !preferences.history_enabled);
   const fresh = messages.length === 0 && !current;
   const guidance = suggestions.map((question, index) => ({ question, title: ["Organizar pedidos", "Planejar retornos", "Revisar proposta"][index] }));
   return <div className="saints-ia-focus">
@@ -420,8 +421,6 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
         </div>
         <div id="saints-chat-history-content" className="saints-chat-history-content" data-expanded={historyExpanded}>
         {initializing && <p>Carregando preferências…</p>}
-        {!initializing && !preferences.history_available && <p>As conversas ficam nesta aba enquanto ela estiver aberta.</p>}
-        {!initializing && !remoteProjects && <p>Os projetos ficam nesta aba enquanto a sincronização estiver indisponível.</p>}
         <h2>Projetos</h2>
         <div className="sa-actions saints-chat-projects">
           <Button variant="secondary" disabled={locked} onClick={() => setCreatingProject(value => !value)}><Plus size={16} aria-hidden="true"/> Novo projeto</Button>
@@ -562,27 +561,31 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
             <div className="saints-chat-input">
               <label htmlFor="saints-chat-message">Sua mensagem</label>
               <textarea id="saints-chat-message" aria-label={localOnly ? "Sua pergunta" : undefined} ref={composer} rows={2} value={message} maxLength={localOnly ? 500 : 8000}
-                onChange={event => setMessage(event.target.value)} placeholder="Escreva sua mensagem" disabled={working} required/>
+                onChange={event => setMessage(event.target.value)} onKeyDown={event => {
+                  if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  if (canSend && !event.repeat) event.currentTarget.form?.requestSubmit();
+                }} placeholder="Escreva sua mensagem" disabled={working} required/>
             </div>
             <div className="saints-chat-send">
-              {!localOnly && <label>Esforço <select value={effort} disabled={locked}
-                onChange={event => setEffort(event.target.value as keyof typeof efforts)}>
-                {Object.entries(efforts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select></label>}
+              {!localOnly && <div className="saints-chat-selects">
+                <label>Assistência <select value={mode} onChange={event => setMode(event.target.value as typeof mode)} disabled={locked}>
+                  <option value="">{profile ? "Preferências" : "Padrão"}</option>
+                  {Object.entries(modes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select></label>
+                <label>Esforço <select value={effort} disabled={locked}
+                  onChange={event => setEffort(event.target.value as keyof typeof efforts)}>
+                  {Object.entries(efforts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select></label>
+              </div>}
               {working ? <Button variant="secondary" onClick={event => { event.preventDefault(); active.current?.abort(); }}><Square size={14} aria-hidden="true"/> {transport === "json" ? "Parar de esperar" : "Interromper"}</Button>
-                : <Button type="submit" aria-describedby={localOnly ? undefined : "saints-chat-privacy"} disabled={locked || !message.trim() || Boolean(current && !localChat && !preferences.history_enabled)}><ArrowUp size={16} aria-hidden="true"/> Enviar</Button>}
+                : <Button type="submit" aria-keyshortcuts="Enter" aria-describedby={localOnly ? undefined : "saints-chat-privacy"} disabled={!canSend}><ArrowUp size={16} aria-hidden="true"/> Enviar</Button>}
             </div>
           </div>
           {!localOnly && <p id="saints-chat-privacy" className="saints-chat-privacy">Ao enviar, um serviço externo de IA processa a mensagem e pode usá-la para melhorar seus serviços. Use exemplos fictícios e retire dados pessoais ou confidenciais.</p>}
           <details className="saints-chat-context"><summary>Opções da conversa</summary>
             {fresh && <Checkbox checked={temporary} onChange={event => setTemporary(event.target.checked)} disabled={locked}>Conversa temporária</Checkbox>}
-            {!localOnly && <>
-            <label>Modo de assistência<select value={mode} onChange={event => setMode(event.target.value as typeof mode)} disabled={locked}>
-              <option value="">{profile ? "Conforme minhas preferências" : "Assistente padrão"}</option>
-              {Object.entries(modes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select></label>
-            <Checkbox checked={includeAgenda} onChange={event => setIncludeAgenda(event.target.checked)} disabled={working}>Incluir somente os totais da minha agenda</Checkbox>
-            </>}
+            {!localOnly && <Checkbox checked={includeAgenda} onChange={event => setIncludeAgenda(event.target.checked)} disabled={working}>Incluir somente os totais da minha agenda</Checkbox>}
           </details>
           {current && !localChat && !preferences.history_enabled && <p>Para continuar este histórico, ative o salvamento ou abra um novo chat.</p>}
           <p className="saints-chat-status" role="status" aria-live="polite">{phase}</p>
@@ -592,7 +595,6 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
           <div className="saints-chat-suggestions">{guidance.map(({ question, title }) =>
             <button type="button" key={question} title={question} disabled={locked} onClick={() => { setMessage(question); composer.current?.focus(); }}>{title}<ArrowUpRight size={14} aria-hidden="true"/></button>
           )}</div>
-          <div className="sa-actions"><Link href="/app#agenda" className="button secondary sa-compact-action">Ver agenda</Link><Link href="/app/crm" className="button secondary sa-compact-action">Abrir orçamentos</Link><Link href="/app/help" className="button secondary sa-compact-action">Ajuda</Link></div>
         </div>}
         </div>
       </section>

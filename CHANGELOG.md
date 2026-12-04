@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-03 · Envio por teclado na Saints IA
+
+- Enter envia a mensagem na Saints IA. Shift+Enter insere uma quebra de linha, e a confirmação de caracteres em composição preserva o rascunho.
+- A tela inicial do chat deixa de mostrar os atalhos de agenda, orçamentos e ajuda abaixo das sugestões e os dois avisos abaixo de Novo chat.
+- O seletor Assistência fica ao lado de Esforço na caixa de mensagem.
+
 ## 2026-12-03 · Ativação do Gemini em projeto Free
 
 - O cliente oficial usa o destino HTTPS do Gemini e rejeita redirecionamentos. O backend aceita somente chaves publicáveis ou anon na configuração do Supabase.

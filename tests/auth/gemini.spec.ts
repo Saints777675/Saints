@@ -30,6 +30,13 @@ test("abre o chat, recebe uma resposta, reabre e apaga o histórico em uma sess�
   await expect(page.getByRole("checkbox", { name: /Autorizo/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Novo chat" })).toBeEnabled();
   await page.getByRole("button", { name: "Histórico", exact: true }).click();
+  const starters = page.locator(".saints-chat-starters");
+  await expect(starters.getByRole("link", { name: /^(Ver agenda|Abrir orçamentos|Ajuda)$/ })).toHaveCount(0);
+  await expect(page.getByText(/^(As conversas|Os projetos) ficam nesta aba/)).toHaveCount(0);
+  const assistance = page.getByRole("combobox", { name: "Assistência", exact: true });
+  const effort = page.getByRole("combobox", { name: "Esforço", exact: true });
+  await expect(assistance).toBeVisible();
+  await expect(effort).toBeVisible();
   if (!temporary) {
     await page.getByText("Privacidade e histórico", { exact: true }).click();
     await page.getByLabel("Salvar novas conversas").check();
@@ -51,14 +58,25 @@ test("abre o chat, recebe uma resposta, reabre e apaga o histórico em uma sess�
   const suggestion = "Como organizo meus retornos de hoje?";
   const question = "Por que vemos diferentes fases da Lua?";
   const explanation = "Vemos partes diferentes da metade iluminada da Lua";
+  await assistance.selectOption("strategist");
   await page.getByRole("button", { name: "Planejar retornos" }).click();
-  await expect(page.getByLabel("Sua mensagem")).toHaveValue(suggestion);
-  await page.getByLabel("Sua mensagem").fill(question);
+  const composer = page.getByLabel("Sua mensagem");
+  await expect(composer).toHaveValue(suggestion);
+  await composer.fill("   ");
+  await composer.press("Enter");
+  await expect(composer).toHaveValue("   ");
+  await composer.fill(question);
+  await composer.press("End");
+  await composer.press("Shift+Enter");
+  await expect(composer).toHaveValue(question + "\n");
+  await composer.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  await expect(page.locator(".saints-chat-turn.user")).toHaveCount(0);
   const pending = page.waitForResponse(response => new URL(response.url()).pathname === (poll ? endpoint + "/progressive" : json ? endpoint : endpoint + "/stream"));
-  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await composer.press("Enter");
   await expect(stop).toBeVisible();
   const response = await pending;
   expect(response.ok()).toBeTruthy();
+  expect(response.request().postDataJSON()).toMatchObject({ message: question, mode: "strategist" });
   expect(await response.headerValue("content-type")).toContain(json || poll ? "application/json" : "text/event-stream");
   if (poll) await expect(page.locator(".saints-chat-turn.assistant strong").last()).toHaveText("Fases da Lua");
   await expect(page.getByText(temporary ? "Resposta pronta." : "Resposta gravada no histórico.", { exact: true })).toBeVisible();
@@ -72,10 +90,13 @@ test("abre o chat, recebe uma resposta, reabre e apaga o histórico em uma sess�
     await expect(page.locator(".saints-chat-turn.assistant")).toHaveCount(2);
     await expect(page.getByText("Resposta gravada no histórico.", { exact: true })).toBeVisible();
   }
-  for (const width of [390, 768, 1440]) {
+  for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-    if (width !== 768) await page.screenshot({ path: info.outputPath(`saints-ia-${width}.png`), fullPage: true });
+    const assistanceBox = await assistance.boundingBox();
+    const effortBox = await effort.boundingBox();
+    expect(assistanceBox?.y).toBe(effortBox?.y);
+    if (width === 390 || width === 1440) await page.screenshot({ path: info.outputPath(`saints-ia-${width}.png`), fullPage: true });
   }
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   const blocked = "Posso incluir teste@example.com?";
