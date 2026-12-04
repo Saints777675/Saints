@@ -44,6 +44,89 @@ async function login(page: Page, email: string, password: string, remember = fal
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
 }
 
+test("Command, criação rápida, notificações e preferências respeitam o workspace ativo", async ({page,request,browser,baseURL},info)=>{
+  test.setTimeout(90_000);
+  const email="fundacao@saints.example";
+  await register(page,email,"PF","Joana Exemplo");
+  await page.goto(await link(request,email,"signup"));
+  await page.getByRole("button",{name:"Configurar depois"}).click();
+  await expect(page).toHaveURL(/\/app#primeiro-orcamento$/);
+  const {data:spaces}=await (await page.request.get("/api/v1/organizations")).json();
+  const own=spaces.find((item:{role:string})=>item.role==="owner").id;
+  const reading=spaces.find((item:{role:string})=>item.role==="viewer").id;
+  await page.getByRole("button",{name:"Buscar no espaço"}).focus();
+  await page.keyboard.press("Control+k");
+  const command=page.getByRole("dialog",{name:"Saints Command"});
+  await expect(command.getByRole("searchbox")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(command.getByRole("link",{name:"Hoje",exact:true})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button",{name:"Buscar no espaço"})).toBeFocused();
+
+  await page.getByRole("button",{name:"Criar registro"}).click();
+  await page.getByRole("dialog",{name:"Criar registro"}).getByRole("button",{name:"Novo orçamento"}).click();
+  await expect(page).toHaveURL(/novo=1#novo-orcamento$/);
+  const form=page.getByRole("group",{name:"Novo pedido de orçamento"});
+  await form.getByLabel("Serviço solicitado").fill("Instalação elétrica");
+  await form.getByLabel("Cliente ou contato").fill("João Exemplo");
+  await form.getByRole("button",{name:"Salvar orçamento"}).click();
+  await expect(page.getByText("Orçamento salvo no seu espaço.")).toBeVisible();
+  await page.getByRole("button",{name:"Buscar no espaço"}).click();
+  await command.getByRole("searchbox").fill("eletrica");
+  const match=command.getByRole("link",{name:/Instalação elétrica/});
+  await expect(match).toBeVisible();
+  await match.click();
+  const opportunity=page.locator(".sa-deal").filter({hasText:"Instalação elétrica"});
+  await expect(opportunity).toBeVisible();
+  await opportunity.getByRole("button",{name:"Reagendar",exact:true}).click();
+  await opportunity.getByLabel("Nova data do retorno").fill(workspaceDate());
+  await opportunity.getByRole("button",{name:"Confirmar nova data"}).click();
+  await expect(opportunity.getByText("Histórico e próximo retorno atualizados.")).toBeVisible();
+
+  await page.getByRole("button",{name:"Notificações",exact:true}).click();
+  const inbox=page.getByRole("dialog",{name:"Notificações"});
+  await expect(inbox.getByRole("link",{name:/Retorno reagendado/})).toBeVisible();
+  await inbox.getByRole("button",{name:"Marcar todas como lidas"}).click();
+  await inbox.getByLabel("Exibir").selectOption("unread");
+  await expect(inbox.getByText("Nenhuma notificação neste filtro.")).toBeVisible();
+  await inbox.getByRole("button",{name:"Fechar painel"}).click();
+
+  await page.getByRole("button",{name:"Preferências do espaço"}).click();
+  const prefs=page.getByRole("dialog",{name:"Preferências do espaço"});
+  await prefs.getByRole("button",{name:"Favoritar Orçamentos"}).click();
+  await expect(prefs.getByRole("button",{name:"Favoritar Orçamentos"})).toHaveAttribute("aria-pressed","true");
+  await page.reload();
+  await page.getByRole("button",{name:"Buscar no espaço"}).click();
+  await expect(command.getByRole("region",{name:"Favoritos"}).getByRole("link",{name:"Orçamentos"})).toBeVisible();
+  for(const width of [390,768,1440]) {
+    await page.setViewportSize({width,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+    if(width!==768)await page.screenshot({path:info.outputPath(`command-${width}.png`)});
+  }
+  expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+  await page.keyboard.press("Escape");
+
+  await page.getByLabel("Workspace ativo").selectOption(reading);
+  await expect(page).toHaveURL(new RegExp(reading));
+  await expect(page.getByRole("button",{name:"Criar registro"})).toHaveCount(0);
+  await page.goto("/app");
+  await expect(page.getByLabel("Workspace ativo")).toHaveValue(reading);
+  const search=(id:string)=>({url:`/api/v1/organizations/${id}/workspace`,options:{headers:{origin:baseURL!},data:{term:"eletrica",kind:"all",page:0}}});
+  const allowed=search(reading);
+  const empty=await page.request.post(allowed.url,allowed.options);
+  expect((await empty.json()).data.items).toEqual([]);
+  const separate=await browser.newContext({baseURL});
+  try {
+    const other=await separate.newPage();
+    await register(other,"outra-fundacao@saints.example","PF","Outra pessoa");
+    await other.goto(await link(request,"outra-fundacao@saints.example","signup"));
+    await createWorkspace(other,"Outro espaço");
+    const protectedRequest=search(own);
+    const forbidden=await other.request.post(protectedRequest.url,protectedRequest.options);
+    expect(forbidden.status()).toBe(404);
+  } finally {await separate.close();}
+});
+
 test("permite conferir a senha sem enviar os formulários", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto("/login");

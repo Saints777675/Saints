@@ -47,6 +47,7 @@ test("PostgreSQL RLS protege workspaces com duas contas e acesso anônimo",async
   await db.exec(await readFile(new URL("../migrations/20261128150000_crm_opportunities.sql",import.meta.url),"utf8"));
   await db.exec(await readFile(new URL("../migrations/20261128153000_crm_pilot_workflow.sql",import.meta.url),"utf8"));
   await db.exec(await readFile(new URL("../migrations/20261203110000_follow_up_indexes.sql",import.meta.url),"utf8"));
+  await db.exec(await readFile(new URL("../migrations/20261204121808_workspace_experience.sql",import.meta.url),"utf8"));
   const organizations=(await db.query("select id,workspace_owner_id from organizations")).rows;
   assert.equal(organizations.length,2);
   const id=organizations.find(row=>row.workspace_owner_id===alice).id;
@@ -69,6 +70,14 @@ test("PostgreSQL RLS protege workspaces com duas contas e acesso anônimo",async
   await db.query(recordAction,request);
   await db.query(recordAction,request);
   assert.deepEqual((await db.query("select actor_id,actor_name,note from crm_follow_up_events")).rows,[{actor_id:alice,actor_name:"Pessoa A",note:"Novo horário"}]);
+  assert.deepEqual((await db.query("select event_id,read_at from workspace_notifications")).rows,[{event_id:request[3],read_at:null}]);
+  assert.equal((await db.query("update workspace_notifications set read_at=now() where event_id=$1",[request[3]])).affectedRows,1);
+  await db.query("insert into workspace_preferences (organization_id,preferences) values ($1,$2)",[id,{favorites:["crm"]}]);
+  assert.equal((await db.query("update workspace_preferences set revision=2 where revision=1")).affectedRows,1);
+  assert.equal((await db.query("update workspace_preferences set revision=2 where revision=1")).affectedRows,0);
+  assert.deepEqual((await db.query("select kind,resource_id from workspace_search($1,'orc','budget',0)",[id])).rows,[{kind:"budget",resource_id:opportunity}]);
+  const createOnce="insert into crm_opportunities (organization_id,crm_id,title,contact,stage,creation_request) values ($1,$2,'Outra proposta','Maria','Lead',$3)";
+  const token="20000000-0000-4000-8000-000000000010";
   await assert.rejects(db.query(recordAction,[...request.slice(0,3),"20000000-0000-4000-8000-000000000002",2,"complete",null,""]),{code:"40001"});
   await db.query(recordAction,[...request.slice(0,3),"20000000-0000-4000-8000-000000000003",3,"won",null,""]);
   assert.deepEqual((await db.query("select outcome,next_contact,revision from crm_opportunities")).rows,[{outcome:"won",next_contact:null,revision:4}]);
@@ -85,6 +94,10 @@ test("PostgreSQL RLS protege workspaces com duas contas e acesso anônimo",async
   assert.equal((await db.query("update crm_configurations set configuration=$1 where id=$2 and revision=1",[contract,record])).affectedRows,0);
   await assert.rejects(db.query("update crm_configurations set organization_id=$1 where id=$2",[otherId,record]),{code:"42501"});
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[bob]);
+  assert.equal((await db.query("select * from workspace_search($1,'orc','all',0)",[id])).rows.length,0);
+  assert.equal((await db.query("select * from workspace_preferences")).rows.length,0);
+  assert.equal((await db.query("update workspace_notifications set read_at=now()")).affectedRows,0);
+  await assert.rejects(db.query("insert into workspace_preferences (organization_id,preferences) values ($1,'{}')",[id]),{code:"42501"});
   assert.equal((await db.query("select id from crm_follow_up_events")).rows.length,0);
   assert.equal((await db.query("select id from crm_offers")).rows.length,0);
   await assert.rejects(db.query(recordAction,request),{code:"42501"});
@@ -96,6 +109,8 @@ test("PostgreSQL RLS protege workspaces com duas contas e acesso anônimo",async
   assert.equal((await db.query("delete from crm_configurations where id=$1",[record])).affectedRows,0);
   await assert.rejects(db.query("insert into crm_configurations (organization_id,name,configuration) values ($1,$2,$3)",[id,contract.name,contract]),{code:"42501"});
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[viewer]);
+  assert.equal((await db.query("select * from workspace_notifications")).rows.length,0);
+  assert.equal((await db.query("select * from workspace_search($1,'orc','budget',0)",[id])).rows.length,1);
   assert.equal((await db.query("select id from crm_follow_up_events")).rows.length,2);
   assert.equal((await db.query("select id from crm_offers")).rows.length,1);
   await assert.rejects(db.query(recordAction,request),{code:"42501"});
@@ -105,7 +120,11 @@ test("PostgreSQL RLS protege workspaces com duas contas e acesso anônimo",async
   await assert.rejects(db.query("update organization_members set role='owner' where user_id=$1",[viewer]),{code:"42501"});
   assert.equal((await db.query("update crm_configurations set configuration=$1 where id=$2",[contract,record])).affectedRows,0);
   assert.equal((await db.query("delete from crm_configurations where id=$1",[record])).affectedRows,0);
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[alice]);
+  await db.query(createOnce,[id,record,token]);
+  await assert.rejects(db.query(createOnce,[id,record,token]),{code:"23505"});
   await db.exec("reset role; set role anon");
+  await assert.rejects(db.query("select * from workspace_search($1,'orc','all',0)",[id]),{code:"42501"});
   await assert.rejects(db.query("select id from crm_configurations"),{code:"42501"});
   await assert.rejects(db.query("select id from crm_opportunities"),{code:"42501"});
  }finally{await db.close();}

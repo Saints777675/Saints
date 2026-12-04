@@ -32,6 +32,37 @@
 .workspace-heading {min-width:0}
 .workspace-account {display:flex;flex:none;align-items:center;gap:8px}
 .workspace-account .button {padding-inline:12px;white-space:nowrap}
+.workspace-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.workspace .workspace-tool {padding-inline:12px;gap:6px;min-width:44px;min-height:44px;white-space:nowrap}
+.workspace-picker {display:flex;align-items:center;gap:8px;min-width:0;color:var(--secondary);font-size:13px}
+.workspace-picker select {max-width:100%;min-height:44px;padding-inline:8px;background:var(--surface);border:1px solid var(--muted);border-radius:6px;color:var(--primary)}
+.workspace-tools .workspace-picker select {max-width:170px;text-overflow:ellipsis}
+.workspace-dialog {position:fixed;inset:0;margin:auto;width:min(590px,calc(100% - 28px));max-height:min(700px,calc(100dvh - 28px));overflow:auto;overscroll-behavior:contain;padding:18px clamp(14px,3vw,24px);border:1px solid var(--strong);border-radius:14px;background:var(--elevated);color:var(--primary);z-index:100}
+.workspace-dialog::backdrop {background:rgba(0,0,0,.7)}
+.workspace-dialog-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.workspace-dialog-heading h2 {margin:0;font-size:23px;overflow-wrap:anywhere}
+.workspace-command {display:grid;gap:12px;overflow-wrap:anywhere}
+.workspace-command section {display:grid;gap:3px}
+.workspace-command h3 {color:var(--secondary);font-size:13px;margin:5px 0}
+.workspace-command a {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border-radius:6px;padding:6px 10px;background:var(--surface)}
+.workspace-command a small {color:var(--secondary);font-size:12px;text-align:end}
+.workspace-command-create .button {min-height:44px}
+.workspace-preferences fieldset {border:1px solid var(--border);border-radius:8px;padding:10px}
+.workspace-preference-list > div,.workspace-notification {display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--border);padding:4px 0}
+.workspace-preference-list label {min-height:44px}
+.workspace-notification a {flex:1}
+@media (min-width:721px) {
+  .workspace:has(.workspace-menu[data-collapsed]) {grid-template-columns:78px minmax(0,1fr)}
+  .workspace:has(.workspace-menu[data-collapsed]) > aside {padding-inline:10px}
+  .workspace:has(.workspace-menu[data-collapsed]) > aside > a {margin-inline:0}
+  .workspace:has(.workspace-menu[data-collapsed]) > aside .workspace-menu {display:none}
+}
+@media (max-width:900px) {
+  .workspace-body header:has(.workspace-tools) {flex-wrap:wrap}
+  .workspace-account:has(.workspace-tools) {flex-wrap:wrap;flex:0 1 auto;min-width:0}
+  .workspace-tools .workspace-tool span {display:none}
+  .workspace-notification {flex-wrap:wrap}
+}
 .workspace-body header strong {margin-left:10px;overflow-wrap:anywhere}.workspace-body header span {color:var(--secondary)}
 .workspace-body .workspace-heading-private>strong {display:block;margin-left:0}
 .avatar {width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--muted);border-radius:50%;flex:none}

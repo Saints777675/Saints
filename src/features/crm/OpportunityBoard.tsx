@@ -11,13 +11,15 @@ import { FollowUpControls } from "./FollowUpControls";
 const outcomes={open:"Aberta",won:"Ganha",lost:"Perdida"};
 const eventNames={complete:"Retorno concluído",reschedule:"Retorno reagendado",won:"Negociação ganha",lost:"Negociação perdida",reopen:"Negociação reaberta"};
 
-function OpportunityFields({stages,item,pending}:{stages:string[];item?:Opportunity;pending:boolean}){
+function OpportunityFields({stages,item,pending,request}:{stages:string[];item?:Opportunity;pending:boolean;request?:string}){
   const [title,setTitle]=useState(item?.title??"");
   const [contact,setContact]=useState(item?.contact??"");
   const [stage,setStage]=useState(item?stages.includes(item.stage)?item.stage:"":stages[0]);
   const [next,setNext]=useState(item?.next_contact??"");
+  const [creationRequest] = useState(request);
   return <fieldset disabled={pending} className="sa-form">
     <legend>{item?"Editar orçamento":"Novo pedido de orçamento"}</legend>
+    {creationRequest&&<input type="hidden" name="creation_request" value={creationRequest}/>}
     <Field name="title" label="Serviço solicitado" help="Ex.: instalar um ventilador." required maxLength={90} value={title} onChange={event=>setTitle(event.target.value)}/>
     <Field name="contact" label="Cliente ou contato" help="Ex.: Beatriz Silva." required maxLength={90} value={contact} onChange={event=>setContact(event.target.value)}/>
     <label>Etapa do pedido<select name="stage" required value={stage} onChange={event=>setStage(event.target.value)}><option value="" disabled>Selecione uma etapa</option>{stages.map(option=><option key={option}>{option}</option>)}</select></label>
@@ -26,14 +28,14 @@ function OpportunityFields({stages,item,pending}:{stages:string[];item?:Opportun
   </fieldset>;
 }
 
-function OpportunityForm({organization,crm,stages,item,open}:{organization:string;crm:string;stages:string[];item?:Opportunity;open?:boolean}){
+function OpportunityForm({organization,crm,stages,item,open,request}:{organization:string;crm:string;stages:string[];item?:Opportunity;open?:boolean;request?:string}){
   const [state,action,pending]=useActionState(submitOpportunity.bind(null,organization,crm,item?.id,item?.revision),{});
   const savedUrl=state.savedId&&`/app/crm/${crm}?organization=${organization}&opportunity=${state.savedId}#oportunidade-${state.savedId}`;
   return <>
     <details id={item?undefined:"novo-orcamento"} tabIndex={item?undefined:-1} open={open||undefined}>
       <summary>{item?`Editar ${item.title}`:"Cadastrar orçamento"}</summary>
       <form className="sa-form" action={action}>
-        <OpportunityFields key={item?.revision??state.savedId} stages={stages} item={item} pending={pending}/>
+        <OpportunityFields key={item?.revision??state.savedId} stages={stages} item={item} pending={pending} request={request}/>
         <p role="status">{state.error??(item&&state.savedId?"Orçamento atualizado.":null)}</p>
         {state.conflict&&<Button variant="secondary" onClick={()=>window.location.reload()}>Atualizar dados</Button>}
       </form>
@@ -45,7 +47,7 @@ function OpportunityForm({organization,crm,stages,item,open}:{organization:strin
   </>;
 }
 
-export function OpportunityBoard({organization,crm,stages,items,writable,selected,history,savedOffer,timeZone,start}:{organization:string;crm:string;stages:string[];items:(Opportunity&{request:string})[];writable:boolean;selected?:string;history:(Omit<FollowUpEvent,"actor_id"|"actor_name">&{actor:string})[]|null;savedOffer?:Offer|null;timeZone:string;start?:boolean}){
+export function OpportunityBoard({organization,crm,stages,items,writable,selected,history,savedOffer,timeZone,start,creationRequest}:{organization:string;crm:string;stages:string[];items:(Opportunity&{request:string})[];writable:boolean;selected?:string;history:(Omit<FollowUpEvent,"actor_id"|"actor_name">&{actor:string})[]|null;savedOffer?:Offer|null;timeZone:string;start?:boolean;creationRequest?:string}){
   const heading = useId();
   const timestamp=new Intl.DateTimeFormat("pt-BR",{timeZone,dateStyle:"short",timeStyle:"short"});
   const price=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
@@ -53,7 +55,7 @@ export function OpportunityBoard({organization,crm,stages,items,writable,selecte
     <h2 id={heading}>Pedidos de orçamento</h2>
     {selected&&!items.some(item=>item.id===selected)&&<p>O pedido solicitado está indisponível neste modelo.</p>}
     {items.length===0&&<p>Registre um pedido de orçamento para começar a acompanhar os retornos.</p>}
-    {writable&&<OpportunityForm organization={organization} crm={crm} stages={stages} open={start||items.length===0}/>}
+    {writable&&<OpportunityForm organization={organization} crm={crm} stages={stages} open={start||items.length===0} request={creationRequest}/>}
     {items.map(item=><article className="sa-deal" tabIndex={-1} id={"oportunidade-"+item.id} key={item.id}>
       <h3>{item.title}</h3><p>{item.contact} · {item.stage} · {outcomes[item.outcome]} · {displayDate(item.next_contact)}</p>
       {writable&&<FollowUpControls org={organization} model={crm} id={item.id} revision={item.revision} request={item.request} closed={item.outcome!=="open"}/>}

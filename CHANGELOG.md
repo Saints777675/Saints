@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-04 · Fundação da experiência 06.1
+
+- Saints Command reúne rotas autorizadas, busca de pedidos, contatos dos pedidos, modelos e propostas, atalhos de teclado, favoritos e recentes.
+- O workspace ativo acompanha a navegação e delimita a agenda e a criação de registros. A criação rápida reaproveita o formulário de orçamento. A personalização inicial pode ser adiada.
+- Notificações comerciais e preferências do espaço usam persistência isolada por conta e organização após a migration de experiência.
+- A geração progressiva da Saints IA admite a solicitação antes de usar a fila compartilhada e limita resultados pendentes por conta.
+
 ## 2026-12-04 · Planejamento da Saints Business Experience
 
 - Documentados o estado da plataforma, os achados, a arquitetura proposta e os critérios das subetapas 06.1–06.6.

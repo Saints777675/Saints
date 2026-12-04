@@ -6,6 +6,8 @@ Para a execução das etapas 01–05 do Master Development Protocol V1.0, use o 
 
 Para continuar o Intelligence Engine da Saints IA, leia primeiro [AI_PROGRESS.md](docs/ai/AI_PROGRESS.md). Preserve esse registro no Git e mantenha a implantação das migrations e do provedor separada dos testes com dados fictícios.
 
+Para a fundação da experiência, consulte o [estado atual](docs/PROJECT_STATE.md), as [decisões da etapa](docs/DECISIONS.md) e o [relatório 06.1](docs/stages/STAGE_06_01_REPORT.md). A organização selecionada precisa permanecer explícita nos links contextuais e ser revalidada no servidor. Registre o estado da migration por ambiente antes de declarar persistência homologada.
+
 ## Entregas e autorização
 
 - A Entrega 0 cobre auditoria e planejamento. O fundador autorizou todas as entregas locais do Master Prompt, com avanço contínuo entre elas. Registre evidências e pendências em cada marco.
