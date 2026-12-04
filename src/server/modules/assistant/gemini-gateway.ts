@@ -34,6 +34,8 @@ const chatInput = z.strictObject({
   request_id: z.uuid(),
   conversation_id: z.uuid().nullable().optional(),
   temporary: z.boolean().default(false),
+  mode: z.enum(["assistant","focus","strategist","creator","analyst","executive"]).optional(),
+  effort: z.enum(["auto","fast","balanced","advanced"]).optional(),
   include_agenda: z.boolean().default(false),
   acknowledge_privacy: z.literal(true),
 });
@@ -46,13 +48,18 @@ function allowed(resource: string[], method: string) {
     }
     return rest === "usage" && method === "GET"
       || rest === "preferences" && ["GET", "PATCH"].includes(method)
+      || rest === "profile" && ["GET", "PATCH"].includes(method)
+      || rest === "memory" && ["GET", "POST"].includes(method)
+      || resource[1] === "memory" && resource.length === 3 && z.uuid().safeParse(resource[2]).success
+        && ["PATCH", "DELETE"].includes(method)
       || ["chat", "chat/stream", "chat/progressive"].includes(rest) && method === "POST";
   }
   if (resource[0] !== "conversations") return false;
   if (resource.length === 1) return ["GET", "POST"].includes(method);
   if (!z.uuid().safeParse(resource[1]).success) return false;
   return resource.length === 2 && ["GET", "PATCH", "DELETE"].includes(method)
-    || resource.length === 3 && resource[2] === "messages" && method === "GET";
+    || resource.length === 3 && (resource[2] === "messages" && method === "GET"
+      || resource[2] === "feedback" && method === "POST");
 }
 
 async function agendaTotals() {
@@ -81,6 +88,12 @@ export async function forwardGemini(request: Request, resource: string[]) {
     const upstream = new URL("/api/v1/" + resource.join("/"), config.origin);
     const page = new URL(request.url).searchParams.get("page");
     if (page !== null) upstream.searchParams.set("page", parse(z.string().regex(/^([1-9][0-9]?|100)$/), page));
+    const search = new URL(request.url).searchParams.get("q");
+    if (request.method === "GET" && resource.length === 1 && resource[0] === "conversations") {
+      if (search !== null) upstream.searchParams.set("q", parse(z.string().trim().max(80), search));
+      const archived = new URL(request.url).searchParams.get("archived");
+      if (archived !== null) upstream.searchParams.set("archived", parse(z.enum(["true", "false"]), archived));
+    }
     let body: unknown;
     if (request.method === "POST" || request.method === "PATCH") {
       body = await readJson(request, 35000);

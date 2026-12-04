@@ -1,5 +1,4 @@
 import { SectionPage } from "@/features/workspace/SectionPage";
-import { Assistant } from "@/features/assistant/Assistant";
 import { OfferComposer } from "@/features/assistant/OfferComposer";
 import { offerChoices,openOffer } from "@/server/modules/crm/workflow";
 import { z } from "zod";
@@ -27,12 +26,9 @@ export default async function Page({params,searchParams}:{params:Promise<{sectio
   }
   const contextual=offer!==undefined;
   const composer=choices?<OfferComposer key={selected??"sem-selecao"} choices={choices} selected={selected} unavailable={contextual&&!selected}/>:<p role="status">Os orçamentos para preparar propostas estão indisponíveis.</p>;
-  const transport=geminiTransport();
-  if(transport){
-   const {user}=await requireUser();
-   return <GeminiChat key={user.id} accountId={user.id} offer={composer} actions={<WorkspaceActions choices={choices??[]}/>} contextual={contextual} transport={transport}/>;
-  }
-  return <><Assistant server beforeChat={contextual?composer:undefined}/>{!contextual&&composer}</>;
+  const {user}=await requireUser();
+  return <GeminiChat key={user.id} accountId={user.id} offer={composer} actions={<WorkspaceActions choices={choices??[]}/>}
+    contextual={contextual} transport={geminiTransport()??"local"}/>;
  }
  return <SectionPage demo={false} section={section} organization={organization} page={page}/>;
 }

@@ -17,6 +17,11 @@ test("abre o chat, recebe uma resposta, reabre e apaga o histórico em uma sess�
   await expect(page.getByRole("heading", { name: "Seu primeiro orçamento" })).toBeVisible();
   await page.goto("/app/assistant");
   await expect(page.getByRole("heading", { name: "Saints IA", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "O que você quer resolver hoje?" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("saints-ia-inicio-390.png"), fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: info.outputPath("saints-ia-inicio-1440.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("main")).not.toContainText(/gemini/i);
   const wrongOrigin = await page.request.post(endpoint, { headers: { Origin: "https://other.example" }, data: {} });
   expect(wrongOrigin.status()).toBe(403);
@@ -29,6 +34,16 @@ test("abre o chat, recebe uma resposta, reabre e apaga o histórico em uma sess�
     await page.getByText("Privacidade e histórico", { exact: true }).click();
     await page.getByLabel("Salvar novas conversas").check();
     await expect(page.getByLabel("Usar mensagens recentes como contexto")).toBeEnabled();
+    await page.getByText("Personalização e memórias", { exact: true }).click();
+    await page.getByLabel("Perfil de assistência").selectOption("analyst");
+    await page.getByLabel("Usar memórias salvas").check();
+    await page.getByRole("button", { name: "Salvar preferências" }).click();
+    await expect(page.getByText("Preferências salvas.")).toBeVisible();
+    await page.getByRole("button", { name: "Abrir memórias" }).click();
+    await page.getByLabel("Nova memória").fill("Use resumos semanais em tópicos.");
+    await page.getByRole("button", { name: "Guardar memória" }).click();
+    await expect(page.getByRole("list", { name: "Memórias salvas" })).toContainText("Use resumos semanais em tópicos.");
+    await page.getByText("Personalização e memórias", { exact: true }).click();
   }
   await page.getByRole("button", { name: "Novo projeto" }).click();
   await page.getByLabel("Nome do projeto").fill("Astronomia");
@@ -36,7 +51,7 @@ test("abre o chat, recebe uma resposta, reabre e apaga o histórico em uma sess�
   const suggestion = "Como organizo meus retornos de hoje?";
   const question = "Por que vemos diferentes fases da Lua?";
   const explanation = "Vemos partes diferentes da metade iluminada da Lua";
-  await page.getByRole("button", { name: suggestion }).click();
+  await page.getByRole("button", { name: "Planejar retornos" }).click();
   await expect(page.getByLabel("Sua mensagem")).toHaveValue(suggestion);
   await page.getByLabel("Sua mensagem").fill(question);
   const pending = page.waitForResponse(response => new URL(response.url()).pathname === (poll ? endpoint + "/progressive" : json ? endpoint : endpoint + "/stream"));
@@ -50,6 +65,13 @@ test("abre o chat, recebe uma resposta, reabre e apaga o histórico em uma sess�
   await expect(page.locator(".saints-chat-messages")).toContainText(explanation);
   await expect(page.locator(".saints-chat-turn.assistant strong").last()).toHaveText("Fases da Lua");
   await expect(page.getByRole("button", { name: "Copiar resposta" })).toBeVisible();
+  if (!temporary) {
+    await page.getByRole("button", { name: "Útil", exact: true }).click();
+    await expect(page.getByText("Avaliação salva.")).toBeVisible();
+    await page.getByRole("button", { name: "Gerar outra resposta", exact: true }).click();
+    await expect(page.locator(".saints-chat-turn.assistant")).toHaveCount(2);
+    await expect(page.getByText("Resposta gravada no histórico.", { exact: true })).toBeVisible();
+  }
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
@@ -71,6 +93,7 @@ test("abre o chat, recebe uma resposta, reabre e apaga o histórico em uma sess�
   const savedConversation = history.getByRole("button", { name: question, exact: true });
   await savedConversation.click();
   await expect(page.locator(".saints-chat-messages")).toContainText(explanation);
+  if (!temporary) await expect(page.getByRole("button", { name: "Útil", exact: true }).first()).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Limpar conversa" }).click();
   await page.getByRole("button", { name: "Limpar e excluir" }).click();
   await expect(page.getByRole("heading", { name: "O que você quer resolver hoje?", exact: true })).toBeVisible();
