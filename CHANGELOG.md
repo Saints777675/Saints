@@ -1,5 +1,9 @@
 # Histórico de mudanças
 
+## 2026-12-04 · Planejamento da Saints Business Experience
+
+- Documentados o estado da plataforma, os achados, a arquitetura proposta e os critérios das subetapas 06.1–06.6.
+
 ## 2026-12-03 · Envio por teclado na Saints IA
 
 - Enter envia a mensagem na Saints IA. Shift+Enter insere uma quebra de linha, e a confirmação de caracteres em composição preserva o rascunho.
