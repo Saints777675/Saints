@@ -8,7 +8,8 @@ from contextlib import aclosing
 from uuid import UUID
 
 from .config import Settings
-from .contracts import ChatError, ChatInput, Preferences
+from .contracts import AssistantProfile, ChatError, ChatInput, Preferences
+from .personalization import PROMPT_VERSION, GenerationContext, relevant_memories
 from .provider import Provider
 from .store import Actor, ConversationStore
 
@@ -63,6 +64,11 @@ class Limits:
         self.active.add(user)
 
 
+def require_private_free(content: str):
+    if PRIVATE_INPUT.search(content):
+        raise ChatError("private_data", "Retire senhas, chaves, e-mails, documentos e telefones do texto.", 400)
+
+
 async def run_turn(
     data: ChatInput, actor: Actor, store: ConversationStore, settings: Settings,
     provider: Provider | None, limits: Limits,
@@ -71,8 +77,7 @@ async def run_turn(
         raise ChatError("unavailable", "A Saints IA está indisponível neste ambiente.")
     if len(data.message) > settings.ai_max_input_chars:
         raise ChatError("invalid", "Sua mensagem excede o limite de caracteres.", 400)
-    if PRIVATE_INPUT.search(data.message):
-        raise ChatError("private_data", "Retire senhas, chaves, e-mails, documentos e números de telefone da mensagem.", 400)
+    require_private_free(data.message)
 
     limits.claim(actor.id, data.request_id)
     started = time.monotonic()
@@ -83,10 +88,11 @@ async def run_turn(
         prefs = await store.preferences(initialize=True) if settings.ai_persistence_enabled else Preferences()
         conversation = data.conversation_id
         previous = []
+        project = None
         if conversation:
             if data.temporary or not settings.ai_persistence_enabled or not prefs.history_enabled:
                 raise ChatError("history_disabled", "Ative o histórico antes de continuar esta conversa.", 409)
-            await store.conversation(conversation)
+            project = (await store.conversation(conversation)).get("project_id")
             if prefs.memory_enabled and settings.ai_max_context_messages:
                 previous = await store.messages(conversation, settings.ai_max_context_messages)
         remaining = max(0, 12000 - len(data.message))
@@ -102,6 +108,14 @@ async def run_turn(
         if context and context[0]["role"] == "assistant":
             context.pop(0)
         context.append({"role": "user", "content": data.message})
+        profile = AssistantProfile()
+        memories: tuple[str, ...] = ()
+        if settings.ai_personalization_enabled and settings.ai_persistence_enabled and not data.temporary:
+            profile = await store.profile()
+            if profile.memory_enabled:
+                candidates = await store.memory_candidates(project)
+                memories = relevant_memories(data.message, [row["content"] for row in candidates
+                                             if not PRIVATE_INPUT.search(row["content"])])
 
         if settings.ai_persistence_enabled:
             reservation = await store.reserve(data.request_id)
@@ -121,7 +135,7 @@ async def run_turn(
         output: list[str] = []
         output_chars = 0
         async with asyncio.timeout(settings.ai_request_timeout_seconds):
-            stream = provider.stream(context, agenda)
+            stream = provider.stream(context, GenerationContext(profile, data.mode, data.effort, agenda, memories))
             async with aclosing(stream):
                 async for piece in stream:
                     input_tokens = max(input_tokens, piece.input_tokens)
@@ -164,6 +178,7 @@ async def run_turn(
     finally:
         limits.active.discard(actor.id)
         logger.info(
-            "model=%s status=%s input_tokens=%s output_tokens=%s elapsed_ms=%s",
-            settings.gemini_model, status, input_tokens, output_tokens, int((time.monotonic() - started) * 1000),
+            "model=%s prompt_version=%s status=%s input_tokens=%s output_tokens=%s elapsed_ms=%s",
+            settings.gemini_model, PROMPT_VERSION, status, input_tokens, output_tokens,
+            int((time.monotonic() - started) * 1000),
         )

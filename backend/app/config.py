@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     frontend_origin: str = "http://localhost:3000"
     saints_ai_gateway_secret: SecretStr | None = None
     ai_persistence_enabled: bool = False
+    ai_personalization_enabled: bool = False
     ai_max_input_chars: int = Field(default=8000, ge=100, le=8000)
     ai_max_output_tokens: int = Field(default=1024, ge=64, le=1024)
     ai_max_context_messages: int = Field(default=12, ge=0, le=12)
