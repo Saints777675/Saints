@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from .chat import Limits, require_private_free, run_turn
-from .config import Settings
+from .config import Settings, load_settings
 from .contracts import (
     AnswerFeedback,
     AssistantProfile,
@@ -41,7 +41,9 @@ async def get_actor(request: Request) -> Actor:
     settings = request.app.state.settings
     expected = settings.saints_ai_gateway_secret
     supplied = request.headers.get("x-saints-ai-gateway", "")
-    if not expected or not compare_digest(expected.get_secret_value().encode(), supplied.encode()):
+    if not expected or len(expected.get_secret_value()) < 32:
+        raise unauthorized()
+    if not compare_digest(expected.get_secret_value().encode(), supplied.encode()):
         raise unauthorized()
     if request.headers.get("x-saints-frontend-origin") != settings.frontend_origin:
         raise ChatError("forbidden", "A origem da Saints IA não foi autorizada.", 403)
@@ -107,7 +109,11 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
         ):
             result = response_error(request, ChatError("too_large", "A solicitação excede o tamanho permitido.", 413))
         else:
-            result = await call_next(request)
+            try:
+                result = await call_next(request)
+            except Exception:
+                logger.error("status=unexpected request_id=%s", request.state.request_id)
+                result = response_error(request, ChatError("unavailable", "A Saints IA está temporariamente indisponível."))
         result.headers["X-Request-Id"] = request.state.request_id
         result.headers["Cache-Control"] = "private, no-store"
         result.headers["X-Content-Type-Options"] = "nosniff"
@@ -121,11 +127,6 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, _error):
         return response_error(request, ChatError("invalid", "Confira os dados enviados.", 422))
-
-    @app.exception_handler(Exception)
-    async def unhandled(request: Request, _error):
-        logger.error("status=unexpected request_id=%s", request.state.request_id)
-        return response_error(request, ChatError("unavailable", "A Saints IA está temporariamente indisponível."))
 
     @app.get("/health")
     async def health():
@@ -283,4 +284,4 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
     return app
 
 
-app = create_app(Settings())
+app = create_app(load_settings())

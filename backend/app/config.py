@@ -1,15 +1,19 @@
+import base64
+import json
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, ValidationError, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 FREE_MODELS = {"gemini-3.1-flash-lite"}
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=Path(__file__).resolve().parents[1] / ".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True,
     )
 
     app_name: str = "Saints IA"
@@ -33,6 +37,18 @@ class Settings(BaseSettings):
     ai_global_requests_per_month: int = Field(default=1200, ge=1, le=15000)
     ai_max_concurrent: int = Field(default=2, ge=1, le=4)
 
+    @field_validator("gemini_api_key", "saints_ai_gateway_secret", "supabase_publishable_key")
+    @classmethod
+    def normalize_secret(cls, value: SecretStr | None, info: ValidationInfo) -> SecretStr | None:
+        raw = value.get_secret_value().strip() if value else ""
+        if not raw:
+            return None
+        if info.field_name == "gemini_api_key" and raw == "SUA_NOVA_CHAVE":
+            return None
+        if info.field_name == "supabase_publishable_key" and not is_publishable_key(raw):
+            raise ValueError("Use uma chave publicável ou anon do Supabase.")
+        return SecretStr(raw)
+
     @field_validator("gemini_model")
     @classmethod
     def known_free_model(cls, value: str) -> str:
@@ -42,13 +58,15 @@ class Settings(BaseSettings):
 
     @field_validator("supabase_url", "frontend_origin")
     @classmethod
-    def validate_origin(cls, value: str | None) -> str | None:
+    def validate_origin(cls, value: str | None, info: ValidationInfo) -> str | None:
         if not value:
+            if info.field_name == "frontend_origin":
+                raise ValueError("Configure a origem do frontend.")
             return None
         url = urlsplit(value)
         local = url.hostname in {"127.0.0.1", "localhost", "::1"}
         if (
-            not url.netloc or url.username or url.password or url.query or url.fragment
+            not url.hostname or url.username or url.password or url.query or url.fragment or url.port == 0
             or url.path not in {"", "/"} or (url.scheme != "https" and not (local and url.scheme == "http"))
         ):
             raise ValueError("Origem inválida")
@@ -61,3 +79,23 @@ class Settings(BaseSettings):
             and self.supabase_url and self.supabase_publishable_key
             and self.saints_ai_gateway_secret and len(self.saints_ai_gateway_secret.get_secret_value()) >= 32
         )
+
+
+def is_publishable_key(key: str) -> bool:
+    if re.fullmatch(r"sb_publishable_[\w-]+", key, flags=re.ASCII):
+        return True
+    if not re.fullmatch(r"[\w-]+\.[\w-]+\.[\w-]+", key, flags=re.ASCII):
+        return False
+    payload = key.split(".")[1]
+    try:
+        decoded = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    except (ValueError, UnicodeError):
+        return False
+    return isinstance(decoded, dict) and decoded.get("role") == "anon"
+
+
+def load_settings() -> Settings:
+    try:
+        return Settings()
+    except (ValidationError, OSError, ValueError):
+        raise RuntimeError("Configuração inválida. Revise o arquivo backend/.env usando backend/.env.example.") from None

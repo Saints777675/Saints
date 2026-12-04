@@ -39,3 +39,9 @@ Atualize este arquivo a cada marco, com os comandos executados, o último commit
 Para retomar, compare a branch com o último commit enviado, confira as migrations aplicadas segundo [homologação](../HOMOLOGACAO.md), use a [arquitetura](AI_ARCHITECTURE.md) e execute a [matriz de testes](AI_IMPLEMENTATION_REPORT.md). Os arquivos de ambiente são independentes por checkout.
 
 Commits de implementação local. `e0fad74` cobre backend e migrations. `4a79f39` cobre interface e integração Next.js. Use `git rev-parse HEAD` para identificar o commit que inclui os relatórios.
+
+## Ativação segura do Gemini
+
+A revisão usa o SDK oficial com destino HTTPS fixo e bloqueio de redirecionamentos. O backend rejeita chaves administrativas na configuração do Supabase e suprime detalhes internos nas falhas de inicialização e de rota. O teste de transporte faz a requisição HTTP pelo SDK com credencial e respostas fictícias, inclusive em erros de autenticação, cota e tempo limite. O teste real exige uma chave nova no `backend/.env`, de um projeto Free confirmado no Google AI Studio. Veja o [procedimento da Saints IA](../SAINTS_AI.md#configuração-local-no-windows).
+
+Em 3 de dezembro de 2026, o teste direto respondeu pelo adaptador real. A interface compilada também respondeu a uma pergunta fictícia sobre o Sistema Solar via Next.js e FastAPI, com Gemini real, Supabase Auth simulado e persistência remota desligada. A mesma rota retornou 401 antes do login. Esse resultado valida geração integrada, e o teste de navegador com uma conta Supabase real na prévia permanece como verificação independente.

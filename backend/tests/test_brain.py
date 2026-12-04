@@ -34,7 +34,7 @@ def settings(**overrides):
     return Settings(_env_file=None, **{
         "gemini_api_key": "fake-google-credential-for-test",
         "supabase_url": "https://database.example",
-        "supabase_publishable_key": "publishable-fixture",
+        "supabase_publishable_key": "sb_publishable_saints_test",
         "saints_ai_gateway_secret": GATEWAY,
         **overrides,
     })
@@ -209,6 +209,23 @@ def test_stream_limits_privacy_and_gateway():
         assert "limite temporário" in browser.post(path, headers=HEADERS, json=message()).text
         assert len(model.calls) == 1
         assert browser.get("/api/v1/ai/usage", headers=HEADERS).json()["data"]["minute"] == 1
+
+
+def test_unhandled_errors_do_not_log_or_return_exception_detail(caplog):
+    app = create_app(settings(), MockGemini())
+    unsafe_detail = "CONTEUDO_INTERNO_FICTICIO"
+
+    @app.get("/test-unhandled")
+    async def fail():
+        raise RuntimeError(unsafe_detail)
+
+    with TestClient(app) as browser:
+        result = browser.get("/test-unhandled")
+    assert result.status_code == 503
+    assert result.headers["cache-control"] == "private, no-store"
+    assert result.headers["x-request-id"] == result.json()["error"]["request_id"]
+    assert unsafe_detail not in result.text
+    assert unsafe_detail not in caplog.text
 
 
 def test_history_is_optional_isolated_and_delete_cascades_in_store():

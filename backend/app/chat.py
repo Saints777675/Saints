@@ -81,7 +81,7 @@ async def run_turn(
 
     limits.claim(actor.id, data.request_id)
     started = time.monotonic()
-    input_tokens = output_tokens = 0
+    input_tokens = output_tokens = thinking_tokens = 0
     status = "incomplete"
     try:
         yield "status", {"message": "Preparando a conversa…"}
@@ -140,6 +140,7 @@ async def run_turn(
                 async for piece in stream:
                     input_tokens = max(input_tokens, piece.input_tokens)
                     output_tokens = max(output_tokens, piece.output_tokens)
+                    thinking_tokens = max(thinking_tokens, piece.thinking_tokens)
                     if not piece.text:
                         continue
                     chunk = piece.text[:16000 - output_chars]
@@ -171,6 +172,7 @@ async def run_turn(
         status = "ok"
         yield "done", {"conversation_id": str(conversation) if conversation else None}
     except TimeoutError:
+        status = "timeout"
         raise ChatError("timeout", "A Saints IA demorou demais. Tente novamente.", 504) from None
     except ChatError as error:
         status = error.code
@@ -178,7 +180,7 @@ async def run_turn(
     finally:
         limits.active.discard(actor.id)
         logger.info(
-            "model=%s prompt_version=%s status=%s input_tokens=%s output_tokens=%s elapsed_ms=%s",
-            settings.gemini_model, PROMPT_VERSION, status, input_tokens, output_tokens,
+            "model=%s prompt_version=%s status=%s input_tokens=%s output_tokens=%s thinking_tokens=%s elapsed_ms=%s",
+            settings.gemini_model, PROMPT_VERSION, status, input_tokens, output_tokens, thinking_tokens,
             int((time.monotonic() - started) * 1000),
         )

@@ -1,10 +1,13 @@
 import asyncio
 import json
+import logging
 import random
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Protocol
 
+import httpx
 from google import genai
 from google.genai import errors, types
 
@@ -40,6 +43,7 @@ class Piece:
     text: str = ""
     input_tokens: int = 0
     output_tokens: int = 0
+    thinking_tokens: int = 0
 
 
 class Provider(Protocol):
@@ -47,15 +51,19 @@ class Provider(Protocol):
 
 
 class GeminiProvider:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None):
         if not settings.gemini_api_key or not settings.gemini_api_key.get_secret_value():
             raise ValueError("A credencial do Gemini está indisponível")
         self.settings = settings
+        logging.getLogger("google_genai").setLevel(logging.WARNING)
         self.client = genai.Client(
             api_key=settings.gemini_api_key.get_secret_value(), vertexai=False,
             http_options=types.HttpOptions(
+                base_url="https://generativelanguage.googleapis.com/",
+                api_version="v1beta",
                 timeout=int(settings.ai_request_timeout_seconds * 1000),
                 retry_options=types.HttpRetryOptions(attempts=1),
+                httpx_async_client=httpx.AsyncClient(follow_redirects=False, trust_env=False, transport=transport),
             ),
         ).aio
 
@@ -88,21 +96,27 @@ class GeminiProvider:
                         thinking_config=types.ThinkingConfig(thinking_level=effort, include_thoughts=False),
                     ),
                 )
-                async for chunk in chunks:
-                    text = chunk.text or ""
-                    produced = produced or bool(text)
-                    usage = chunk.usage_metadata
-                    yield Piece(
-                        text, (usage.prompt_token_count or 0) if usage else 0,
-                        (usage.candidates_token_count or 0) if usage else 0,
-                    )
+                async with aclosing(chunks):
+                    async for chunk in chunks:
+                        text = chunk.text or ""
+                        produced = produced or bool(text)
+                        usage = chunk.usage_metadata
+                        yield Piece(
+                            text, (usage.prompt_token_count or 0) if usage else 0,
+                            (usage.candidates_token_count or 0) if usage else 0,
+                            (usage.thoughts_token_count or 0) if usage else 0,
+                        )
                 return
+            except (TimeoutError, httpx.TimeoutException):
+                raise ChatError("timeout", "A Saints IA demorou demais. Tente novamente.", 504) from None
             except errors.APIError as error:
                 status = error.code
                 if status == 429:
                     raise ChatError("provider_quota", "O limite de respostas foi atingido. Tente novamente mais tarde.", 429) from None
                 if status in {400, 401, 403, 404}:
                     raise ChatError("provider_config", "A Saints IA está indisponível neste ambiente.") from None
+                if status == 408 or status == 504 and (attempt or produced):
+                    raise ChatError("timeout", "A Saints IA demorou demais. Tente novamente.", 504) from None
                 if attempt or produced or status not in {500, 502, 503, 504}:
                     raise ChatError("provider_unavailable", "A Saints IA está temporariamente indisponível.") from None
                 await asyncio.sleep(0.4 * (2 ** attempt) + random.uniform(0, 0.25))  # nosec B311

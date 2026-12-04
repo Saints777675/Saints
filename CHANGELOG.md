@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-03 · Ativação do Gemini em projeto Free
+
+- O cliente oficial usa o destino HTTPS do Gemini e rejeita redirecionamentos. O backend aceita somente chaves publicáveis ou anon na configuração do Supabase.
+- Falhas de configuração e de rota usam mensagens genéricas, e as métricas passaram a registrar tokens de raciocínio quando fornecidos.
+- Adicionado um teste manual de geração com entrada fictícia e documentação para instalar a chave exclusivamente no backend.
+
 ## 2026-12-03 · Interface e personalização da Saints IA
 
 - A área autenticada da IA ganhou navegação lateral, caixa de mensagem central e atalhos compactos, com a identidade cromada da Saints. A base de ajuda autenticada usa a mesma interface quando o provedor externo está desativado.
