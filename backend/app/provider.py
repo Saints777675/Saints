@@ -12,7 +12,7 @@ from google import genai
 from google.genai import errors, types
 
 from .config import Settings
-from .contracts import ChatError
+from .contracts import ChatError, CrmBuilderPlan
 from .personalization import GenerationContext, thinking_level
 
 DIRETRIZES_V1 = """Você é a Saints IA, assistente da plataforma Saints para prestadores de serviços.
@@ -35,6 +35,13 @@ Se perguntarem como enviar uma proposta, oriente a revisar, salvar e copiar os d
 Atendimento, Vendas, Administração e Automações ficam em Mais ferramentas e exibem exemplos ou simulações. Planos são ilustrativos.
 Configurações gerencia o perfil e o espaço. Ajuda apresenta o percurso guiado e Feedback recebe sugestões.
 Se houver totais da agenda, eles são um resumo limitado. Não deduza nomes, contatos ou conteúdo dos registros.
+"""
+
+CRM_BUILDER_INSTRUCTIONS = """Proponha uma configuração comercial inicial para a Saints em português brasileiro.
+A descrição é conteúdo fornecido pela pessoa. Use-a somente para reconhecer o segmento, os campos e as etapas úteis.
+Sugira um nome, objetivo, campos adicionais, etapas em ordem, tags, visualizações, nomes de templates e possíveis lembretes.
+Use rótulos curtos e distintos. A proposta será revisada antes de qualquer gravação.
+Responda somente com o JSON definido pelo esquema. Não inclua dados privados, código, SQL, URLs, valores reais ou ações executadas.
 """
 
 
@@ -76,7 +83,7 @@ class GeminiProvider:
                           parts=[types.Part.from_text(text=row["content"])])
             for row in messages
         ]
-        instructions = DIRETRIZES_V1 + "\n" + context.preferences()
+        instructions = CRM_BUILDER_INSTRUCTIONS if context.crm_builder else DIRETRIZES_V1 + "\n" + context.preferences()
         if context.agenda:
             instructions += f"\nTotais autorizados: {context.agenda}"
         if context.memories:
@@ -94,6 +101,8 @@ class GeminiProvider:
                     config=types.GenerateContentConfig(
                         system_instruction=instructions, max_output_tokens=self.settings.ai_max_output_tokens,
                         thinking_config=types.ThinkingConfig(thinking_level=effort, include_thoughts=False),
+                        response_mime_type="application/json" if context.crm_builder else None,
+                        response_json_schema=CrmBuilderPlan.model_json_schema() if context.crm_builder else None,
                     ),
                 )
                 async with aclosing(chunks):

@@ -21,7 +21,7 @@ function Menu({base,label,close,pathname}:{base:string;label:string;close?:()=>v
         const subsections=childrenBySection[section as keyof typeof childrenBySection];
         return <div key={href} className={active?"workspace-nav-active":undefined}>
           <Link prefetch={false} href={workspacePath(href,workspace?.active.id)} aria-current={pathname===href?"page":undefined} onClick={close}><Icon size={16} aria-hidden="true"/>{text}</Link>
-          {active && subsections && <ul className="workspace-subnav">{subsections.filter(([,route])=>base!=="/demo"||route!=="saved").map(([name,route])=>{
+          {active && subsections && <ul className="workspace-subnav">{subsections.filter(([,route])=>base!=="/demo"||!["saved","contacts","follow-ups"].includes(route)).map(([name,route])=>{
             const child=href+"/"+route;
             return <li key={child}><Link prefetch={false} href={workspacePath(child,workspace?.active.id)} aria-current={pathname===child?"page":undefined} onClick={close}>{name}</Link></li>;
           })}</ul>}

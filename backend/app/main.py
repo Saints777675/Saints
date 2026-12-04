@@ -20,10 +20,12 @@ from .contracts import (
     ChatInput,
     ConversationEdit,
     ConversationInput,
+    CrmBuilderInput,
     MemoryEdit,
     MemoryInput,
     Preferences,
 )
+from .crm_builder import generate_crm_plan
 from .progress import ProgressiveTurns
 from .provider import GeminiProvider, Provider
 from .store import Actor, ConversationStore, SupabaseAuth, unauthorized
@@ -248,6 +250,11 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
             elif event == "done":
                 complete = payload
         return {"data": {"answer": "".join(output), **complete}}
+
+    @app.post("/api/v1/ai/crm-builder")
+    async def crm_builder(data: CrmBuilderInput, request: Request, actor: Authenticated, store: Store):
+        plan = await generate_crm_plan(data, actor, store, settings, request.app.state.provider, request.app.state.limits)
+        return {"data": plan}
 
     @app.post("/api/v1/ai/chat/stream")
     async def chat_stream(data: ChatInput, request: Request, actor: Authenticated, store: Store):

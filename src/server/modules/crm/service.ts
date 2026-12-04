@@ -81,6 +81,7 @@ export async function deleteCrm(organizationId:string, crmId:string, input:unkno
   const {revision} = parse(update.pick({revision:true}),input);
   const {data,error} = await client.from("crm_configurations").delete()
     .eq("organization_id",id).eq("id",recordId).eq("revision",revision).select("id").maybeSingle();
+  if (error?.code==="23514") throw new ApiError("conflict");
   checkDatabase(error);
   if (!data) throw new ApiError("conflict");
   return {id:recordId};

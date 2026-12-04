@@ -58,13 +58,17 @@ export async function listFollowUps(organization?:string) {
   const results = await Promise.all(organizations.map(async org => {
     const {client} = await organizationAccess(org.id,"read");
     const today = workspaceDate(org.timeZone);
-    const scoped = () => client.from("crm_opportunities").select(columns).eq("organization_id",org.id).eq("outcome","open");
-    const queries = [
-      scoped().lt("next_contact",today), scoped().eq("next_contact",today),
-      scoped().gt("next_contact",today).lte("next_contact",addCalendarDays(today,7)),
-      scoped().is("next_contact",null),
-    ];
-    const groups = await Promise.all(queries.map(query => query.order("next_contact").order("id").limit(20)));
+    function groupsFor(includeArchiveFilter:boolean) {
+      const scoped=()=>{
+        const query=client.from("crm_opportunities").select(columns).eq("organization_id",org.id).eq("outcome","open");
+        return includeArchiveFilter?query.is("archived_at",null):query;
+      };
+      const queries=[scoped().lt("next_contact",today),scoped().eq("next_contact",today),
+        scoped().gt("next_contact",today).lte("next_contact",addCalendarDays(today,7)),scoped().is("next_contact",null)];
+      return Promise.all(queries.map(query=>query.order("next_contact").order("id").limit(20)));
+    }
+    const current=await groupsFor(true);
+    const groups=current.some(group=>group.error?.code==="42703"||group.error?.code==="PGRST204")?await groupsFor(false):current;
     const items = groups.flatMap(group => {
       if(group.error) throw new ApiError("unavailable");
       return row.array().parse(group.data).map(item => ({...item,today,workspace:org.name,writable:org.role!=="viewer"}));

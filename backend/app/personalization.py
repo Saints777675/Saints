@@ -32,6 +32,7 @@ class GenerationContext:
     effort: ResponseEffort = "auto"
     agenda: str | None = None
     memories: tuple[str, ...] = ()
+    crm_builder: bool = False
 
     def preferences(self) -> str:
         language = ""

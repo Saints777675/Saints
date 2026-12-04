@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-04 · Ecossistema comercial 06.2
+
+- Organiza leads, empresas, contatos e negociações em funis configuráveis com Kanban, tabela, lista, filtros, visualizações salvas e ações em lote.
+- Importa e exporta CSV, registra origem e presença digital, explica a pontuação de leads e reúne retornos, respostas e histórico no workspace.
+- Gera documentos versionados com PDF e registra a aprovação de uma proposta, fechando a negociação e vinculando o cliente de forma transacional.
+- Acrescenta um Builder de CRM com revisão e confirmação, ferramentas comerciais da Saints IA e proteção do histórico e dos vínculos do CRM.
+
 ## 2026-12-04 · Fundação da experiência 06.1
 
 - Saints Command reúne rotas autorizadas, busca de pedidos, contatos dos pedidos, modelos e propostas, atalhos de teclado, favoritos e recentes.

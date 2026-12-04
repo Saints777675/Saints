@@ -1,5 +1,7 @@
 # Skills utilizadas nas etapas 01–05
 
+A [Etapa comercial 06.2](stages/STAGE_06_02_REPORT.md#skills-e-subagentes) registra as skills e a divisão de trabalho que foram utilizadas.
+
 | Skill | Origem e versão | Etapas e evidência | Dependências |
 | --- | --- | --- | --- |
 | `saints-architecture` | Repositório, `.agents/skills/saints-architecture/SKILL.md` | 01 a 05. Inventário, revisão dos limites entre Next.js, FastAPI e Supabase e reaproveitamento do contrato existente. | Documentação de arquitetura e Git. |

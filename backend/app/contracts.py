@@ -71,6 +71,27 @@ class ChatInput(Input):
     agenda: AgendaSummary | None = None
 
 
+class CrmBuilderInput(Input):
+    request_id: UUID
+    description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=400)]
+    acknowledge_privacy: Literal[True]
+
+
+CrmLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class CrmBuilderPlan(Input):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
+    segment: CrmLabel
+    goal: Annotated[str, StringConstraints(strip_whitespace=True, max_length=140)]
+    fields: list[CrmLabel] = Field(min_length=1, max_length=8)
+    stages: list[CrmLabel] = Field(min_length=1, max_length=8)
+    tags: list[CrmLabel] = Field(max_length=8)
+    views: list[Literal["Kanban", "Tabela", "Lista"]] = Field(min_length=1, max_length=3)
+    templates: list[CrmLabel] = Field(min_length=1, max_length=6)
+    automations: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]] = Field(max_length=4)
+
+
 class ChatError(Exception):
     def __init__(self, code: str, message: str, status: int = 503):
         super().__init__(message)

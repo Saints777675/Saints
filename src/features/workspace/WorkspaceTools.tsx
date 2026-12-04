@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Bell, PanelLeft, Plus, Search, Star, X } from "lucide-react";
 import { Button } from "@/components/ui/controls";
 import { BudgetStart } from "@/features/crm/BudgetStart";
-import { commandModules, commands, defaultPreferences, moduleTitle, moduleUrl, opportunityUrl, searchKinds, searchLabels, workspacePath,
+import { commandModules, commands, defaultPreferences, moduleTitle, moduleUrl, opportunityUrl, searchKinds, searchLabels, searchRecordUrl, workspacePath,
   type CommandModule, type NotificationItem, type PreferenceRecord, type SearchItem, type SearchKind, type WorkspaceChoice,
   type WorkspacePreferences } from "./command-catalog";
 
@@ -188,7 +188,7 @@ function CommandPalette({org,preferences,close,recordRecent}:{org:WorkspaceChoic
 
   const normalize = (value:string)=>value.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
   const found = commands.filter(command=>kind==="all" && (command.permission==="read"||org.role!=="viewer") && normalize(command.description).includes(normalize(query)));
-  const searchLabel = query.length<2 ? "Busque pelo nome de um orçamento, contato, modelo ou proposta." : "";
+  const searchLabel = query.length<2 ? "Busque pelo nome de um orçamento, lead, contato ou documento." : "";
   return <div className="workspace-command" onKeyDown={navigate}>
     <label className="sr-only" htmlFor="workspace-query">Buscar comandos e registros</label>
     <input id="workspace-query" type="search" className="sa-input" value={input} maxLength={80} placeholder="Buscar no espaço…"
@@ -203,15 +203,15 @@ function CommandPalette({org,preferences,close,recordRecent}:{org:WorkspaceChoic
     {searchLabel&&<p>{searchLabel}</p>}
     {!query && ([['Favoritos',preferences.favorites],['Recentes',preferences.recent]] as const).map(([label,items])=>items.length>0&&<section key={label} aria-label={label}><h3>{label}</h3>
       {items.map(module=><Link data-command-option key={module} href={workspacePath(moduleUrl(module),org.id)} prefetch={false} onClick={()=>{recordRecent(module);close();}}>{moduleTitle(module)}</Link>)}</section>)}
-    {found.length>0 && <section aria-label="Comandos"><h3>Comandos</h3>{found.map(command=>command.permission==="write"?
+    {found.length>0 && <section aria-label="Comandos"><h3>Comandos</h3>{found.map(command=>command.id==="create-budget"?
       <div className="workspace-command-create" key={command.id}><BudgetStart organization={org.id}/></div>:
-      <Link data-command-option key={command.id} href={workspacePath(command.href,org.id)} prefetch={false} onClick={()=>{recordRecent(command.id);close();}}>{command.description}</Link>)}</section>}
+      <Link data-command-option key={command.id} href={workspacePath(command.href,org.id)} prefetch={false} onClick={()=>{recordRecent(command.id==="create-lead"?"sales":command.id);close();}}>{command.description}</Link>)}</section>}
     {query.length>=2 && <section aria-label="Resultados do workspace" aria-busy={!current}>
       <h3>Registros</h3>
       <p role="status">{current?.error ?? (!current ? "Buscando…" : current.data?.items.length===0 ? "Nenhum registro encontrado." : "")}</p>
       {current?.data?.items.map(item=><Link data-command-option key={`${item.kind}:${item.resource_id}`} prefetch={false}
-        href={opportunityUrl(org.id,item.model_id,item.kind==="model"?undefined:item.resource_id,item.kind==="offer")}
-        onClick={()=>{recordRecent("crm");close();}}>{item.title}<small>{searchLabels[item.kind]}</small></Link>)}
+        href={searchRecordUrl(org.id,item)}
+        onClick={()=>{recordRecent(item.model_id?"crm":"sales");close();}}>{item.title}<small>{searchLabels[item.kind]}</small></Link>)}
       {(page>0||current?.data?.hasMore)&&<div className="sa-actions">
         {page>0&&<Button variant="secondary" onClick={()=>setPage(page-1)}>Página anterior</Button>}
         {current?.data?.hasMore&&<Button variant="secondary" onClick={()=>setPage(page+1)}>Próxima página</Button>}
@@ -224,14 +224,15 @@ function WorkspaceNotifications({org,muted,close}:{org:string;muted:boolean;clos
   const [filter,setFilter] = useState("all");
   const [page,setPage] = useState(0);
   const [refresh,setRefresh] = useState(0);
-  const [items,setItems] = useState<Page<NotificationItem>|null>(null);
+  type Notifications = Page<NotificationItem>&{reminders?:{id:string;name:string;next_contact:string}[]};
+  const [items,setItems] = useState<Notifications|null>(null);
   const [issue,setIssue] = useState("");
   const [busy,setBusy] = useState(false);
 
   useEffect(()=>{
     if (muted) return;
     const abort = new AbortController();
-    request<Page<NotificationItem>>(org,new URLSearchParams({notifications:filter,page:String(page)}),{signal:abort.signal})
+    request<Notifications>(org,new URLSearchParams({notifications:filter,page:String(page)}),{signal:abort.signal})
       .then(result=>{if(!abort.signal.aborted)setItems(result);}).catch(()=>{if(!abort.signal.aborted)setIssue("As notificações estão indisponíveis.");});
     return ()=>abort.abort();
   },[org,filter,page,refresh,muted]);
@@ -256,6 +257,7 @@ function WorkspaceNotifications({org,muted,close}:{org:string;muted:boolean;clos
       </Link>
       {!item.read_at&&<Button variant="secondary" disabled={busy} onClick={()=>void mark(item.event_id)}>Marcar como lida</Button>}
     </div>)}
+    {Boolean(items?.reminders?.length)&&<section aria-label="Retornos pendentes de leads"><h3>Seus retornos pendentes</h3>{items?.reminders?.map(reminder=><Link key={reminder.id} prefetch={false} href={searchRecordUrl(org,{kind:"lead",resource_id:reminder.id,model_id:null,title:reminder.name})} onClick={close}>{reminder.name}<small>{reminder.next_contact.split("-").reverse().join("/")}</small></Link>)}</section>}
     <div className="sa-actions">
       {page>0&&<Button variant="secondary" onClick={()=>{setItems(null);setPage(page-1);}}>Página anterior</Button>}
       {items?.hasMore&&<Button variant="secondary" onClick={()=>{setItems(null);setPage(page+1);}}>Próxima página</Button>}

@@ -5,6 +5,7 @@ import { loadIdentity } from "@/lib/auth";
 import { ApiError, checkOrigin, parse, readJson, respond } from "@/server/core/api";
 import { listFollowUps } from "@/server/modules/crm/opportunities";
 import { followUpGroup } from "@/features/crm/follow-ups";
+import type { organizationAccess } from "@/server/modules/organizations/access";
 
 function configuration() {
   const site = siteOrigin();
@@ -28,6 +29,27 @@ function configuration() {
 }
 
 export const geminiTransport = () => configuration()?.transport;
+
+export async function requestCrmBuilder(access: Awaited<ReturnType<typeof organizationAccess>>, description: string): Promise<unknown> {
+  const config = configuration();
+  if (!config) return;
+  const { data: { session } } = await access.client.auth.getSession();
+  if (!session || session.user.id !== access.userId) throw new ApiError("unauthenticated");
+  const response = await fetch(new URL("/api/v1/ai/crm-builder", config.origin), {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + session.access_token,
+      "X-Saints-AI-Gateway": config.secret,
+      "X-Saints-Frontend-Origin": config.site,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ description, request_id: crypto.randomUUID(), acknowledge_privacy: true }),
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(65000),
+  });
+  if (!response.ok) return;
+  const { data } = await response.json();
+  return data;
+}
 
 const chatInput = z.strictObject({
   message: z.string().trim().min(1).max(8000),
