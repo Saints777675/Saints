@@ -59,7 +59,7 @@ class Limits:
             or sum(moment > now - DAY_SECONDS for moment, _, _ in self.events) >= self.settings.ai_global_requests_per_day
             or sum(moment > now - 60 for moment, _, _ in self.events) >= self.settings.ai_global_requests_per_minute
         ):
-            raise ChatError("limit", "O limite temporário da Saints IA foi atingido. Tente mais tarde.", 429)
+            raise ChatError("limit", "Você atingiu o limite de uso da Saints IA. Tente mais tarde.", 429)
         self.events.append((now, user, key))
         self.active.add(user)
 

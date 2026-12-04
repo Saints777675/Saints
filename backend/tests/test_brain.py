@@ -206,7 +206,7 @@ def test_stream_limits_privacy_and_gateway():
         assert result.headers["cache-control"] == "private, no-store"
         assert "event: done" in result.text and "Orçamentos." in result.text
         assert "duplicate" in browser.post(path, headers=HEADERS, json=data).text
-        assert "limite temporário" in browser.post(path, headers=HEADERS, json=message()).text
+        assert "limite de uso da Saints IA" in browser.post(path, headers=HEADERS, json=message()).text
         assert len(model.calls) == 1
         assert browser.get("/api/v1/ai/usage", headers=HEADERS).json()["data"]["minute"] == 1
 

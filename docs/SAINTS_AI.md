@@ -4,6 +4,8 @@
 
 O FastAPI também limita solicitações nos últimos 30 dias. Os valores padrão são 300 por conta e 1.200 por processo, configuráveis no arquivo de ambiente do backend. As janelas em memória se reiniciam com o processo. A reserva SQL atual cobre minuto e dia por conta quando a persistência está ligada. Uma cota mensal compartilhada entre processos e persistente ainda depende de medição e armazenamento comuns.
 
+A prévia pública usa os limites padrão do backend. O acesso à geração continua restrito a contas autenticadas e sujeito à franquia do projeto no provedor.
+
 `src/` mantém o Next.js, as rotas do produto e a interface da Saints. `backend/app/` reúne configuração, autenticação, conversas, cotas e o adaptador Gemini em FastAPI. A interface usa `/app/assistant` e acessa só a rota de mesma origem `/api/v1/assistant/gemini/*`. Ela encaminha o JWT validado pelo Next.js para o serviço de loopback. O FastAPI valida a assinatura pelo SDK do Supabase, usa JWKS quando aplicável e confere emissor, audiência, papel e expiração.
 
 O provedor de IA recebe texto e devolve blocos de resposta. Pedidos sobre retorno, orçamento ou negociação podem abrir o painel **Ações da Saints**. Ali, a pessoa seleciona o registro, revisa a ação e confirma a gravação pelos controles do CRM. A aplicação valida o papel na organização e a revisão do orçamento. As propostas usam o editor existente e os dados dos controles não são enviados ao provedor.

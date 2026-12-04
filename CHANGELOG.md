@@ -5,6 +5,7 @@
 - Enter envia a mensagem na Saints IA. Shift+Enter insere uma quebra de linha, e a confirmação de caracteres em composição preserva o rascunho.
 - A tela inicial do chat deixa de mostrar os atalhos de agenda, orçamentos e ajuda abaixo das sugestões e os dois avisos abaixo de Novo chat.
 - O seletor Assistência fica ao lado de Esforço na caixa de mensagem.
+- A prévia pública passa a usar os limites padrão da Saints IA. A mensagem de cota informa quando o limite de uso é atingido.
 
 ## 2026-12-03 · Ativação do Gemini em projeto Free
 
