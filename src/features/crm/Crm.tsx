@@ -5,6 +5,7 @@ import { Button,Field } from "@/components/ui/controls";
 import { configuration,initial,suggestion,templates,type Configuration } from "./templates";
 import { sampleDeals as samples,type DemoDeal as Deal } from "./samples";
 import { setDemoSession, useDemoSession } from "./demo-session";
+import { workspacePath } from "@/features/workspace/command-catalog";
 type Organization={id:string;name:string;role:string};
 export function Crm({organizations=[],view,demo=false}:{organizations?:Organization[];view?:"new"|"templates";demo?:boolean}={}){
  const {model:active,deals}=useDemoSession();
@@ -72,7 +73,7 @@ export function Crm({organizations=[],view,demo=false}:{organizations?:Organizat
  <p>{demo?"Explore os pedidos de exemplo e simule um cadastro neste navegador.":"Personalize o modelo que organiza seus clientes, pedidos de orçamento e etapas."}</p>
  <p role="status">{message}</p>
  {savedHref&&<div className="sa-links"><Link href={savedHref} prefetch={false}>Abrir modelo salvo</Link></div>}
- {organizations.length>0 && <div className="sa-links"><Link href="/app/crm/saved" prefetch={false}>Modelos salvos</Link></div>}
+ {organizations.length>0 && <div className="sa-links"><Link href={workspacePath("/app/crm/saved",destination||organizations[0]?.id)} prefetch={false}>Modelos salvos</Link></div>}
  <details className="sa-card" open={view==="new"||view==="templates"?true:undefined}><summary>Criar CRM por template</summary>
  <form className="sa-form" onSubmit={preview}>
   <Field name="name" label="Nome do CRM" help="" required maxLength={80}/>

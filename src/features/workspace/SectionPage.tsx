@@ -12,13 +12,13 @@ const sections={automations:Automations,support:Support,sales:Sales,administrati
 export function SectionPage({section,demo,view,organization,page,opportunity,start}:{section:string;demo:boolean;view?:string;organization?:string;page?:string;opportunity?:string;start?:boolean}){
  if(!section || !tools.some(([,key])=>key===section)) notFound();
  if(section==="crm"){
-   if((demo&&view===undefined)||view==="new"||view==="templates")return <CrmEntry demo={demo} view={view}/>;
+   if((demo&&view===undefined)||view==="new"||view==="templates")return <CrmEntry demo={demo} view={view} organization={organization}/>;
    if(demo)notFound();
    return <SavedCrm organization={organization} record={view==="saved"?undefined:view} page={page} opportunity={opportunity} start={start} catalog={view===undefined}/>;
  }
  if(section==="settings"){
    if(view&&!["profile","workspace","security","privacy","appearance"].includes(view))notFound();
-   return <Settings demo={demo} view={view}/>;
+   return <Settings demo={demo} view={view} organization={organization}/>;
  }
  if(section==="plans"){
    if(view&&view!=="compare")notFound();

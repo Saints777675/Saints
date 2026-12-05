@@ -18,6 +18,7 @@ class BrowserModel:
 app = create_app(settings(
     supabase_url="http://127.0.0.1:3182", frontend_origin="http://127.0.0.1:3183",
     saints_ai_gateway_secret=GATEWAY, ai_persistence_enabled=os.getenv("SAINTS_AI_TEST_TEMPORARY") != "1",
+    ai_personalization_enabled=True,
 ), BrowserModel())
 histories: dict[UUID, MemoryHistory] = {}
 

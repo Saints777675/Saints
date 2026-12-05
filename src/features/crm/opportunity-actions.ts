@@ -28,7 +28,7 @@ export async function submitOpportunity(organization:string, crm:string, id:stri
     const saved=await saveOpportunity(organization,crm,{
       title:form.get("title"), contact:form.get("contact"), stage:form.get("stage"),
       next_contact:form.get("next_contact") || null,
-    },id && revision ? {id,revision} : undefined);
+    },id && revision ? {id,revision} : undefined, !id && typeof form.get("creation_request")==="string" ? String(form.get("creation_request")) : undefined);
     savedId=saved.id;
   } catch(error) {
     if(error instanceof ApiError) {

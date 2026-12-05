@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { crmPage,getCrm,listCrm } from "@/server/modules/crm/service";
 import { listOrganizations } from "@/server/modules/organizations/access";
+import { currentWorkspace, workspaceExperience } from "@/server/modules/organizations/experience";
+import { workspacePath } from "@/features/workspace/command-catalog";
 import { ApiError } from "@/server/core/api";
 import { SavedModel } from "./SavedModel";
 import type { CrmPart } from "./saved-navigation";
@@ -20,7 +22,7 @@ export async function SavedCrm({organization,record,part,page,opportunity,start,
   let organizations:Awaited<ReturnType<typeof listOrganizations>>;
   try {organizations=await listOrganizations();}
   catch {return unavailable;}
-  const context=organization?organizations.find(item=>item.id===organization):organizations.find(item=>item.role==="owner")??organizations[0];
+  const context=await currentWorkspace(organization,organizations).catch(()=>undefined);
   if(!context) notFound();
 
   if(record){
@@ -32,14 +34,15 @@ export async function SavedCrm({organization,record,part,page,opportunity,start,
     if(!model) notFound();
     const selected=z.uuid().safeParse(opportunity).data;
     const board=!part || part==="pipeline";
-    const [opportunities,history,saved]=await Promise.all([
+    const [opportunities,history,saved,creationRequest]=await Promise.all([
       board||part==="contacts"?listOpportunities(context.id,record,selected).catch(()=>null):undefined,
       board?modelWorkflow(context.id,record,selected).catch(()=>null):undefined,
       board&&selected?openOffer({org:context.id,model:record,opportunity:selected}).catch(()=>undefined):undefined,
+      board&&context.role!=="viewer"?workspaceExperience(context.id,new URLSearchParams()).then(()=>crypto.randomUUID()).catch(()=>undefined):undefined,
     ]);
     const contacts=opportunities?.map(item=>item.contact);
     return <SavedModel organization={context} model={model} part={part} contacts={part==="contacts"?contacts:undefined}>
-      {opportunities===null?unavailable:board&&opportunities&&<OpportunityBoard organization={context.id} crm={record} stages={model.configuration.stages} items={opportunities.map(item=>({...item,request:crypto.randomUUID()}))} selected={selected} writable={context.role!=="viewer"} history={history??null} savedOffer={saved?.offer} timeZone={context.timeZone} start={start}/>}
+      {opportunities===null?unavailable:board&&opportunities&&<OpportunityBoard organization={context.id} crm={record} stages={model.configuration.stages} items={opportunities.map(item=>({...item,request:crypto.randomUUID()}))} selected={selected} writable={context.role!=="viewer"} history={history??null} savedOffer={saved?.offer} timeZone={context.timeZone} start={start} creationRequest={creationRequest}/>}
     </SavedModel>;
   }
   const current=crmPage.safeParse(page);
@@ -58,15 +61,11 @@ export async function SavedCrm({organization,record,part,page,opportunity,start,
       {current.data>1&&<Link prefetch={false} href={pageUrl(current.data-1)}>Página anterior</Link>}
       {hasMore&&<Link prefetch={false} href={pageUrl(current.data+1)}>Próxima página</Link>}
     </nav>}
-    {context.role!=="viewer"&&<div className="sa-links"><Link prefetch={false} href="/app/crm/new">Criar modelo personalizado</Link></div>}
+    {context.role!=="viewer"&&<div className="sa-links"><Link prefetch={false} href={workspacePath("/app/crm/new",context.id)}>Criar modelo personalizado</Link></div>}
   </>;
   const outcomes={open:"Aberto",won:"Ganho",lost:"Perdido"};
   return <><h1>{catalog?"Orçamentos":"Modelos salvos"}</h1><p>{catalog?"Acompanhe seus pedidos, clientes e retornos.":"Cada modelo organiza os pedidos e as etapas de um espaço."}</p>
     {context.role!=="viewer"&&<div className="sa-card"><BudgetStart organization={context.id}/></div>}
-    {organizations.length>1&&<form method="get" className="sa-form"><label>Seu espaço<select name="organization" defaultValue={context.id}>
-      {organizations.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <button type="submit" className="button secondary">Ver espaço</button>
-    </form>}
     {catalog&&<section className="sa-card" aria-labelledby="recent-budgets">
       <h2 id="recent-budgets">Pedidos recentes</h2>
       {recent===null?<p role="status">A lista de pedidos ficou indisponível. Atualize a página para tentar novamente.</p>:
@@ -77,7 +76,7 @@ export async function SavedCrm({organization,record,part,page,opportunity,start,
     </section>}
     {catalog?<details className="sa-card" open={current.data>1||undefined}><summary>Modelos e etapas</summary>{modelsSection}</details>:<div className="sa-card">{modelsSection}</div>}
     <div className="sa-links">
-      {!catalog&&<Link prefetch={false} href="/app/crm">Voltar a Orçamentos</Link>}
+      {!catalog&&<Link prefetch={false} href={workspacePath("/app/crm",context.id)}>Voltar a Orçamentos</Link>}
       {internalDemoEnabled()&&<Link prefetch={false} href="/demo/crm">Explorar com dados fictícios</Link>}</div>
   </>;
 }

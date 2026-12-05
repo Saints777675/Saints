@@ -9,7 +9,7 @@ export const childrenBySection={
   crm:[["Criar modelo","new"],["Templates","templates"],["Modelos salvos","saved"]],
   automations:[["Nova automação","new"],["Templates","templates"],["Histórico","history"]],
   support:[["Caixa de entrada","inbox"],["Conversas","conversations"],["Indicadores","analytics"]],
-  sales:[["Leads","leads"],["Oportunidades","opportunities"],["Propostas","proposals"],["Atividades","activities"]],
+  sales:[["Leads","leads"],["Negociações","opportunities"],["Propostas","proposals"],["Clientes e contatos","contacts"],["Retornos comerciais","follow-ups"],["Atividades","activities"]],
   administration:[["Tarefas","tasks"],["Documentos","documents"],["Solicitações","requests"],["Processos","processes"]],
   plans:[["Comparar planos","compare"]],
   settings:[["Perfil","profile"],["Seu espaço","workspace"],["Segurança","security"],["Privacidade","privacy"],["Aparência","appearance"]],

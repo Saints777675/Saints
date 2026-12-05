@@ -42,6 +42,7 @@ test("rotas privadas exigem sessão e cadastro apresenta PF/PJ",async({page,requ
  expect(response.headers()["cache-control"]).toContain("no-store");
  await page.getByRole("link",{name:"Criar conta"}).click();
  await expect(page.getByLabel("Nome completo")).toBeVisible();
+ await page.getByText("Tipo de conta e dados da empresa",{exact:true}).click();
  await page.getByLabel("Tipo de conta").selectOption("PJ");
  await expect(page.getByLabel("Nome do responsável")).toBeVisible();
  await expect(page.getByLabel("CNPJ (opcional)")).toBeVisible();

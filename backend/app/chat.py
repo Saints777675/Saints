@@ -8,11 +8,14 @@ from contextlib import aclosing
 from uuid import UUID
 
 from .config import Settings
-from .contracts import ChatError, ChatInput, Preferences
+from .contracts import AssistantProfile, ChatError, ChatInput, Preferences
+from .personalization import PROMPT_VERSION, GenerationContext, relevant_memories
 from .provider import Provider
 from .store import Actor, ConversationStore
 
 logger = logging.getLogger("uvicorn.error.saints.ai")
+DAY_SECONDS = 86400
+MONTH_SECONDS = 30 * DAY_SECONDS
 PRIVATE_INPUT = re.compile(
     r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\d[ .()/+-]*){8,}|"
     r"(?:AIza[\w-]{20,}|AQ\.[\w-]{20,}|(?:sk|sb_secret)-[\w-]{18,}|"
@@ -30,14 +33,16 @@ class Limits:
 
     def usage(self, user: UUID) -> dict:
         now = time.monotonic()
-        while self.events and self.events[0][0] <= now - 86400:
+        while self.events and self.events[0][0] <= now - MONTH_SECONDS:
             self.events.popleft()
-        own = [(moment, key) for moment, actor, key in self.events if actor == user]
+        own = [moment for moment, actor, _ in self.events if actor == user]
         return {
-            "minute": sum(moment > now - 60 for moment, _ in own),
-            "day": len(own),
+            "minute": sum(moment > now - 60 for moment in own),
+            "day": sum(moment > now - DAY_SECONDS for moment in own),
+            "month": len(own),
             "minute_limit": self.settings.ai_max_requests_per_minute,
             "day_limit": self.settings.ai_max_requests_per_day,
+            "month_limit": self.settings.ai_max_requests_per_month,
         }
 
     def claim(self, user: UUID, key: UUID) -> None:
@@ -49,38 +54,52 @@ class Limits:
         now = time.monotonic()
         if (
             counts["minute"] >= counts["minute_limit"] or counts["day"] >= counts["day_limit"]
-            or len(self.events) >= self.settings.ai_global_requests_per_day
+            or counts["month"] >= counts["month_limit"]
+            or len(self.events) >= self.settings.ai_global_requests_per_month
+            or sum(moment > now - DAY_SECONDS for moment, _, _ in self.events) >= self.settings.ai_global_requests_per_day
             or sum(moment > now - 60 for moment, _, _ in self.events) >= self.settings.ai_global_requests_per_minute
         ):
-            raise ChatError("limit", "O limite temporário da Saints IA foi atingido. Tente mais tarde.", 429)
+            raise ChatError("limit", "Você atingiu o limite de uso da Saints IA. Tente mais tarde.", 429)
         self.events.append((now, user, key))
         self.active.add(user)
 
 
-async def run_turn(
-    data: ChatInput, actor: Actor, store: ConversationStore, settings: Settings,
-    provider: Provider | None, limits: Limits,
-) -> AsyncIterator[tuple[str, dict]]:
+def require_private_free(content: str):
+    if PRIVATE_INPUT.search(content):
+        raise ChatError("private_data", "Retire senhas, chaves, e-mails, documentos e telefones do texto.", 400)
+
+
+def admit_turn(data: ChatInput, actor: Actor, settings: Settings, provider: Provider | None, limits: Limits):
     if not settings.ready or not provider:
         raise ChatError("unavailable", "A Saints IA está indisponível neste ambiente.")
     if len(data.message) > settings.ai_max_input_chars:
         raise ChatError("invalid", "Sua mensagem excede o limite de caracteres.", 400)
-    if PRIVATE_INPUT.search(data.message):
-        raise ChatError("private_data", "Retire senhas, chaves, e-mails, documentos e números de telefone da mensagem.", 400)
+    require_private_free(data.message)
 
     limits.claim(actor.id, data.request_id)
+
+
+async def run_turn(
+    data: ChatInput, actor: Actor, store: ConversationStore, settings: Settings,
+    provider: Provider | None, limits: Limits, *, admitted: bool = False,
+) -> AsyncIterator[tuple[str, dict]]:
+    if not admitted:
+        admit_turn(data, actor, settings, provider, limits)
+    if provider is None:
+        raise ChatError("unavailable", "A Saints IA está indisponível neste ambiente.")
     started = time.monotonic()
-    input_tokens = output_tokens = 0
+    input_tokens = output_tokens = thinking_tokens = 0
     status = "incomplete"
     try:
         yield "status", {"message": "Preparando a conversa…"}
         prefs = await store.preferences(initialize=True) if settings.ai_persistence_enabled else Preferences()
         conversation = data.conversation_id
         previous = []
+        project = None
         if conversation:
-            if not settings.ai_persistence_enabled or not prefs.history_enabled:
+            if data.temporary or not settings.ai_persistence_enabled or not prefs.history_enabled:
                 raise ChatError("history_disabled", "Ative o histórico antes de continuar esta conversa.", 409)
-            await store.conversation(conversation)
+            project = (await store.conversation(conversation)).get("project_id")
             if prefs.memory_enabled and settings.ai_max_context_messages:
                 previous = await store.messages(conversation, settings.ai_max_context_messages)
         remaining = max(0, 12000 - len(data.message))
@@ -96,6 +115,14 @@ async def run_turn(
         if context and context[0]["role"] == "assistant":
             context.pop(0)
         context.append({"role": "user", "content": data.message})
+        profile = AssistantProfile()
+        memories: tuple[str, ...] = ()
+        if settings.ai_personalization_enabled and settings.ai_persistence_enabled and not data.temporary:
+            profile = await store.profile()
+            if profile.memory_enabled:
+                candidates = await store.memory_candidates(project)
+                memories = relevant_memories(data.message, [row["content"] for row in candidates
+                                             if not PRIVATE_INPUT.search(row["content"])])
 
         if settings.ai_persistence_enabled:
             reservation = await store.reserve(data.request_id)
@@ -115,11 +142,12 @@ async def run_turn(
         output: list[str] = []
         output_chars = 0
         async with asyncio.timeout(settings.ai_request_timeout_seconds):
-            stream = provider.stream(context, agenda)
+            stream = provider.stream(context, GenerationContext(profile, data.mode, data.effort, agenda, memories))
             async with aclosing(stream):
                 async for piece in stream:
                     input_tokens = max(input_tokens, piece.input_tokens)
                     output_tokens = max(output_tokens, piece.output_tokens)
+                    thinking_tokens = max(thinking_tokens, piece.thinking_tokens)
                     if not piece.text:
                         continue
                     chunk = piece.text[:16000 - output_chars]
@@ -132,7 +160,7 @@ async def run_turn(
         if not answer.strip():
             raise ChatError("empty_answer", "A Saints IA não conseguiu responder. Reformule a pergunta.")
 
-        if prefs.history_enabled:
+        if prefs.history_enabled and not data.temporary:
             created = conversation is None
             if created:
                 record = await store.create(data.message.splitlines()[0][:80].strip() or "Nova conversa")
@@ -151,13 +179,16 @@ async def run_turn(
         status = "ok"
         yield "done", {"conversation_id": str(conversation) if conversation else None}
     except TimeoutError:
+        status = "timeout"
         raise ChatError("timeout", "A Saints IA demorou demais. Tente novamente.", 504) from None
     except ChatError as error:
         status = error.code
         raise
     finally:
-        limits.active.discard(actor.id)
+        if not admitted:
+            limits.active.discard(actor.id)
         logger.info(
-            "model=%s status=%s input_tokens=%s output_tokens=%s elapsed_ms=%s",
-            settings.gemini_model, status, input_tokens, output_tokens, int((time.monotonic() - started) * 1000),
+            "model=%s prompt_version=%s status=%s input_tokens=%s output_tokens=%s thinking_tokens=%s elapsed_ms=%s",
+            settings.gemini_model, PROMPT_VERSION, status, input_tokens, output_tokens, thinking_tokens,
+            int((time.monotonic() - started) * 1000),
         )

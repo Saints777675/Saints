@@ -1,5 +1,7 @@
 # Arquitetura do backend Saints V2.1
 
+Na 06.1, `/api/v1/organizations/{org}/workspace` usa os mesmos controles de identidade e associação. POST faz busca com termo JSON no corpo, PATCH altera preferências, workspace ativo ou leitura de notificações. A migration registra preferências com revisão e projeta eventos reais de retorno em notificações individuais na mesma transação. [Decisões da 06.1](DECISIONS.md)
+
 ## Inferência e chat
 
 O Next.js continua responsável pelas rotas, pela sessão e pelos módulos do produto. No ambiente local e na prévia HTTPS autorizada, encaminha a sessão autenticada ao FastAPI de loopback por uma rota de mesma origem. O serviço Python valida a sessão novamente e usa o SDK oficial do Gemini para inferência. O ambiente local pode receber streaming. A prévia consulta o progresso e recebe os trechos reais em respostas JSON curtas para funcionar atrás do túnel temporário. A fila do processo limita a quantidade de respostas temporárias, isola por usuário e expira o conteúdo após 90 segundos. As ações do chat usam os serviços do CRM com seleção e confirmação humanas. O [guia da Saints IA](SAINTS_AI.md) descreve os contratos e a privacidade.

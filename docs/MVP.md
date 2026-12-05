@@ -1,5 +1,11 @@
 # Saints · MVP demonstrativo
 
+## Sincronização entre aparelhos
+
+- No checkout isolado desta entrega, passaram lint, tipagem, build, 11 testes unitários, duas suítes PostgreSQL, 52 testes de navegador, 11 testes de autenticação e dois testes com Gemini simulado. O backend passou sete testes no Python 3.12. Os testes de importação cobriram prévia sem gravação, repetição, conflitos e isolamento. O endpoint de projetos retornou `401` sem sessão e usou `private, no-store`.
+- As auditorias de dependências de produção de JavaScript e do ambiente Python não apontaram vulnerabilidades conhecidas. Bandit e a varredura de segredos passaram.
+- No PC, o site e o backend responderam nas portas locais e usam o projeto Supabase Saints. A persistência da IA está desligada no serviço instalado. Publicação, migrations e importação real aguardam autorização. O notebook e o teste bidirecional entre aparelhos estão pendentes.
+
 ## Proteção contra senhas expostas
 
 - Os 11 testes de autenticação passaram com serviços simulados. O cadastro recusou a senha de teste exposta e uma consulta indisponível. A recuperação recusou a senha exposta e aceitou uma senha válida no mesmo fluxo. A consulta real por prefixo reconheceu um exemplo público de senha exposta.
@@ -71,6 +77,7 @@ A configuração de contas e e-mails exige um projeto Saints. As políticas são
 - A landing foi verificada entre 320 e 2560 px. CRM, configurações e planos passaram em 320, 768, 1440 e 2560 px. A emulação de Pixel 7, iPhone 13 e iPad de 7ª geração verificou a landing, o foco por toque e o formulário de prévia do CRM. A verificação em aparelhos físicos permanece pendente.
 - `pnpm test:db` aplica as seis migrations em PostgreSQL embarcado. Verifica provisionamento de organizações existentes, leitura e escrita isoladas, papel `viewer`, acesso anônimo, limites de configuração, revisões concorrentes, histórico sem duplicação e isolamento de ofertas.
 - `pnpm test:auth` inicia um provedor simulado em loopback. A suíte cobre cadastro PF/PJ, confirmação por token e por código PKCE, renovação e revogação da sessão, onboarding, recuperação, logout, feedback, CRM persistido e assistente privada. As verificações incluem origem inválida, payload excessivo e revisão desatualizada.
+- Em 3 de dezembro de 2026, `pnpm test:gemini` com a versão compilada, autenticação simulada e transporte progressivo verificou o envio por Enter, a quebra de linha por Shift+Enter, a composição de caracteres e a seleção de Assistência. A tela foi conferida no Chromium entre 320 e 1440 px.
 - `pnpm test:unit` passou com nove testes de templates de CRM, ambiente, simulações e classificação dos retornos.
 - `pnpm smoke:preview` passou nas seis verificações HTTP da prévia de produção local, incluindo `/healthz`, rastreamento desativado e redirecionamento anônimo de `/app`.
 - `pnpm audit --prod` retornou zero vulnerabilidades conhecidas no catálogo consultado.
