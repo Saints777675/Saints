@@ -1,6 +1,6 @@
 import asyncio
 import time
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing, suppress
 from dataclasses import dataclass, field
 from uuid import UUID
@@ -27,16 +27,21 @@ class ProgressiveTurns:
     def __init__(self):
         self.jobs: dict[tuple[UUID, UUID], TurnProgress] = {}
 
-    def start(self, owner: UUID, key: UUID, events: AsyncGenerator):
+    def start(
+        self, owner: UUID, key: UUID, events: Callable[[], AsyncGenerator],
+        admit: Callable[[], None], release: Callable[[], None],
+    ):
         for expired, job in list(self.jobs.items()):
             if job.task and job.task.done() and job.expires <= time.monotonic():
                 del self.jobs[expired]
         if (owner, key) in self.jobs:
             raise ChatError("duplicate", "Esta mensagem já foi enviada.", 409)
-        if len(self.jobs) >= 32:
+        if len(self.jobs) >= 32 or sum(actor == owner for actor, _ in self.jobs) >= 8:
             raise ChatError("busy", "Aguarde alguns instantes e tente novamente.", 429)
+        admit()
         job = self.jobs[owner, key] = TurnProgress()
-        job.task = asyncio.create_task(self.collect((owner, key), job, events))
+        job.task = asyncio.create_task(self.collect((owner, key), job, events()))
+        job.task.add_done_callback(lambda _: release())
         return job.snapshot()
 
     async def collect(self, identity: tuple[UUID, UUID], job: TurnProgress, events: AsyncGenerator):

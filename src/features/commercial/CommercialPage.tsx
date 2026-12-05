@@ -1,0 +1,34 @@
+import Link from "next/link";
+import { currentWorkspace } from "@/server/modules/organizations/experience";
+import { ApiError } from "@/server/core/api";
+import { CommercialCrmBuilder } from "@/features/assistant/CommercialCrmBuilder";
+import { CommercialWorkspace } from "./CommercialWorkspace";
+import { commercialUrl, type CommercialView } from "./contracts";
+import "@/styles/commercial.css";
+
+export const commercialLabels: Record<CommercialView,[string,string]> = {
+  leads:["Leads","Registre interessados, qualifique contatos e abra negociações no funil."],
+  opportunities:["Negociações","Acompanhe cada oportunidade desde o primeiro contato até a decisão."],
+  proposals:["Propostas","Prepare, revise e registre a aprovação de propostas e orçamentos."],
+  activities:["Atividades comerciais","Consulte mudanças de etapa, notas, respostas e aprovações do seu espaço."],
+  contacts:["Clientes e contatos","Acompanhe as pessoas, as empresas e os registros vinculados a cada relacionamento."],
+  documents:["Documentos","Crie documentos comerciais, consulte versões e exporte em PDF."],
+  "follow-ups":["Retornos comerciais","Planeje o próximo contato e consulte o histórico de cada lead."],
+};
+
+export async function CommercialPage({organization,view="leads",record,deal,contact,offer}:{organization?:string;view?:CommercialView;record?:string;deal?:string;contact?:string;offer?:boolean}) {
+  const active=await currentWorkspace(organization).catch(error=>{
+    if (error instanceof ApiError && error.code==="not_found") return undefined;
+    throw error;
+  });
+  if (!active) return <><h1>Vendas</h1><p>Escolha um espaço ao qual você tem acesso.</p></>;
+  const [title,description]=commercialLabels[view];
+  return <section className="commercial-page">
+    <div className="commercial-heading"><p>Seu espaço comercial</p><h1>{title}</h1><p>{description}</p></div>
+    <nav className="commercial-nav" aria-label="Áreas comerciais">
+      {Object.entries(commercialLabels).map(([key,[label]])=><Link key={key} className="button secondary" aria-current={view===key?"page":undefined} prefetch={false} href={commercialUrl(active.id,key as CommercialView)}>{label}</Link>)}
+    </nav>
+    <CommercialWorkspace key={`${active.id}/${view}/${record??""}/${deal??""}/${contact??""}/${String(offer)}`} organization={active.id} role={active.role} view={view} record={record} deal={deal} contact={contact} offer={offer}/>
+    {view==="opportunities"&&!record&&active.role!=="viewer"&&<CommercialCrmBuilder organizationId={active.id}/>}
+  </section>;
+}
