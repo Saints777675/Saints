@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 import { authClient, authEnabled, requireUser, setSessionPersistence } from "@/lib/auth";
 import { siteOrigin } from "@/config/site";
 import { leakedPasswordError } from "@/server/modules/account/password-breach";
+import { newPasswordLength, newPasswordRange } from "./password-policy";
 const email = z.email().max(254);
-const password = z.string().min(10).max(128);
+const password = z.string().min(newPasswordLength.minLength).max(newPasswordLength.maxLength);
 const short = z.string().trim().min(2).max(100);
 export async function submitAccount(mode:string,_state:string,form:FormData):Promise<string>{
   if(!authEnabled()) return "O acesso a contas está indisponível neste ambiente.";
@@ -29,7 +30,7 @@ export async function submitAccount(mode:string,_state:string,form:FormData):Pro
     if(error && error.status===429) return "Aguarde antes de tentar novamente.";
     return "Se o e-mail estiver cadastrado, confira as instruções na caixa de entrada.";
   }
-  if(!password.safeParse(pass).success || value("confirm")!==pass) return "Use de 10 a 128 caracteres e confirme a mesma senha.";
+  if(!password.safeParse(pass).success || value("confirm")!==pass) return "Use " + newPasswordRange + " e confirme a mesma senha.";
   if(mode==="reset-password"){
     const {client}=await requireUser();
     const warning=await leakedPasswordError(pass);
@@ -64,7 +65,16 @@ export async function signOut(){
 export async function saveWorkspace(_prior:string,form:FormData):Promise<string>{
   const {client,user}=await requireUser();
   const schema=z.object({name:short,segment:z.string().max(80),objective:z.string().max(120),display_name:short});
-  const result=schema.safeParse(Object.fromEntries(form));
+  const values=Object.fromEntries(form);
+  if(form.get("setup")==="basic") {
+    const name=z.string().trim().min(1).max(100).safeParse(user.user_metadata.full_name).data??"Minha conta";
+    const company=z.string().trim().min(1).max(100).safeParse(user.user_metadata.company).data;
+    const {error}=await client.from("personal_workspaces").insert({display_name:name,name:company??(user.user_metadata.account_type==="PJ"?"Meu negócio":"Meu espaço"),segment:"",objective:""});
+    if(error?.code==="23505") redirect("/app");
+    if(error) return "Não foi possível salvar o espaço. Verifique a configuração do banco.";
+    redirect("/app#primeiro-orcamento");
+  }
+  const result=schema.safeParse(values);
   if(!result.success) return "Confira o nome do perfil e do espaço.";
   const updated=await client.from("personal_workspaces").update(result.data).eq("owner_id",user.id).select("owner_id").maybeSingle();
   if(updated.error) return "Não foi possível salvar o espaço. Verifique a configuração do banco.";

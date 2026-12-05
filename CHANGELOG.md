@@ -1,5 +1,116 @@
 # Histórico de mudanças
 
+## 2026-12-16 · Motor de Avaliações no Google
+
+- Adiciona configuração do link oficial de avaliação do Google (`g.page` e `search.google.com/local/writereview`) e intervalo mínimo em Minha Empresa, com edição restrita a proprietários e administradores.
+- Integra o convite neutro ao encerramento da negociação ganha, com prévia do texto e do destino, prevenção de duplicidade no banco, intervalo mínimo por contato, opt-out, cancelamento de pendentes, recuperação de falhas sem duplicar e exclusão de histórico por contato.
+- Adiciona página paralela opcional de feedback privado sem filtro de nota nem bloqueio do link oficial, redirecionamento com contagem de cliques sem cookies e registro manual semanal de avaliações públicas.
+
+## 2026-12-15 · Painel Hoje e primeiros passos
+
+- Mostra os retornos de hoje e atrasados, os orçamentos em aberto e a ação de registrar um orçamento no Essencial e no Pro.
+- Acompanha a criação do primeiro orçamento, o agendamento do retorno e a primeira proposta revisada com base nos registros salvos no workspace.
+- Remove duas cópias idênticas da documentação arquivada. As referências principais permanecem disponíveis.
+
+## 2026-12-14 · Totais no Kanban
+
+- Permite editar valores nos cards do Essencial e do Pro. Exibe o total estimado e o confirmado das colunas correspondentes, considerando os filtros em todas as páginas.
+- Mantém valores antigos como estimativas até confirmação manual. Sinaliza cards fechados pendentes e mostra a proporção de confirmações.
+
+## 2026-12-14 · Respostas rápidas no Atendimento
+
+- Adiciona atalhos de Pix, localização, serviços e preços e agendamento em conversas assumidas. Cada atalho lê o perfil salvo e acrescenta texto ao rascunho para revisão.
+- Adiciona chave Pix, endereço e instruções de agendamento em Minha Empresa, com edição reservada a proprietários e administradores. O banco contabiliza o uso por tipo e episódio em uma tabela privada.
+- Explicita no prompt da Saints IA que a conversa geral atende assuntos de qualquer nicho. Os modos de atendimento seguem o perfil comercial da organização.
+
+## 2026-12-14 · Lead quente e transbordo humano
+
+- Adiciona a fila persistida de Atendimento com motivo do transbordo, marcação de lead quente, responsável e tempo de espera até a primeira atribuição.
+- Pausa as respostas automáticas quando a equipe precisa assumir, com devolução explícita do controle à IA.
+- Registra o resultado de um aviso por episódio e mantém a pendência acessível quando a tentativa falha.
+
+## 2026-12-13 · Testar minha IA
+
+- Adiciona um chat de simulação em Minha Empresa para testar preços, horários e regras usando o perfil comercial recém-salvo.
+- Isola as perguntas e respostas das conversas reais e mantém bloqueados os fluxos de mensagem, CRM, alertas e indicadores comerciais.
+- Registra em telemetria privada quais empresas testam o simulador depois de salvar o perfil.
+
+## 2026-12-13 · Monitor de conexão do WhatsApp
+
+- Mostra o estado e a última verificação do WhatsApp no cabeçalho autenticado, com indicação de simulação e estado inconclusivo para leituras ausentes, antigas ou com falha.
+- Registra incidentes por organização, reserva um único alerta após dez minutos contínuos de queda e mede a duração até a resposta validada na retomada.
+- Adiciona transportes locais simulados e valida o ciclo da queda à resposta da Saints IA com banco e FastAPI de teste.
+
+## 2026-12-12 · Saints Essencial
+
+- Valida senhas de 6 a 12 caracteres no cadastro e na redefinição, mantém a verificação de vazamentos e usa a confirmação de e-mail do Supabase.
+- Usa o plano da organização para escolher a navegação, com Essencial como padrão e fallback para bancos anteriores à migration.
+- Reúne cinco destinos no Essencial, indicadores em Hoje, ações rápidas e um funil de quatro colunas. Mantém os recursos avançados de vendas no Pro.
+- Reúne os dados da empresa em uma tela e simplifica a primeira dobra do cadastro. O perfil da empresa usa permissões por organização.
+- Oculta as simulações no menu do app autenticado e preserva o percurso de demonstração.
+
+## 2026-12-05 · Revisão do ecossistema comercial 06.2
+
+- Preserva o rascunho diante de falha de rede e os campos já preenchidos ao escolher um modelo de documento.
+- Mantém os vínculos corretos de contatos, empresas e negociações mesmo fora das primeiras opções exibidas.
+- Solicita nova confirmação após alterações em ações em lote e valida os campos essenciais de propostas e orçamentos no servidor e no banco.
+- Reforça o isolamento do Builder de CRM por workspace, a validação das respostas da IA e o encerramento de requisições demoradas.
+
+## 2026-12-04 · Ecossistema comercial 06.2
+
+- Organiza leads, empresas, contatos e negociações em funis configuráveis com Kanban, tabela, lista, filtros, visualizações salvas e ações em lote.
+- Importa e exporta CSV, registra origem e presença digital, explica a pontuação de leads e reúne retornos, respostas e histórico no workspace.
+- Gera documentos versionados com PDF e registra a aprovação de uma proposta, fechando a negociação e vinculando o cliente de forma transacional.
+- Acrescenta um Builder de CRM com revisão e confirmação, ferramentas comerciais da Saints IA e proteção do histórico e dos vínculos do CRM.
+
+## 2026-12-04 · Fundação da experiência 06.1
+
+- Saints Command reúne rotas autorizadas, busca de pedidos, contatos dos pedidos, modelos e propostas, atalhos de teclado, favoritos e recentes.
+- O workspace ativo acompanha a navegação e delimita a agenda e a criação de registros. A criação rápida reaproveita o formulário de orçamento. A personalização inicial pode ser adiada.
+- Notificações comerciais e preferências do espaço usam persistência isolada por conta e organização após a migration de experiência.
+- A geração progressiva da Saints IA admite a solicitação antes de usar a fila compartilhada e limita resultados pendentes por conta.
+
+## 2026-12-04 · Planejamento da Saints Business Experience
+
+- Documentados o estado da plataforma, os achados, a arquitetura proposta e os critérios das subetapas 06.1–06.6.
+
+## 2026-12-03 · Envio por teclado na Saints IA
+
+- Enter envia a mensagem na Saints IA. Shift+Enter insere uma quebra de linha, e a confirmação de caracteres em composição preserva o rascunho.
+- A tela inicial do chat deixa de mostrar os atalhos de agenda, orçamentos e ajuda abaixo das sugestões e os dois avisos abaixo de Novo chat.
+- O seletor Assistência fica ao lado de Esforço na caixa de mensagem.
+- A prévia pública passa a usar os limites padrão da Saints IA. A mensagem de cota informa quando o limite de uso é atingido.
+
+## 2026-12-03 · Ativação do Gemini em projeto Free
+
+- O cliente oficial usa o destino HTTPS do Gemini e rejeita redirecionamentos. O backend aceita somente chaves publicáveis ou anon na configuração do Supabase.
+- Falhas de configuração e de rota usam mensagens genéricas, e as métricas passaram a registrar tokens de raciocínio quando fornecidos.
+- Adicionado um teste manual de geração com entrada fictícia e documentação para instalar a chave exclusivamente no backend.
+
+## 2026-12-03 · Interface e personalização da Saints IA
+
+- A área autenticada da IA ganhou navegação lateral, caixa de mensagem central e atalhos compactos, com a identidade cromada da Saints. A base de ajuda autenticada usa a mesma interface quando o provedor externo está desativado.
+- Conversas podem ser pesquisadas e renomeadas. O histórico persistente com personalização habilitada também permite favoritar, arquivar, restaurar e avaliar respostas. Conversas temporárias ficam fora do histórico.
+- A personalização combina perfis, idioma, tom, detalhamento e esforço. Memórias explícitas têm consentimento, categorias, escopo por projeto, edição e exclusão.
+- A reserva persistente existente passa a limitar solicitações por conta também em uma janela de 30 dias após a migration correspondente.
+
+## 2026-12-03 · Consolidação da infraestrutura e da Saints IA
+
+- O FastAPI aplica limites configuráveis por conta e por instalação em uma janela de 30 dias por processo, além das janelas de minuto e dia.
+- O CI executa as suítes de autenticação e chat com a aplicação compilada para verificar o comportamento da política de scripts de produção.
+- O relatório de auditoria reúne as evidências da revisão, os bloqueios de homologação e os procedimentos para uso em dois computadores.
+
+## 2026-12-03 · Revisão da proposta no primeiro orçamento
+
+- Ao trocar o pedido na Saints IA, a prévia e a confirmação passam a pertencer ao pedido escolhido. Alterar o texto ou o valor exige revisar novamente antes de salvar.
+- Links para pedidos indisponíveis agora explicam o problema sem selecionar outro orçamento. Uma falha ao cadastrar o próximo pedido também oculta a confirmação anterior.
+- A verificação de prévia confere a política de scripts da landing, do login e da entrada do workspace. Em HTTPS, também verifica o prazo do HSTS.
+
+## 2026-12-03 · Preparação para uso em dois aparelhos
+
+- A Saints IA inclui projetos por conta, vínculos protegidos no banco e importação de projetos da aba com prévia e confirmação.
+- O guia de execução local descreve como usar o mesmo commit e o mesmo Supabase no PC e no notebook.
+
 ## 2026-12-03 · Jornada de orçamento e acesso seguro
 
 - A rolagem revela conteúdo nas páginas públicas e nas abas do workspace. O conteúdo permanece disponível sem JavaScript e com movimento reduzido.

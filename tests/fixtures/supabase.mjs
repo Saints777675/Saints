@@ -1,6 +1,14 @@
 import { createServer } from "node:http";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 
+const fixturePort = Number(process.env.SAINTS_FIXTURE_SUPABASE_PORT ?? 3182);
+const sitePort = Number(process.env.SAINTS_FIXTURE_SITE_PORT ?? 3183);
+const fixtureOrigin = `http://127.0.0.1:${fixturePort}`;
+const siteOrigin = `http://127.0.0.1:${sitePort}`;
+
+const serviceKey = process.env.SAINTS_SUPPORT_FIXTURE_SERVICE_KEY;
+const supportFixture = serviceKey ? await (await import("./support-db.mjs")).createSupportFixture() : null;
+
 const accounts = new Map();
 const emails = new Map();
 const tokens = new Map();
@@ -12,6 +20,27 @@ const configurations = new Map();
 const opportunities = new Map();
 const offers = new Map();
 const followUps = new Map();
+const workspacePreferences = new Map();
+const notificationReads = new Map();
+const additionalSpaces = new Map();
+const commercialContexts = new Map();
+const savedDocuments = new Map();
+const dashboardLeads = new Map();
+const dashboardFailures = new Set();
+const kanbanOrganizations = new Set();
+const businessProfiles = new Map();
+const connectionStates = new Map();
+const simulatorAudits = new Map();
+const simulatedOrganizations = new Set();
+const reviewInvites = new Map();
+const reviewFeedbacks = new Map();
+const reviewSnapshots = new Map();
+const reviewOptOuts = new Map();
+const reviewContacts = new Map();
+const validGoogleReviewUrl = target => typeof target === "string" && target.length <= 300 && (
+  /^https:\/\/g\.page\/r\/[A-Za-z0-9_-]{3,80}\/review$/.test(target)
+  || /^https:\/\/search\.google\.com\/local\/writereview\?placeid=[A-Za-z0-9_-]{10,120}$/.test(target)
+);
 let signupAutoConfirm = false;
 const key = randomBytes(32);
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -19,7 +48,7 @@ const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url
 function session(account, expiresIn = 3600) {
   const user = account.user;
   const now = Math.floor(Date.now() / 1000);
-  const claims = { sub: user.id, iss: "http://127.0.0.1:3182/auth/v1", aud: "authenticated", role: "authenticated", iat: now, exp: now + expiresIn, session_id: randomUUID() };
+  const claims = { sub: user.id, iss: fixtureOrigin + "/auth/v1", aud: "authenticated", role: "authenticated", iat: now, exp: now + expiresIn, session_id: randomUUID() };
   const unsigned = encode({ alg: "HS256", typ: "JWT" }) + "." + encode(claims);
   const token = unsigned + "." + createHmac("sha256", key).update(unsigned).digest("base64url");
   const refreshToken = randomUUID();
@@ -31,6 +60,15 @@ function session(account, expiresIn = 3600) {
 function send(response, status, payload) {
   response.writeHead(status, { "Content-Type": "application/json" });
   response.end(payload === undefined ? undefined : JSON.stringify(payload));
+}
+
+function sendRows(response,method,params,rows) {
+  const offset=Number(params.get("offset")??0);
+  const limit=Number(params.get("limit")??rows.length);
+  const subset=rows.slice(offset,offset+limit);
+  const range=subset.length ? offset+"-"+(offset+subset.length-1) : "*";
+  response.writeHead(200,{"Content-Type":"application/json","Content-Range":range+"/"+rows.length});
+  response.end(method==="HEAD"?undefined:JSON.stringify(subset));
 }
 
 async function read(request) {
@@ -58,8 +96,8 @@ const server = createServer(async (request, response) => {
     const prefix = pathname.slice("/test/password-range/".length);
     if (!/^[0-9A-F]{5}$/.test(prefix) || request.headers["add-padding"] !== "true") return send(response, 400);
     const hash = value => createHash("sha1").update(value).digest("hex").toUpperCase();
-    if (hash("FalhaConsulta-Saints-42").startsWith(prefix)) return send(response, 503);
-    const exposed = hash("SenhaExposta-Saints-42");
+    if (hash("Falha-42!").startsWith(prefix)) return send(response, 503);
+    const exposed = hash("Vazada-42!");
     response.writeHead(200, { "Content-Type": "text/plain" });
     response.end(exposed.startsWith(prefix) ? `${exposed.slice(5)}:10\r\n` : `${"0".repeat(35)}:0\r\n`);
     return;
@@ -68,6 +106,73 @@ const server = createServer(async (request, response) => {
   if (pathname === "/test/signup-auto-confirm" && method === "POST") {
     signupAutoConfirm = (await read(request)).enabled === true;
     return send(response, 204);
+  }
+  if (pathname === "/test/connection-monitor" && method === "POST") {
+    const { email, status, checkedAt = new Date().toISOString(), simulated = true } = await read(request);
+    const organizationId = workspaces.get(accounts.get(email)?.user.id)?.organizationId;
+    if (!organizationId) return send(response, 404);
+    if (!["connected", "disconnected", "unknown", "missing", "unavailable"].includes(status)) return send(response, 400);
+    connectionStates.set(organizationId, { status, checked_at: checkedAt, simulated });
+    return send(response, 200, { organizationId });
+  }
+  if (pathname === "/test/ai-simulator-audit" && method === "GET") {
+    const accountId = accounts.get(searchParams.get("email"))?.user.id;
+    const organizationId = workspaces.get(accountId)?.organizationId;
+    if (!organizationId) return send(response, 404);
+    if (!simulatorAudits.has(accountId)) simulatorAudits.set(accountId, { profileReads: 0, writes: [] });
+    return send(response, 200, {
+      ...simulatorAudits.get(accountId),
+      telemetryOrganizations: Number(simulatedOrganizations.has(organizationId)),
+    });
+  }
+  if (supportFixture && pathname === "/test/support-audit" && method === "GET") {
+    const ownerId = accounts.get(searchParams.get("email"))?.user.id;
+    const organizationId = workspaces.get(ownerId)?.organizationId;
+    if (!organizationId) return send(response, 404);
+    return send(response, 200, await supportFixture.audit(organizationId));
+  }
+  if (supportFixture && pathname === "/test/support-quick-reply-audit" && method === "GET") {
+    const userId = accounts.get(searchParams.get("email"))?.user.id;
+    const organizationId = workspaces.get(userId)?.organizationId;
+    if (!organizationId) return send(response, 404);
+    return send(response, 200, await supportFixture.auditQuickReplies(organizationId));
+  }
+  if (supportFixture && pathname === "/test/support-viewer" && method === "POST") {
+    const { ownerEmail, viewerEmail } = await read(request);
+    const owner = workspaces.get(accounts.get(ownerEmail)?.user.id);
+    const viewerId = accounts.get(viewerEmail)?.user.id;
+    if (!owner || !workspaces.has(viewerId)) return send(response, 404);
+    await supportFixture.addViewer(viewerId, owner.organizationId);
+    additionalSpaces.set(viewerId, [...(additionalSpaces.get(viewerId) ?? []), {
+      organization_id: owner.organizationId, role: "viewer", organizations: { name: owner.name, plan: "essential" },
+    }]);
+    return send(response, 204);
+  }
+  if (pathname==="/test/dashboard" && method==="POST") {
+    const {email,viewerEmail,opportunityId,date,failure}=await read(request);
+    const space=workspaces.get(accounts.get(email)?.user.id);
+    if (!space) return send(response,404);
+    const org=space.organizationId;
+    if (failure) dashboardFailures.add(org);
+    if (viewerEmail) {
+      const viewer=accounts.get(viewerEmail)?.user.id;
+      if (!viewer) return send(response,404);
+      additionalSpaces.set(viewer,[...(additionalSpaces.get(viewer)??[]),{
+        organization_id:org,role:"viewer",organizations:{name:space.name,plan:"essential"},
+      }]);
+    }
+    if (opportunityId) {
+      const deal=opportunities.get(opportunityId);
+      if (deal?.organization_id!==org) return send(response,404);
+      const lead=randomUUID();
+      const standalone=randomUUID();
+      dashboardLeads.set(org,[
+        {id:lead,name:"Lead convertido",next_contact:date},
+        {id:standalone,name:"Lead sem orçamento",next_contact:date},
+      ]);
+      opportunities.set(deal.id,{...deal,lead_id:lead});
+    }
+    return send(response,200,{org});
   }
   if (pathname === "/test/revoke-sessions" && method === "POST") {
     const { email } = await read(request);
@@ -81,12 +186,82 @@ const server = createServer(async (request, response) => {
     return send(response, 204);
   }
 
+  if (pathname === "/test/seed-commercial-context" && method === "POST") {
+    const { email } = await read(request);
+    const org = workspaces.get(accounts.get(email)?.user.id)?.organizationId;
+    if (!org) return send(response,404);
+    const company = {id:randomUUID(),name:"Empresa fora da primeira página",website:""};
+    const person = {id:randomUUID(),name:"Contato fora da primeira página",company_id:company.id,customer_at:null,archived_at:null};
+    const archived = {id:randomUUID(),name:"Contato arquivado",company_id:company.id,customer_at:null,archived_at:"2026-12-01"};
+    const deal = {id:randomUUID(),title:"Negociação antiga",contact_id:person.id,crm_id:randomUUID(),archived_at:null};
+    const dealWithArchivedContact = {...deal,id:randomUUID(),contact_id:archived.id};
+    const document = {id:randomUUID(),title:"Proposta existente",kind:"proposal",contact_id:person.id,opportunity_id:deal.id};
+    const fillers = (template) => Array.from({length:100},(_,index)=>({...template,id:randomUUID(),name:`Registro ${index}`}));
+    commercialContexts.set(org,{
+      commercial_companies:[...fillers(company),company],commercial_contacts:[...fillers(person),person,archived],
+      crm_opportunities:[...fillers(deal),deal,dealWithArchivedContact],commercial_documents:[document],
+      commercial_document_templates:[],commercial_document_versions:[],commercial_activities:[],commercial_views:[],
+    });
+    return send(response,200,{org,company,person,archived,deal,dealWithArchivedContact,document});
+  }
+
+  if (pathname === "/test/seed-kanban" && method === "POST") {
+    const { email } = await read(request);
+    const org = workspaces.get(accounts.get(email)?.user.id)?.organizationId;
+    if (!org) return send(response,404);
+    const pipeline = randomUUID();
+    const configuration = {name:"Oficina",segment:"Serviços",goal:"Reparos",fields:["Canal"],
+      stages:["Novo","Orçamento","Agendado","Retornar"],entities:["Leads"],views:["Kanban"],tasks:[],metrics:[]};
+    configurations.set(pipeline,{id:pipeline,organization_id:org,configuration,revision:1,name:configuration.name});
+    const item = {organization_id:org,crm_id:pipeline,revision:1,stage:"Novo",outcome:"open",contact:"Cliente fictício",
+      contact_id:null,owner_id:null,amount_cents:null,amount_confirmed_cents:null,expected_close:null,next_contact:null,
+      next_action:"",loss_reason:"",notes:"",tags:[],custom_fields:{},favorite:false,archived_at:null,updated_at:new Date().toISOString()};
+    const deal={...item,id:randomUUID(),title:"Revisão principal"};
+    opportunities.set(deal.id,deal);
+    for (let i=1;i<=26;i++) {
+      const id=randomUUID();
+      opportunities.set(id,{...item,id,title:"Revisão adicional "+i,stage:"Orçamento",amount_cents:1000});
+    }
+    kanbanOrganizations.add(org);
+    return send(response,200,{org,deal:deal.id});
+  }
+
+  if (pathname === "/test/seed-reviews" && method === "POST") {
+    const { email } = await read(request);
+    const org = workspaces.get(accounts.get(email)?.user.id)?.organizationId;
+    if (!org) return send(response, 404);
+    const pipeline = randomUUID();
+    const configuration = {
+      name: "Serviços", segment: "Serviços", goal: "Atender clientes", fields: ["Canal"],
+      stages: ["Novo", "Orçamento", "Fechado"], entities: ["Leads"], views: ["Kanban"], tasks: [], metrics: [],
+    };
+    configurations.set(pipeline, { id: pipeline, organization_id: org, configuration, revision: 1, name: configuration.name });
+    const contact1 = { id: randomUUID(), organization_id: org, name: "Carla Ferreira", email: "carla@example.org", phone: "", company_id: null, customer_at: new Date().toISOString(), favorite: false, archived_at: null, notes: "" };
+    const contact2 = { id: randomUUID(), organization_id: org, name: "Diego Alves", email: "diego@example.org", phone: "", company_id: null, customer_at: new Date().toISOString(), favorite: false, archived_at: null, notes: "" };
+    reviewContacts.set(contact1.id, contact1);
+    reviewContacts.set(contact2.id, contact2);
+    const baseDeal = {
+      organization_id: org, crm_id: pipeline, revision: 1, stage: "Fechado", outcome: "won",
+      owner_id: null, amount_cents: 25000, amount_confirmed_cents: 25000, expected_close: null, next_contact: null,
+      next_action: "", loss_reason: "", notes: "", tags: [], custom_fields: {}, favorite: false, archived_at: null,
+      updated_at: new Date().toISOString(),
+    };
+    const deal1 = { ...baseDeal, id: randomUUID(), title: "Revisão completa", contact: contact1.name, contact_id: contact1.id };
+    const deal2 = { ...baseDeal, id: randomUUID(), title: "Segundo serviço", contact: contact1.name, contact_id: contact1.id };
+    const deal3 = { ...baseDeal, id: randomUUID(), title: "Instalação elétrica", contact: contact2.name, contact_id: contact2.id };
+    opportunities.set(deal1.id, deal1);
+    opportunities.set(deal2.id, deal2);
+    opportunities.set(deal3.id, deal3);
+    kanbanOrganizations.add(org);
+    return send(response, 200, { org, crmId: pipeline, contact1: contact1.id, contact2: contact2.id, deal1: deal1.id, deal2: deal2.id, deal3: deal3.id });
+  }
+
   try {
     if(pathname==="/auth/v1/authorize"&&method==="GET"){
       const provider=searchParams.get("provider");
       const challenge=searchParams.get("code_challenge");
       const next=new URL(searchParams.get("redirect_to"));
-      if(!["github","google"].includes(provider)||!challenge||next.origin!=="http://127.0.0.1:3183"||next.pathname!=="/auth/confirm")return send(response,400,{code:"invalid_request"});
+      if(!["github","google"].includes(provider)||!challenge||next.origin!==siteOrigin||next.pathname!=="/auth/confirm")return send(response,400,{code:"invalid_request"});
       const email=provider+"@saints.example";
       const user={id:randomUUID(),email,aud:"authenticated",role:"authenticated",created_at:new Date().toISOString(),user_metadata:{full_name:"Prestador Exemplo"},app_metadata:{provider}};
       const social={user,confirmed:true};
@@ -147,7 +322,78 @@ const server = createServer(async (request, response) => {
       if (result?.confirmed) deliver(result, "recovery");
       return send(response, 200, {});
     }
+    if (supportFixture && (/^\/rest\/v1\/(?:rpc\/)?support_/.test(pathname)
+      || pathname === "/rest/v1/rpc/record_support_quick_reply"
+      || pathname === "/rest/v1/organization_business_profiles")) {
+      const serviceRole = request.headers.apikey === serviceKey && (!token || token === serviceKey);
+      if (!account && !serviceRole) return send(response, 401, { code: "session_not_found" });
+      try {
+        const result = await supportFixture.rest(pathname.slice("/rest/v1/".length), method, searchParams,
+          ["POST", "PATCH"].includes(method) ? await read(request) : null, account?.user.id, serviceRole);
+        if (!result) return send(response, 404, { code: "PGRST205" });
+        const { payload } = result;
+        if (method === "HEAD") {
+          response.writeHead(200, { "Content-Range": "*/" + payload.length });
+          return response.end();
+        }
+        if (Array.isArray(payload) && request.headers.accept?.includes("application/vnd.pgrst.object+json")) {
+          if (payload.length !== 1) return send(response, 406, { code: "PGRST116" });
+          return send(response, 200, payload[0]);
+        }
+        return send(response, 200, payload);
+      } catch (error) {
+        const status = { "42501":403, "22023":400, "23503":409, "23505":409 }[error.code];
+        return send(response, status ?? 500, { code: error.code ?? "support_fixture_error", message: error.message });
+      }
+    }
+    if (pathname === "/rest/v1/rpc/resolve_google_review_click" && method === "POST") {
+      const { p_token } = await read(request);
+      const invite = [...reviewInvites.values()].find(item => item.public_token === p_token && item.status !== "cancelled");
+      if (!invite) return send(response, 200, null);
+      const profile = businessProfiles.get(invite.organization_id);
+      if (!profile?.google_reviews_enabled || !validGoogleReviewUrl(profile.google_review_url) || profile.google_review_url !== invite.destination_url) {
+        return send(response, 200, null);
+      }
+      invite.click_count += 1;
+      invite.last_clicked_at = new Date().toISOString();
+      invite.updated_at = invite.last_clicked_at;
+      return send(response, 200, profile.google_review_url);
+    }
+    if (pathname === "/rest/v1/rpc/read_google_review_landing" && method === "POST") {
+      const { p_token } = await read(request);
+      const invite = [...reviewInvites.values()].find(item => item.public_token === p_token && item.status !== "cancelled");
+      if (!invite) return send(response, 200, null);
+      const profile = businessProfiles.get(invite.organization_id);
+      if (!profile?.google_reviews_enabled || !validGoogleReviewUrl(profile.google_review_url) || profile.google_review_url !== invite.destination_url) {
+        return send(response, 200, null);
+      }
+      const feedbackSubmitted = [...reviewFeedbacks.values()].some(item => item.organization_id === invite.organization_id && item.invite_id === invite.id);
+      return send(response, 200, { business_name: profile.business_name, destination_url: profile.google_review_url, feedback_submitted: feedbackSubmitted });
+    }
+    if (pathname === "/rest/v1/rpc/submit_google_review_private_feedback" && method === "POST") {
+      const { p_token, p_category, p_message } = await read(request);
+      if (!p_token || !p_category || !p_message || p_message.trim().length < 10) return send(response, 400, { code: "22023" });
+      const invite = [...reviewInvites.values()].find(item => item.public_token === p_token && item.status !== "cancelled");
+      if (!invite) return send(response, 404, { code: "P0002" });
+      const profile = businessProfiles.get(invite.organization_id);
+      if (!profile?.google_reviews_enabled || !validGoogleReviewUrl(profile.google_review_url)) return send(response, 400, { code: "23514" });
+      const already = [...reviewFeedbacks.values()].some(item => item.organization_id === invite.organization_id && item.invite_id === invite.id);
+      if (!already) {
+        const id = randomUUID();
+        reviewFeedbacks.set(id, {
+          id, organization_id: invite.organization_id, invite_id: invite.id, contact_id: invite.contact_id,
+          category: p_category.trim(), message: p_message.trim(), created_at: new Date().toISOString(),
+        });
+      }
+      return send(response, 200, { saved: true, destination_url: profile.google_review_url });
+    }
     if (!account) return send(response, 401, { code: "session_not_found", msg: "Session not found" });
+
+    const simulatorAudit = simulatorAudits.get(account.user.id);
+    if (simulatorAudit && pathname.startsWith("/rest/v1/")) {
+      if (!["GET", "HEAD"].includes(method)) simulatorAudit.writes.push(pathname);
+      if (method === "GET" && pathname === "/rest/v1/organization_business_profiles") simulatorAudit.profileReads++;
+    }
 
     if (pathname === "/auth/v1/user") {
       if (method === "PUT") account.password = (await read(request)).password;
@@ -168,8 +414,285 @@ const server = createServer(async (request, response) => {
     if (pathname === "/rest/v1/organization_members" && method === "GET") {
       const workspace = workspaces.get(account.user.id);
       const filter = searchParams.get("organization_id");
-      if (!workspace || (filter && filter !== "eq." + workspace.organizationId)) return send(response, 200, []);
-      return send(response, 200,[{organization_id:workspace.organizationId,role:"owner",organizations:{name:workspace.name}}]);
+      const requestedPlan=searchParams.get("select")?.includes(",plan)");
+      if (requestedPlan&&account.user.email.startsWith("essential-legacy-")) return send(response,400,{code:"42703",message:"column plan does not exist"});
+      const plan=account.user.email.startsWith("essential-")?"essential":"pro";
+      if (account.user.email==="fundacao@saints.example" && !additionalSpaces.has(account.user.id)) {
+        additionalSpaces.set(account.user.id,[{organization_id:randomUUID(),role:"viewer",organizations:{name:"Espaço de consulta",plan:"pro"}}]);
+      }
+      const memberships = [...(workspace?[{organization_id:workspace.organizationId,role:"owner",organizations:{name:workspace.name,...(requestedPlan?{plan}:{})}}]:[]),...(additionalSpaces.get(account.user.id)??[])];
+      return send(response,200,memberships.filter(row=>!filter||filter==="eq."+row.organization_id));
+    }
+    const commercialOrg = workspaces.get(account.user.id)?.organizationId;
+    const scopedOrg=searchParams.get("organization_id")?.slice(3);
+    const canReadOrg=scopedOrg && (scopedOrg===commercialOrg || additionalSpaces.get(account.user.id)?.some(space=>space.organization_id===scopedOrg));
+    if (pathname === "/rest/v1/rpc/record_ai_simulator_use" && method === "POST") {
+      const { p_organization_id: organizationId } = await read(request);
+      if (organizationId !== commercialOrg) return send(response, 403, { code: "42501", message: "Forbidden" });
+      if (businessProfiles.has(organizationId)) simulatedOrganizations.add(organizationId);
+      return send(response, 200, null);
+    }
+    if (pathname === "/rest/v1/connection_channel_states" && method === "GET") {
+      const organizationId = searchParams.get("organization_id")?.slice(3);
+      if (organizationId !== commercialOrg && !additionalSpaces.get(account.user.id)?.some(space => space.organization_id === organizationId)) {
+        return send(response, 200, []);
+      }
+      const row = connectionStates.get(organizationId);
+      if (row?.status === "unavailable") return send(response, 503, { code: "57014", message: "Test provider timeout" });
+      if (row?.status === "missing") return send(response, 404, { code: "PGRST205", message: "Missing test relation" });
+      return send(response, 200, row ? [row] : []);
+    }
+    if (pathname === "/rest/v1/organization_business_profiles") {
+      const input=method==="GET"?{}:await read(request);
+      const org=input.organization_id??searchParams.get("organization_id")?.slice(3);
+      if (org!==commercialOrg) return send(response,403,{code:"42501",message:"Forbidden"});
+      const existing=businessProfiles.get(org);
+      const columns=searchParams.get("select");
+      const project=row=>columns&&columns!=="*" ? Object.fromEntries(columns.split(",").map(key=>[key,row[key]])) : row;
+      if (method==="GET") return send(response,200,existing?[project(existing)]:[]);
+      if (method==="PATCH"&&!existing) return send(response,200,[]);
+      if (method==="POST"&&existing) return send(response,409,{code:"23505"});
+      const row={
+        pix_key:"",location:"",scheduling:"",
+        google_review_url:"",google_reviews_enabled:false,google_reviews_min_interval_days:30,google_reviews_auto_on_won:false,
+        ...existing,...input,organization_id:org,
+      };
+      if (row.google_review_url && !validGoogleReviewUrl(row.google_review_url)) {
+        return send(response,400,{code:"23514",message:"Invalid Google review URL"});
+      }
+      if (row.google_reviews_enabled && !row.google_review_url) {
+        return send(response,400,{code:"23514",message:"Google review URL required"});
+      }
+      businessProfiles.set(org,row);
+      return send(response,method==="POST"?201:200,[project(row)]);
+    }
+    if (pathname === "/rest/v1/google_review_invites" && method === "GET") {
+      if (!canReadOrg) return send(response, 200, []);
+      const opp = searchParams.get("opportunity_id")?.slice(3);
+      const rows = [...reviewInvites.values()]
+        .filter(item => item.organization_id === scopedOrg && (!opp || item.opportunity_id === opp))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+      return send(response, 200, rows);
+    }
+    if (pathname === "/rest/v1/google_review_private_feedback" && method === "GET") {
+      if (!canReadOrg) return send(response, 200, []);
+      const rows = [...reviewFeedbacks.values()]
+        .filter(item => item.organization_id === scopedOrg)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+      return send(response, 200, rows);
+    }
+    if (pathname === "/rest/v1/google_review_snapshots" && method === "GET") {
+      if (!canReadOrg) return send(response, 200, []);
+      const rows = [...reviewSnapshots.values()]
+        .filter(item => item.organization_id === scopedOrg)
+        .sort((a, b) => b.recorded_on.localeCompare(a.recorded_on));
+      return send(response, 200, rows);
+    }
+    if (pathname === "/rest/v1/google_review_opt_outs" && method === "GET") {
+      if (!canReadOrg) return send(response, 200, []);
+      const rows = [...reviewOptOuts.values()].filter(item => item.organization_id === scopedOrg);
+      return send(response, 200, rows);
+    }
+    if (pathname === "/rest/v1/rpc/create_google_review_invite" && method === "POST") {
+      const input = await read(request);
+      const { p_org, p_crm_id, p_opportunity_id, p_idempotency_key, p_channel, p_status, p_invite_text, p_failure_reason, p_public_token } = input;
+      if (p_org !== commercialOrg) return send(response, 403, { code: "42501" });
+      const deal = opportunities.get(p_opportunity_id);
+      if (!deal || deal.organization_id !== p_org || deal.crm_id !== p_crm_id) return send(response, 404, { code: "P0002" });
+      if (deal.outcome !== "won") return send(response, 400, { code: "23514" });
+      const byIdem = [...reviewInvites.values()].find(item => item.organization_id === p_org && item.idempotency_key === p_idempotency_key);
+      if (byIdem) return byIdem.opportunity_id === p_opportunity_id ? send(response, 200, byIdem) : send(response, 409, { code: "23505" });
+      const active = [...reviewInvites.values()].find(item => item.organization_id === p_org && item.opportunity_id === p_opportunity_id && item.status !== "cancelled");
+      if (active) return send(response, 200, active);
+      const profile = businessProfiles.get(p_org);
+      if (!profile?.google_reviews_enabled || !validGoogleReviewUrl(profile.google_review_url)) return send(response, 400, { code: "23514" });
+      if (deal.contact_id) {
+        if (reviewOptOuts.has(`${p_org}:${deal.contact_id}`)) return send(response, 400, { code: "23514" });
+        const cutoff = Date.now() - (profile.google_reviews_min_interval_days ?? 30) * 86_400_000;
+        const recent = [...reviewInvites.values()].find(item =>
+          item.organization_id === p_org && item.contact_id === deal.contact_id && item.status !== "cancelled" && Date.parse(item.created_at) > cutoff,
+        );
+        if (recent) return send(response, 400, { code: "23514" });
+      }
+      const owner = workspaces.get(account.user.id);
+      const nowIso = new Date().toISOString();
+      const row = {
+        id: randomUUID(), organization_id: p_org, crm_id: p_crm_id, opportunity_id: p_opportunity_id,
+        contact_id: deal.contact_id ?? null, contact_label: (deal.contact ?? "").slice(0, 90), opportunity_title: deal.title.slice(0, 120),
+        idempotency_key: p_idempotency_key, public_token: p_public_token || randomBytes(24).toString("hex"),
+        channel: p_channel, status: p_status, invite_text: p_invite_text.trim(), destination_url: profile.google_review_url,
+        confirmed_by: account.user.id, confirmed_by_label: owner?.display_name ?? "Equipe", confirmed_at: nowIso,
+        sent_at: p_status === "sent" ? nowIso : null,
+        failure_reason: p_status === "failed" ? (p_failure_reason || "Falha simulada no envio.") : "",
+        click_count: 0, last_clicked_at: null, created_at: nowIso, updated_at: nowIso,
+      };
+      reviewInvites.set(row.id, row);
+      return send(response, 200, row);
+    }
+    if (pathname === "/rest/v1/rpc/update_google_review_invite_status" && method === "POST") {
+      const { p_org, p_invite_id, p_next_status, p_channel, p_failure_reason } = await read(request);
+      if (p_org !== commercialOrg) return send(response, 403, { code: "42501" });
+      const invite = reviewInvites.get(p_invite_id);
+      if (!invite || invite.organization_id !== p_org) return send(response, 404, { code: "P0002" });
+      if (!["pending", "failed"].includes(invite.status)) return send(response, 400, { code: "23514" });
+      const nowIso = new Date().toISOString();
+      const updated = {
+        ...invite, status: p_next_status, channel: p_channel ?? invite.channel,
+        confirmed_at: nowIso, sent_at: p_next_status === "sent" ? nowIso : invite.sent_at,
+        failure_reason: p_next_status === "failed" ? (p_failure_reason || "Falha simulada no envio.") : "",
+        updated_at: nowIso,
+      };
+      reviewInvites.set(invite.id, updated);
+      return send(response, 200, updated);
+    }
+    if (pathname === "/rest/v1/rpc/set_google_review_opt_out" && method === "POST") {
+      const { p_org, p_contact_id, p_enabled, p_reason } = await read(request);
+      if (p_org !== commercialOrg) return send(response, 403, { code: "42501" });
+      const contact = reviewContacts.get(p_contact_id);
+      if (!contact || contact.organization_id !== p_org) return send(response, 404, { code: "P0002" });
+      const keyId = `${p_org}:${p_contact_id}`;
+      if (p_enabled) reviewOptOuts.set(keyId, { organization_id: p_org, contact_id: p_contact_id, reason: p_reason ?? "", opted_out_at: new Date().toISOString() });
+      else reviewOptOuts.delete(keyId);
+      return send(response, 200, Boolean(p_enabled));
+    }
+    if (pathname === "/rest/v1/rpc/delete_contact_review_history" && method === "POST") {
+      const { p_org, p_contact_id } = await read(request);
+      if (p_org !== commercialOrg) return send(response, 403, { code: "42501" });
+      for (const [id, fb] of reviewFeedbacks) if (fb.organization_id === p_org && fb.contact_id === p_contact_id) reviewFeedbacks.delete(id);
+      let removed = 0;
+      for (const [id, inv] of reviewInvites) if (inv.organization_id === p_org && inv.contact_id === p_contact_id) { reviewInvites.delete(id); removed++; }
+      reviewOptOuts.delete(`${p_org}:${p_contact_id}`);
+      return send(response, 200, removed);
+    }
+    if (pathname === "/rest/v1/rpc/record_google_review_snapshot" && method === "POST") {
+      const { p_org, p_recorded_on, p_public_review_count, p_source_note } = await read(request);
+      if (p_org !== commercialOrg) return send(response, 403, { code: "42501" });
+      const keyId = `${p_org}:${p_recorded_on}`;
+      const existing = reviewSnapshots.get(keyId);
+      const row = {
+        id: existing?.id ?? randomUUID(), organization_id: p_org, recorded_on: p_recorded_on,
+        public_review_count: p_public_review_count, source_note: p_source_note || "Perfil da Empresa no Google",
+        created_at: existing?.created_at ?? new Date().toISOString(),
+      };
+      reviewSnapshots.set(keyId, row);
+      return send(response, 200, row);
+    }
+    const commercialContext = commercialContexts.get(commercialOrg);
+    const kanbanFixture=kanbanOrganizations.has(commercialOrg);
+    if (pathname==="/rest/v1/commercial_leads" && searchParams.has("converted") && method==="GET") {
+      if (canReadOrg&&dashboardFailures.has(scopedOrg)) return send(response,503,{code:"57014"});
+      const date=searchParams.get("next_contact")?.slice(4);
+      const rows=canReadOrg?(dashboardLeads.get(scopedOrg)??[]).filter(lead=>lead.next_contact<=date &&
+        ![...opportunities.values()].some(item=>item.organization_id===scopedOrg&&item.lead_id===lead.id)):[];
+      return sendRows(response,method,searchParams,rows);
+    }
+    if (pathname==="/rest/v1/rpc/save_commercial_document" && method==="POST") {
+      const {org,deal,document_kind,content}=await read(request);
+      if (org!==commercialOrg || (deal && opportunities.get(deal)?.organization_id!==org)) return send(response,403,{code:"42501"});
+      if (["proposal","quote"].includes(document_kind) && !["scope","items","terms","expires_on"].every(key=>content?.[key]?.trim())) {
+        return send(response,400,{code:"23514"});
+      }
+      const id=randomUUID();
+      savedDocuments.set(id,{id,title:content.title,kind:document_kind,organization_id:org,opportunity_id:deal,
+        contact_id:null,current_version:1,approved_version:null,version:1,snapshot:content,created_at:new Date().toISOString()});
+      return send(response,200,id);
+    }
+    if (!commercialContext && method==="GET" && /\/rest\/v1\/commercial_document(s|_versions)$/u.test(pathname)) {
+      const docId=(searchParams.get("document_id")??searchParams.get("id"))?.slice(3);
+      let docs=canReadOrg?[...savedDocuments.values()].filter(doc=>doc.organization_id===scopedOrg&&(!docId||doc.id===docId)):[];
+      if (searchParams.has("commercial_documents.kind")) {
+        docs=docs.filter(doc=>["proposal","quote"].includes(doc.kind)&&["scope","items","terms","expires_on"].every(key=>doc.snapshot[key]?.trim()));
+      }
+      const rows=pathname.endsWith("_versions") ? docs.map(doc=>({...doc,document_id:doc.id})) : docs;
+      return sendRows(response,method,searchParams,rows);
+    }
+    if (kanbanFixture && pathname==="/rest/v1/rpc/commercial_deal_totals" && method==="POST") {
+      const {org,funnel,selected_stage,status,owner,tag,favorites,archived,search_term}=await read(request);
+      const groups=new Map();
+      for (const item of opportunities.values()) {
+        if (org!==commercialOrg || item.organization_id!==org || (item.archived_at!==null)!==archived
+          || (funnel && item.crm_id!==funnel) || (selected_stage && item.stage!==selected_stage) || (status && item.outcome!==status)
+          || (owner && item.owner_id!==owner) || (tag&&!item.tags.includes(tag)) || (favorites&&!item.favorite)
+          || (search_term&&!item.title.toLowerCase().includes(search_term.toLowerCase()))) continue;
+        const key=item.stage+":"+item.outcome;
+        const group=groups.get(key)??{stage:item.stage,outcome:item.outcome,deals:0,amount_cents:0,confirmed_deals:0,confirmed_cents:0};
+        group.deals++;
+        group.amount_cents+=item.amount_cents??0;
+        if (item.amount_confirmed_cents!==null) {
+          group.confirmed_deals++;
+          group.confirmed_cents+=item.amount_confirmed_cents;
+        }
+        groups.set(key,group);
+      }
+      return send(response,200,[...groups.values()]);
+    }
+    if ((account.user.email.startsWith("essential-") || kanbanFixture || account.user.email.includes("-day1-")) && !commercialContext) {
+      if (pathname==="/rest/v1/rpc/commercial_members" && method==="POST") return send(response,200,[]);
+      if (pathname === "/rest/v1/commercial_contacts" && ["GET", "HEAD"].includes(method)) {
+        const isOwn = searchParams.get("organization_id") === "eq." + commercialOrg;
+        const contactIdFilter = searchParams.get("id")?.slice(3);
+        const rows = isOwn ? [...reviewContacts.values()].filter(item => item.organization_id === commercialOrg && (!contactIdFilter || item.id === contactIdFilter)) : [];
+        return sendRows(response, method, searchParams, rows);
+      }
+      const emptyCommercial=/^\/rest\/v1\/commercial_(leads|documents|contacts|companies|activities|views|document_templates|score_settings)$/u.test(pathname);
+      if (emptyCommercial && ["GET","HEAD"].includes(method)) {
+        const isOwn=searchParams.get("organization_id")==="eq."+commercialOrg;
+        if (!isOwn) return send(response,200,[]);
+        response.writeHead(200,{"Content-Type":"application/json","Content-Range":"*/0"});
+        return response.end(method==="HEAD"?undefined:"[]");
+      }
+    }
+    if (commercialContext && pathname === "/rest/v1/rpc/commercial_members" && method === "POST") return send(response,200,[]);
+    if (commercialContext && method === "GET" && pathname.startsWith("/rest/v1/")) {
+      const table = pathname.slice("/rest/v1/".length);
+      if (Object.hasOwn(commercialContext,table)) {
+        if (searchParams.get("organization_id") !== `eq.${commercialOrg}`) return send(response,200,[]);
+        const filtered = commercialContext[table].filter(row=>[...searchParams].every(([field,condition])=>{
+          if (field==="organization_id"||!Object.hasOwn(row,field)) return true;
+          if (condition==="is.null") return row[field]===null;
+          if (condition.startsWith("eq.")) return row[field]===condition.slice(3);
+          if (condition.startsWith("in.(")) return condition.slice(4,-1).split(",").includes(row[field]);
+          return true;
+        }));
+        const offset = Number(searchParams.get("offset")??0);
+        const limit = Number(searchParams.get("limit")??filtered.length);
+        return send(response,200,filtered.slice(offset,offset+limit));
+      }
+    }
+    if (pathname === "/rest/v1/workspace_preferences") {
+      const user=account.user.id;
+      const input=method==="GET"?{}:await read(request);
+      const org=input.organization_id??searchParams.get("organization_id")?.slice(3);
+      const key=`${user}:${org}`;
+      const current=workspacePreferences.get(key);
+      if(method==="GET")return send(response,200,current?[current]:[]);
+      if(method==="POST"&&current)return send(response,409,{code:"23505"});
+      if(method==="PATCH"&&searchParams.get("revision")!==`eq.${current?.revision}`)return send(response,200,[]);
+      const updated={preferences:input.preferences,revision:input.revision??1};
+      workspacePreferences.set(key,updated);
+      return send(response,method==="POST"?201:200,[updated]);
+    }
+    if(pathname==="/rest/v1/rpc/workspace_search"&&method==="POST"){
+      const {org,term,search_kind,page_offset}=await read(request);
+      const owner=workspaces.get(account.user.id)?.organizationId;
+      const normalize=value=>value.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
+      const records=org===owner?[...opportunities.values()].filter(item=>item.organization_id===org).flatMap(item=>[
+        {kind:"budget",title:item.title,resource_id:item.id,model_id:item.crm_id},
+        {kind:"contact",title:item.contact,resource_id:item.id,model_id:item.crm_id},
+      ]):[];
+      return send(response,200,records.filter(row=>(search_kind==="all"||row.kind===search_kind)&&normalize(row.title).includes(normalize(term))).slice(page_offset,page_offset+13));
+    }
+    if(pathname==="/rest/v1/workspace_notifications"){
+      const user=account.user.id;
+      const org=searchParams.get("organization_id")?.slice(3);
+      const filter=searchParams.get("event_id")?.slice(3);
+      const rows=[...followUps.values()].filter(event=>event.actor_id===user&&event.organization_id===org&&(!filter||event.id===filter));
+      if(method==="PATCH"){
+        const {read_at}=await read(request);
+        for(const event of rows)notificationReads.set(event.id,notificationReads.get(event.id)??read_at);
+        return send(response,204);
+      }
+      return send(response,200,rows.filter(event=>searchParams.get("read_at")!=="is.null"||!notificationReads.has(event.id)).map(event=>({event_id:event.id,created_at:event.occurred_at,read_at:notificationReads.get(event.id)??null,crm_follow_up_events:{crm_id:event.crm_id,opportunity_id:event.opportunity_id,kind:event.kind}})));
     }
     if(pathname==="/rest/v1/rpc/record_crm_follow_up"&&method==="POST"){
       const input=await read(request);
@@ -211,20 +734,27 @@ const server = createServer(async (request, response) => {
         const model=configurations.get(values.crm_id);
         if(!organization || values.organization_id!==organization || model?.organization_id!==organization) return send(response,403,{code:"42501"});
         if(!model.configuration.stages.includes(values.stage))return send(response,400,{code:"23514"});
-        const item={...values,id:randomUUID(),revision:1,outcome:"open"};
+        if(values.creation_request&&[...opportunities.values()].some(item=>item.organization_id===organization&&item.crm_id===values.crm_id&&item.creation_request===values.creation_request))return send(response,409,{code:"23505"});
+        const item={contact_id:null,amount_cents:null,owner_id:null,expected_close:null,next_action:"",loss_reason:"",
+          notes:"",tags:[],custom_fields:{},favorite:false,archived_at:null,lead_id:null,updated_at:new Date().toISOString(),
+          ...values,id:randomUUID(),revision:1,outcome:"open"};
         opportunities.set(item.id,item);
         return send(response,201,item);
       }
-      if(!organization||searchParams.get("organization_id")!=="eq."+organization)return send(response,200,[]);
+      if (!canReadOrg) return sendRows(response,method,searchParams,[]);
       const crm=searchParams.get("crm_id");
       const id=searchParams.get("id");
+      const creation=searchParams.get("creation_request");
       const dates=searchParams.getAll("next_contact");
       const outcome=searchParams.get("outcome");
-      const items=[...opportunities.values()].filter(item=>item.organization_id===organization&&
+      const archive=searchParams.get("archived_at");
+      const items=[...opportunities.values()].filter(item=>item.organization_id===scopedOrg&&
         (!outcome||outcome==="eq."+item.outcome)&&
-        (!crm||crm==="eq."+item.crm_id)&&(!id||id==="eq."+item.id)&&
+        (archive!=="is.null"||!item.archived_at)&&(archive!=="not.is.null"||Boolean(item.archived_at))&&
+        (!crm||crm==="eq."+item.crm_id)&&(!id||id==="eq."+item.id)&&(!creation||creation==="eq."+item.creation_request)&&
         dates.every(date=>{
           if(date==="is.null")return item.next_contact===null;
+          if(date==="not.is.null")return item.next_contact!=null;
           if(!item.next_contact)return false;
           const [operator,...value]=date.split(".");
           const target=value.join(".");
@@ -233,8 +763,18 @@ const server = createServer(async (request, response) => {
           if(operator==="gt")return item.next_contact>target;
           return operator==="eq"&&item.next_contact===target;
         }));
-      if(method==="GET")return send(response,200,items);
+      if(method==="GET") {
+        if (!kanbanFixture) return sendRows(response,method,searchParams,items);
+        const stage=searchParams.get("stage")?.slice(3);
+        const term=searchParams.get("title")?.slice(7,-1).toLowerCase();
+        const offset=Number(searchParams.get("offset")??0);
+        const limit=Number(searchParams.get("limit")??items.length);
+        return send(response,200,items.filter(item=>(!stage||item.stage===stage)
+          && (!term||item.title.toLowerCase().includes(term))).slice(offset,offset+limit));
+      }
+      if (method==="HEAD") return sendRows(response,method,searchParams,items);
       if(method==="PATCH"){
+        if (organization!==scopedOrg) return send(response,403,{code:"42501"});
         const item=items.find(value=>searchParams.get("revision")==="eq."+value.revision);
         if(!item)return send(response,200,[]);
         const values=await read(request);
@@ -290,7 +830,9 @@ const server = createServer(async (request, response) => {
       }
       if (method === "POST") {
         if (workspace) return send(response, 409, { code: "23505" });
-        workspaces.set(id, { ...await read(request), owner_id: id, organizationId:randomUUID() });
+        const record = await read(request);
+        const organizationId = supportFixture ? await supportFixture.createWorkspace(id, record) : randomUUID();
+        workspaces.set(id, { ...record, owner_id: id, organizationId });
         return send(response, 201);
       }
     }
@@ -299,4 +841,4 @@ const server = createServer(async (request, response) => {
     return send(response, 500, { code: "test_fixture_error", msg: "Invalid test request" });
   }
 });
-server.listen(3182, "127.0.0.1");
+server.listen(fixturePort, "127.0.0.1");

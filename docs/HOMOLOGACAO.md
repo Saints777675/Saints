@@ -9,6 +9,13 @@
 
 Use o próprio celular do participante e faça a primeira rodada sem orientação. Registre em cada tarefa o ambiente, o aparelho, se foi concluída, se exigiu ajuda, onde a pessoa parou e o que esperava encontrar. Use os bloqueios recorrentes para definir a próxima revisão. Separe registros de emulação e de aparelhos físicos. Na homologação hospedada, inclua a entrega de e-mail real e a restauração em projeto isolado com dados fictícios.
 
+Na revisão da proposta, peça à pessoa que alterne entre dois pedidos fictícios. Observe se identifica qual pedido está editando, se revisa o preço depois de uma alteração e se reencontra a proposta depois de sair e entrar novamente. Registre uma linha por participante e tarefa, sem nomes, e-mails ou dados de clientes.
+
+| Perfil e aparelho | Tarefa | Concluiu sem ajuda? | Onde parou e o que esperava | Ajuste a avaliar |
+| --- | --- | --- | --- | --- |
+| MEI · a preencher na sessão | | | | |
+| Pequena equipe · a preencher na sessão | | | | |
+
 ### Ativação do acesso social e e-mail
 
 1. Em um projeto Supabase da Saints, aplique as migrations em ordem. Configure a origem usada para acessar a aplicação em `SITE_URL`, a URL do projeto em `NEXT_PUBLIC_SUPABASE_URL` e sua chave publicável em `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
@@ -50,6 +57,12 @@ Na compilação local de produção, a landing abriu com 412, 810 e 1440 px sem 
 3. O teste verifica `/healthz`, landing, login, bloqueio de rastreamento e redirecionamento anônimo de `/demo` e `/app`. A rota de saúde indica disponibilidade do servidor. A validação do provedor e do banco ocorre nas etapas de conta e dados. A suíte de navegador habilita a demonstração apenas em loopback com `SAINTS_INTERNAL_DEMO=1` e `SITE_ENVIRONMENT=local`.
 
 ## Verificação com um projeto Supabase de homologação
+
+Em 14 de dezembro de 2026, as migrations `20261214120000_support_handoff.sql`, `20261214180000_support_quick_replies.sql` e `20261214193000_commercial_deal_totals.sql` foram aplicadas, nessa ordem, apenas no **Saints — Homologação**. O histórico ficou com 19 entradas e os três identificadores originais do Git. As migrations de monitor de conexão e adoção do simulador continuam pendentes nesse projeto.
+
+O catálogo confirmou as colunas `pix_key`, `location` e `scheduling`, com valor padrão vazio, e a RLS nas tabelas de Atendimento e no perfil comercial. Membros leem o próprio workspace. Proprietários e administradores editam o perfil. A tabela privada de uso dos atalhos está sem concessões de acesso direto às contas da aplicação. A RPC valida a organização e o responsável pela conversa. A conferência foi feita no banco, sem criar conversas de teste no ambiente hospedado.
+
+No Kanban, o catálogo confirmou `amount_confirmed_cents`, a regra que vincula a confirmação ao valor da negociação e o gatilho de validação. A RLS mantém a leitura por integrantes da organização e a escrita por `owner`, `admin` e `member`. A RPC de totais roda com as permissões da conta autenticada. O acesso anônimo à coluna e à RPC está bloqueado. A consulta da RPC para uma organização fictícia devolveu uma lista vazia. Os dados existentes ficaram sem confirmação automática.
 
 1. Use um projeto da Saints destinado à homologação. Configure sua origem em `SITE_URL` e o par de credenciais publicáveis do projeto.
 2. Configure confirmação por e-mail, provedor de envio, `Site URL` e os redirecionamentos exatos para `/auth/confirm` e `/auth/confirm?flow=recovery` na origem de homologação. Use destinatários de teste. O fluxo PKCE troca um código no mesmo navegador em que o pedido começou. Um template personalizado pode encaminhar `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` na confirmação e usar `type=recovery` na recuperação. [Templates de e-mail](https://supabase.com/docs/guides/auth/auth-email-templates) · [Fluxo PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow)

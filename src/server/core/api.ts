@@ -10,7 +10,7 @@ const errors = {
   conflict: [409,"Já existe um modelo com este nome ou ele mudou. Atualize a página e tente novamente."],
   too_large: [413,"A solicitação excede o tamanho permitido."],
   media_type: [415,"Envie os dados no formato JSON."],
-  rate_limited: [429,"Aguarde um minuto antes de enviar outra pergunta."],
+  rate_limited: [429,"Aguarde um minuto antes de tentar novamente."],
   unavailable: [503,"Este serviço está temporariamente indisponível."],
 } as const;
 

@@ -2,6 +2,14 @@
 
 Antes de alterar o projeto, consulte o [Master Prompt V2.0](docs/MASTER_PROMPT_V2.md), o [adendo V2.1](docs/MASTER_PROMPT_V2_1.md) e o trecho pertinente do [plano de trabalho](docs/MASTER_PLAN.md). A V2.1 prevalece nos temas que atualiza. A [V1.0](docs/MASTER_PROMPT.md) e as instruções anteriores complementam os pontos compatíveis. Registre mudanças de escopo aprovadas pelo fundador.
 
+Para a execução das etapas 01–05 do Master Development Protocol V1.0, use o [relatório de auditoria](docs/AUDIT_REPORT.md) e os [procedimentos de sincronização](docs/DEVICE_SYNC.md). Registre aprovação de cada verificação com evidência local, simulada ou hospedada.
+
+Para continuar o Intelligence Engine da Saints IA, leia primeiro [AI_PROGRESS.md](docs/ai/AI_PROGRESS.md). Preserve esse registro no Git e mantenha a implantação das migrations e do provedor separada dos testes com dados fictícios.
+
+Para a fundação da experiência, consulte o [estado atual](docs/PROJECT_STATE.md), as [decisões da etapa](docs/DECISIONS.md) e o [relatório 06.1](docs/stages/STAGE_06_01_REPORT.md). A organização selecionada precisa permanecer explícita nos links contextuais e ser revalidada no servidor. Registre o estado da migration por ambiente antes de declarar persistência homologada.
+
+Para vendas, consulte o [relatório 06.2](docs/stages/STAGE_06_02_REPORT.md). Reutilize negociações e propostas existentes, preserve vínculos ao editar funis e use as operações transacionais para conversão, versões e aprovação. Valide escopo, itens, condições e validade de propostas e orçamentos no contrato e no banco. Consulte vínculos explícitos pelo ID dentro do workspace e preserve os limites das listas. Confirme as migrations do ambiente antes de homologar com dados reais.
+
 ## Entregas e autorização
 
 - A Entrega 0 cobre auditoria e planejamento. O fundador autorizou todas as entregas locais do Master Prompt, com avanço contínuo entre elas. Registre evidências e pendências em cada marco.

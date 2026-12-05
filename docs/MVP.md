@@ -1,5 +1,52 @@
 # Saints · MVP demonstrativo
 
+## Dia 1 · Painel Hoje e primeiros passos
+
+- O Essencial e o Pro compartilham o resumo do workspace ativo. Retornos vencidos ou de hoje usam o fuso da empresa. O orçamento assume a contagem do lead convertido. A lista de orçamentos em aberto exclui arquivados.
+- O checklist lê oportunidades e versões gravadas no banco. Uma proposta ou orçamento conta após salvar uma versão comercial completa, com escopo, itens, condições e validade. A primeira versão pode concluir o passo. A prévia do editor e a aprovação do cliente são eventos distintos.
+- A seção recolhe quando os três passos estão completos. O servidor recalcula o progresso em cada sessão. Perfis de consulta veem o progresso e os destinos de leitura.
+- Mudanças em Hoje, agenda e primeiros passos, links e rótulos dos módulos de CRM e comercial, com cobertura nas suítes de autenticação e workspace. Passaram `pnpm lint`, `pnpm build`, `pnpm typecheck`, 32 testes de `pnpm test:unit` e 10 verificações de `pnpm test:db`.
+- Os 21 cenários de autenticação e vendas tiveram resultado aprovado entre a rodada inicial e a reexecução das regressões. Passaram seis cenários de `workspace.spec.ts` no Chromium. O percurso verificou foco, contraste e áreas de toque em 390, 768 e 1440 px, com navegador emulado e dados fictícios. A homologação do fluxo em ambiente hospedado segue pendente.
+
+## Totais no Kanban
+
+- No Essencial, o teste editou uma negociação para R$ 1.490,25, moveu o card por teclado para orçamento e por arraste para fechamento. O total confirmado ficou em zero enquanto a pendência estava aberta. Após confirmação manual, o total passou a R$ 1.490,25 e o indicador passou de 0 de 1 para 1 de 1.
+- No Pro, o teste verificou as colunas equivalentes e a mudança dos totais ao filtrar por título. A soma incluiu 26 negociações de orçamento, mesmo com a página limitada a 25 registros. O banco local verificou isolamento entre organizações, leitura por viewer, bloqueio da escrita por viewer, conflitos de revisão e invalidação da confirmação.
+- Lint, tipagem, build, 32 testes unitários, 10 verificações de banco e 7 cenários do Playwright passaram. A inspeção em 390, 768 e 1440 px cobriu foco, contraste, toque e rolagem. Foram usados dados fictícios e navegador emulado. A migration foi aplicada no Saints — Homologação, onde conferimos o histórico, a RLS e os privilégios. [Arquitetura e cálculo](BACKEND_ARCHITECTURE.md#totais-no-kanban) · [Registro de homologação](HOMOLOGACAO.md#verificação-com-um-projeto-supabase-de-homologação)
+
+## Respostas rápidas no Atendimento
+
+- O teste de navegador salvou uma chave Pix fictícia, endereço, preço e link de agendamento em Minha Empresa. Uma conversa já aberta consultou os dados novos e inseriu cada atalho no rascunho, preservando o texto anterior. Sem envio confirmado, o banco manteve a mesma contagem de mensagens.
+- A validação cobriu um campo vazio, chave Pix inválida com preservação do formulário, limite do rascunho, envio explícito do texto revisado e desaparecimento dos atalhos ao devolver a conversa à IA. O PostgreSQL embarcado verificou permissões, isolamento entre duas organizações e deduplicação do uso.
+- Playwright e Axe verificaram teclado, foco, áreas de toque de 44 px, contraste e ausência de rolagem horizontal em 390, 768 e 1440 px. Passaram lint, tipagem, build, 30 testes unitários, 9 de banco, 28 de Python e 13 cenários de navegador, incluindo Atendimento, chat geral, simulador e navegação por plano. Foram usados navegador emulado, modelo e transporte de teste. [Arquitetura e medição](BACKEND_ARCHITECTURE.md#respostas-rápidas)
+
+## Lead quente e transbordo humano
+
+- O Atendimento persistiu pedidos de Pix e confirmações de agendamento como intenção de compra. O teste no navegador encaminhou pedidos de ajuda humana com motivo próprio, inclusive após uma frase negativa sobre pagamento. Em todos esses casos, a fila registrou a mensagem do cliente e manteve a IA pausada.
+- O PostgreSQL embarcado aplicou a migration da fila e verificou isolamento entre duas organizações, permissões por papel, atribuição concorrente, alertas deduplicados e descarte de respostas atrasadas. O teste de navegador observou o aviso em **Hoje** e confirmou que a falha de aviso manteve a pendência disponível.
+- O teste assumiu uma conversa, exibiu o responsável e o tempo até a atribuição, reteve novas mensagens durante a pausa e confirmou que a IA respondeu a uma nova mensagem depois da devolução de controle.
+- Passaram lint, tipagem, build, 27 testes unitários, 8 de banco, 28 de Python e 12 cenários de navegador. Playwright verificou teclado, foco, contraste com Axe e rolagem em 390, 768 e 1440 px. A validação usou transporte local e dados fictícios. [Arquitetura do transbordo](BACKEND_ARCHITECTURE.md#atendimento-e-transbordo-humano)
+
+## Testar minha IA
+
+- Em Minha Empresa, o teste salvou revisão por R$ 150 e atendimento até 11h, alterou os dados para R$ 290 e atendimento até 19h e confirmou que a resposta usou os dois valores novos. A conversa foi limpa na interface.
+- A integração local recusou o pedido para criar card, enviar mensagem, disparar alerta e registrar venda. A auditoria observou apenas a RPC de adoção. O histórico e as cotas do chat real continuaram iguais. A API recusou requisições sem sessão, de origem externa e para outra organização.
+- Playwright verificou teclado, foco, contraste com Axe e ausência de rolagem horizontal em 390, 768 e 1440 px. Passaram lint, tipagem, build, 24 testes unitários, 6 de banco, 25 testes Python e 13 cenários de navegador da Saints IA, dos planos e do monitor.
+- A resposta usou um modelo de teste. O transporte pelo SDK oficial também foi testado com HTTP simulado para conferir o esquema de saída e a ausência de ferramentas. A migration de adoção foi validada no PostgreSQL embarcado. [Arquitetura do simulador](BACKEND_ARCHITECTURE.md#testar-minha-ia)
+
+## Monitor de conexão do WhatsApp
+
+- O PostgreSQL embarcado aplicou as 17 migrations. Os testes verificaram o isolamento entre duas organizações, a reserva de um alerta por incidente e o bloqueio de gravações pelo usuário.
+- A integração de teste aplicou a migration, simulou dez minutos de queda e registrou um único alerta. Uma resposta sem o identificador deixou o incidente aberto. A mensagem sintética autorizada passou pelo Next.js e pelo FastAPI com modelo simulado, encerrou o incidente e gravou o tempo de retomada.
+- Lint, tipagem, build, 24 testes unitários e 5 testes de banco passaram. A versão compilada passou os 8 cenários privados do monitor e dos planos, com teclado, foco, contraste pelo Axe e layout em 390, 768 e 1440 px no Chromium. O workspace público passou 18 cenários em Chrome, Firefox e WebKit.
+- A simulação usou dados fictícios e execução local. A validação por um número real de WhatsApp e a entrega de e-mail dependem dos respectivos provedores. [Operação do monitor](BACKEND_ARCHITECTURE.md#monitor-de-conexão-do-whatsapp)
+
+## Sincronização entre aparelhos
+
+- No checkout isolado desta entrega, passaram lint, tipagem, build, 11 testes unitários, duas suítes PostgreSQL, 52 testes de navegador, 11 testes de autenticação e dois testes com Gemini simulado. O backend passou sete testes no Python 3.12. Os testes de importação cobriram prévia sem gravação, repetição, conflitos e isolamento. O endpoint de projetos retornou `401` sem sessão e usou `private, no-store`.
+- As auditorias de dependências de produção de JavaScript e do ambiente Python não apontaram vulnerabilidades conhecidas. Bandit e a varredura de segredos passaram.
+- No PC, o site e o backend responderam nas portas locais e usam o projeto Supabase Saints. A persistência da IA está desligada no serviço instalado. Publicação, migrations e importação real aguardam autorização. O notebook e o teste bidirecional entre aparelhos estão pendentes.
+
 ## Proteção contra senhas expostas
 
 - Os 11 testes de autenticação passaram com serviços simulados. O cadastro recusou a senha de teste exposta e uma consulta indisponível. A recuperação recusou a senha exposta e aceitou uma senha válida no mesmo fluxo. A consulta real por prefixo reconheceu um exemplo público de senha exposta.
@@ -71,6 +118,7 @@ A configuração de contas e e-mails exige um projeto Saints. As políticas são
 - A landing foi verificada entre 320 e 2560 px. CRM, configurações e planos passaram em 320, 768, 1440 e 2560 px. A emulação de Pixel 7, iPhone 13 e iPad de 7ª geração verificou a landing, o foco por toque e o formulário de prévia do CRM. A verificação em aparelhos físicos permanece pendente.
 - `pnpm test:db` aplica as seis migrations em PostgreSQL embarcado. Verifica provisionamento de organizações existentes, leitura e escrita isoladas, papel `viewer`, acesso anônimo, limites de configuração, revisões concorrentes, histórico sem duplicação e isolamento de ofertas.
 - `pnpm test:auth` inicia um provedor simulado em loopback. A suíte cobre cadastro PF/PJ, confirmação por token e por código PKCE, renovação e revogação da sessão, onboarding, recuperação, logout, feedback, CRM persistido e assistente privada. As verificações incluem origem inválida, payload excessivo e revisão desatualizada.
+- Em 3 de dezembro de 2026, `pnpm test:gemini` com a versão compilada, autenticação simulada e transporte progressivo verificou o envio por Enter, a quebra de linha por Shift+Enter, a composição de caracteres e a seleção de Assistência. A tela foi conferida no Chromium entre 320 e 1440 px.
 - `pnpm test:unit` passou com nove testes de templates de CRM, ambiente, simulações e classificação dos retornos.
 - `pnpm smoke:preview` passou nas seis verificações HTTP da prévia de produção local, incluindo `/healthz`, rastreamento desativado e redirecionamento anônimo de `/app`.
 - `pnpm audit --prod` retornou zero vulnerabilidades conhecidas no catálogo consultado.

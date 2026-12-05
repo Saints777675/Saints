@@ -1,6 +1,6 @@
 import { forwardGemini } from "@/server/modules/assistant/gemini-gateway";
 
-async function handler(request: Request, { params }: RouteContext<"/api/v1/assistant/gemini/[...resource]">) {
+async function handler(request: Request, { params }: { params: Promise<{ resource: string[] }> }) {
   return forwardGemini(request, (await params).resource);
 }
 

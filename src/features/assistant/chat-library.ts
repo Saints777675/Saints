@@ -1,5 +1,7 @@
-export type Turn = { id: string; role: "user" | "assistant"; content: string };
-export type Conversation = { id: string; title: string };
+import type { AssistantStep } from "./knowledge";
+
+export type Turn = { id: string; role: "user" | "assistant"; content: string; next?: AssistantStep; turn_id?: string };
+export type Conversation = { id: string; title: string; project_id?: string | null; favorite?: boolean; archived?: boolean };
 
 export type ChatLibrary = {
   chats: (Conversation & { turns: Turn[] })[];
