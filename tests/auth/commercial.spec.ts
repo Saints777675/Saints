@@ -113,6 +113,13 @@ test("agência cadastra lead, move negociação por teclado e aprova proposta no
   await expect(page.getByRole("heading",{name:leadName})).toBeVisible();
   const sales = page.getByRole("navigation",{name:"Áreas comerciais"});
   await sales.getByRole("link",{name:"Negociações",exact:true}).click();
+  await page.getByRole("checkbox", { name: `Selecionar ${leadName}` }).check();
+  await page.getByText("Ações em lote · 1 selecionadas", { exact: true }).click();
+  const bulkConfirmation = page.getByRole("checkbox", { name: "Aplicar a ação às 1 negociações selecionadas." });
+  await bulkConfirmation.check();
+  await page.getByRole("combobox", { name: "Ação", exact: true }).selectOption("restore");
+  await expect(bulkConfirmation).not.toBeChecked();
+
   const selector = page.getByLabel(`Etapa de ${leadName}`);
   await expect(selector).toHaveValue("Novo lead");
   await selector.focus();
@@ -125,9 +132,14 @@ test("agência cadastra lead, move negociação por teclado e aprova proposta no
   await expect(page.getByRole("combobox",{name:"Negociação",exact:true})).toHaveValue(dealId);
   await page.getByLabel("Título",{exact:true}).fill(documentTitle);
   await page.getByLabel("Nome da empresa emissora").fill("Agência Exemplo");
+  await page.getByLabel("Valor em reais", { exact: true }).fill("1490,00");
+  await page.getByRole("combobox", { name: "Usar um template", exact: true }).selectOption("sites");
+  await expect(page.getByLabel("Título", { exact: true })).toHaveValue(documentTitle);
+  await expect(page.getByLabel("Nome da empresa emissora")).toHaveValue("Agência Exemplo");
+  await expect(page.getByLabel("Valor em reais", { exact: true })).toHaveValue("1490,00");
+  await expect(page.getByRole("textbox", { name: "Escopo", exact: true })).toHaveValue(/publicação do site/);
   await page.getByRole("textbox",{name:"Escopo",exact:true}).fill("Criação do site da loja.");
   await page.getByRole("textbox",{name:"Itens",exact:true}).fill("Páginas e catálogo básico.");
-  await page.getByLabel("Valor em reais",{exact:true}).fill("1490,00");
   await page.getByLabel("Validade").fill("2027-01-15");
   await page.getByRole("textbox",{name:"Condições",exact:true}).fill("Duas revisões de conteúdo.");
   await page.getByRole("button",{name:"Revisar documento"}).click();

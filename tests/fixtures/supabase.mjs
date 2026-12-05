@@ -15,6 +15,7 @@ const followUps = new Map();
 const workspacePreferences = new Map();
 const notificationReads = new Map();
 const additionalSpaces = new Map();
+const commercialContexts = new Map();
 let signupAutoConfirm = false;
 const key = randomBytes(32);
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -82,6 +83,25 @@ const server = createServer(async (request, response) => {
       }
     }
     return send(response, 204);
+  }
+
+  if (pathname === "/test/seed-commercial-context" && method === "POST") {
+    const { email } = await read(request);
+    const org = workspaces.get(accounts.get(email)?.user.id)?.organizationId;
+    if (!org) return send(response,404);
+    const company = {id:randomUUID(),name:"Empresa fora da primeira página",website:""};
+    const person = {id:randomUUID(),name:"Contato fora da primeira página",company_id:company.id,customer_at:null,archived_at:null};
+    const archived = {id:randomUUID(),name:"Contato arquivado",company_id:company.id,customer_at:null,archived_at:"2026-12-01"};
+    const deal = {id:randomUUID(),title:"Negociação antiga",contact_id:person.id,crm_id:randomUUID(),archived_at:null};
+    const dealWithArchivedContact = {...deal,id:randomUUID(),contact_id:archived.id};
+    const document = {id:randomUUID(),title:"Proposta existente",kind:"proposal",contact_id:person.id,opportunity_id:deal.id};
+    const fillers = (template) => Array.from({length:100},(_,index)=>({...template,id:randomUUID(),name:`Registro ${index}`}));
+    commercialContexts.set(org,{
+      commercial_companies:[...fillers(company),company],commercial_contacts:[...fillers(person),person,archived],
+      crm_opportunities:[...fillers(deal),deal,dealWithArchivedContact],commercial_documents:[document],
+      commercial_document_templates:[],commercial_document_versions:[],commercial_activities:[],commercial_views:[],
+    });
+    return send(response,200,{org,company,person,archived,deal,dealWithArchivedContact,document});
   }
 
   try {
@@ -176,6 +196,25 @@ const server = createServer(async (request, response) => {
       }
       const memberships = [...(workspace?[{organization_id:workspace.organizationId,role:"owner",organizations:{name:workspace.name}}]:[]),...(additionalSpaces.get(account.user.id)??[])];
       return send(response,200,memberships.filter(row=>!filter||filter==="eq."+row.organization_id));
+    }
+    const commercialOrg = workspaces.get(account.user.id)?.organizationId;
+    const commercialContext = commercialContexts.get(commercialOrg);
+    if (commercialContext && pathname === "/rest/v1/rpc/commercial_members" && method === "POST") return send(response,200,[]);
+    if (commercialContext && method === "GET" && pathname.startsWith("/rest/v1/")) {
+      const table = pathname.slice("/rest/v1/".length);
+      if (Object.hasOwn(commercialContext,table)) {
+        if (searchParams.get("organization_id") !== `eq.${commercialOrg}`) return send(response,200,[]);
+        const filtered = commercialContext[table].filter(row=>[...searchParams].every(([field,condition])=>{
+          if (field==="organization_id"||!Object.hasOwn(row,field)) return true;
+          if (condition==="is.null") return row[field]===null;
+          if (condition.startsWith("eq.")) return row[field]===condition.slice(3);
+          if (condition.startsWith("in.(")) return condition.slice(4,-1).split(",").includes(row[field]);
+          return true;
+        }));
+        const offset = Number(searchParams.get("offset")??0);
+        const limit = Number(searchParams.get("limit")??filtered.length);
+        return send(response,200,filtered.slice(offset,offset+limit));
+      }
     }
     if (pathname === "/rest/v1/workspace_preferences") {
       const user=account.user.id;

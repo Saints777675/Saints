@@ -22,26 +22,27 @@ async def generate_crm_plan(
     require_private_free(data.description)
     limits.claim(actor.id, data.request_id)
     try:
-        if settings.ai_persistence_enabled:
-            reservation = await store.reserve(data.request_id)
-            if reservation == "duplicate":
-                raise ChatError("duplicate", "Esta descrição já foi enviada.", 409)
-            if reservation != "accepted":
-                raise ChatError("limit", "O limite de solicitações foi atingido. Tente mais tarde.", 429)
-
         chunks: list[str] = []
         size = 0
-        async with asyncio.timeout(settings.ai_request_timeout_seconds), aclosing(provider.stream(
-            [{"role": "user", "content": data.description}], GenerationContext(effort="fast", crm_builder=True),
-        )) as stream:
-            async for piece in stream:
-                size += len(piece.text)
-                if size > 7000:
-                    raise ChatError("invalid_preview", "A sugestão excedeu o tamanho permitido.")
-                chunks.append(piece.text)
-        raw = "".join(chunks)
-        require_private_free(raw)
-        return CrmBuilderPlan.model_validate_json(raw)
+        async with asyncio.timeout(settings.ai_request_timeout_seconds):
+            if settings.ai_persistence_enabled:
+                reservation = await store.reserve(data.request_id)
+                if reservation == "duplicate":
+                    raise ChatError("duplicate", "Esta descrição já foi enviada.", 409)
+                if reservation != "accepted":
+                    raise ChatError("limit", "O limite de solicitações foi atingido. Tente mais tarde.", 429)
+
+            async with aclosing(provider.stream(
+                [{"role": "user", "content": data.description}], GenerationContext(effort="fast", crm_builder=True),
+            )) as stream:
+                async for piece in stream:
+                    size += len(piece.text)
+                    if size > 7000:
+                        raise ChatError("invalid_preview", "A sugestão excedeu o tamanho permitido.")
+                    chunks.append(piece.text)
+        plan = CrmBuilderPlan.model_validate_json("".join(chunks))
+        require_private_free(plan.model_dump_json())
+        return plan
     except ValidationError:
         raise ChatError("invalid_preview", "A Saints IA não retornou uma configuração válida.") from None
     except TimeoutError:

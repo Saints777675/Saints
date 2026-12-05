@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-05 · Revisão do ecossistema comercial 06.2
+
+- Preserva o rascunho diante de falha de rede e os campos já preenchidos ao escolher um modelo de documento.
+- Mantém os vínculos corretos de contatos, empresas e negociações mesmo fora das primeiras opções exibidas.
+- Solicita nova confirmação após alterações em ações em lote e valida os campos essenciais de propostas e orçamentos no servidor e no banco.
+- Reforça o isolamento do Builder de CRM por workspace, a validação das respostas da IA e o encerramento de requisições demoradas.
+
 ## 2026-12-04 · Ecossistema comercial 06.2
 
 - Organiza leads, empresas, contatos e negociações em funis configuráveis com Kanban, tabela, lista, filtros, visualizações salvas e ações em lote.

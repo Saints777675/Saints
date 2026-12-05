@@ -5,6 +5,7 @@ from uuid import uuid4
 import httpx
 from fastapi.testclient import TestClient
 
+from app.main import get_store
 from app.personalization import GenerationContext
 from app.provider import GeminiProvider, Piece
 from tests.test_brain import HEADERS, assemble, settings
@@ -65,6 +66,45 @@ def test_crm_preview_rejects_invalid_schema_and_releases_admission():
         assert response.status_code == 503
         assert response.json()["error"]["code"] == "invalid_preview"
         assert "unexpected" not in response.text
+        assert not app.state.limits.active
+
+
+def test_crm_preview_checks_decoded_text_for_private_data():
+    class FixtureProvider:
+        async def stream(self, _messages, _context):
+            yield Piece(json.dumps({**PLAN, "goal": "Contato fictício contato@êxemplo.test"}))
+
+    app, _, verify = assemble(FixtureProvider())
+    with TestClient(app) as browser:
+        app.state.auth.verify = verify
+        response = browser.post(PATH, headers=HEADERS, json=request_body())
+        assert response.status_code == 400
+        assert response.json()["error"]["code"] == "private_data"
+        assert "contato@" not in response.text
+        assert not app.state.limits.active
+
+
+def test_crm_preview_deadline_covers_quota_reservation():
+    calls = []
+
+    class SlowReservation:
+        async def reserve(self, _request_id):
+            await asyncio.sleep(1)
+            return "accepted"
+
+    class FixtureProvider:
+        async def stream(self, _messages, _context):
+            calls.append(True)
+            yield Piece(json.dumps(PLAN))
+
+    app, _, verify = assemble(FixtureProvider(), ai_persistence_enabled=True, ai_request_timeout_seconds=0.02)
+    app.dependency_overrides[get_store] = SlowReservation
+    with TestClient(app) as browser:
+        app.state.auth.verify = verify
+        response = browser.post(PATH, headers=HEADERS, json=request_body())
+        assert response.status_code == 504
+        assert response.json()["error"]["code"] == "timeout"
+        assert not calls
         assert not app.state.limits.active
 
 

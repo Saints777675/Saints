@@ -84,7 +84,8 @@ export const commercialCommand = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("bulk_deals"),records:z.array(z.strictObject({id,revision})).min(1).max(50),stage:name(40).optional(),archive:z.boolean().optional(),confirm:z.literal(true)}),
   z.strictObject({action:z.literal("save_view"),name:name(60),settings:viewSettings}),
   z.strictObject({action:z.literal("delete_view"),id}),
-  z.strictObject({action:z.literal("save_document"),document:id.optional(),deal:id.optional(),contact:id.optional(),kind:documentKind,content:commercialDocument,expected:revision.optional(),request:id}),
+  z.strictObject({action:z.literal("save_document"),document:id.optional(),deal:id.optional(),contact:id.optional(),kind:documentKind,content:commercialDocument,expected:revision.optional(),request:id})
+    .refine(({kind,content}) => (kind!=="proposal" && kind!=="quote") || Boolean(content.scope && content.items && content.terms && content.expires_on)),
   z.strictObject({action:z.literal("approve_document"),document:id,expected:revision}),
   z.strictObject({action:z.literal("save_template"),title:name(90),kind:documentKind,scope:text(1500),items:text(1500),terms:text(1000)}),
 ]);

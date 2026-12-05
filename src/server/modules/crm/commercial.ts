@@ -19,6 +19,9 @@ const leadFields = "id,name,email,company,phone,source,segment,location,list_nam
 const dealFields = "id,crm_id,title,contact,contact_id,lead_id,stage,outcome,revision,updated_at,next_contact,next_action,amount_cents,owner_id,expected_close,loss_reason,notes,archived_at,favorite,tags,custom_fields";
 const contactFields = "id,name,email,phone,company_id,customer_at,archived_at,favorite,notes";
 const docFields = "id,kind,title,current_version,approved_version,opportunity_id,contact_id,created_at";
+const contactOptionFields = "id,name,company_id,customer_at";
+const companyOptionFields = "id,name,website";
+const dealOptionFields = "id,title,contact_id";
 const activityFields = "id,kind,detail,created_at,actor_id,lead_id,contact_id,opportunity_id";
 const fields = {leads:leadFields,opportunities:dealFields,contacts:contactFields,activities:activityFields,documents:docFields,proposals:docFields,"follow-ups":leadFields};
 type DataClient = Awaited<ReturnType<typeof organizationAccess>>["client"];
@@ -68,7 +71,7 @@ function commercialRows(client: DataClient, org: string, options: Query, count?:
   return query.order(order,{ascending:["name","title","expected_close","next_contact"].includes(order),nullsFirst:false}).order("id");
 }
 
-export async function commercialListing(org: string, raw: unknown, linked: {deal?:string;offer?:boolean} = {}) {
+export async function commercialListing(org: string, raw: unknown, linked: {deal?:string;contact?:string;offer?:boolean} = {}) {
   const options = parse(commercialQuery,raw);
   const {client,userId} = await organizationAccess(org,"read");
   limitRead(userId);
@@ -76,6 +79,8 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
   const view = options.view;
   const selection = commercialRows(client,org,options);
   const documents = view === "documents" || view === "proposals";
+  const requestedDeal = documents ? parse(commercialQuery.shape.id,linked.deal)?.toLowerCase() : undefined;
+  const requestedContact = documents ? parse(commercialQuery.shape.id,linked.contact)?.toLowerCase() : undefined;
   const timeZone = view==="follow-ups" ? verified(await client.from("organizations").select("time_zone").eq("id",org).single())?.time_zone : undefined;
   const today = view==="follow-ups" ? workspaceDate(timeZone) : undefined;
   const returns = today ? Promise.all([
@@ -88,17 +93,38 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     returns ?? (options.id ? selection : selection.range(offset,offset+pageSize)),
     ["leads","opportunities"].includes(view) ? client.from("crm_configurations").select("id,name,configuration,revision").eq("organization_id",org).order("name").limit(100) : null,
     !documents ? client.rpc("commercial_members",{org}) : null,
-    view === "opportunities" || documents ? client.from("commercial_contacts").select("id,name,company_id,customer_at").eq("organization_id",org).is("archived_at",null).order("name").limit(100) : null,
-    view === "contacts" ? client.from("commercial_companies").select("id,name,website").eq("organization_id",org).order("name").limit(100) : null,
+    view === "opportunities" || documents ? client.from("commercial_contacts").select(contactOptionFields).eq("organization_id",org).is("archived_at",null).order("name").limit(100) : null,
+    view === "contacts" ? client.from("commercial_companies").select(companyOptionFields).eq("organization_id",org).order("name").limit(100) : null,
     view === "opportunities" ? client.from("commercial_views").select("id,name,settings").eq("organization_id",org).order("name").limit(100) : null,
     documents ? client.from("commercial_document_templates").select("id,name,kind,scope,items,terms").eq("organization_id",org).order("name").limit(100) : null,
     view === "leads" ? client.from("commercial_score_settings").select("fit,need,information,relationship,interest").eq("organization_id",org).maybeSingle() : null,
-    documents ? client.from("crm_opportunities").select("id,title,contact_id").eq("organization_id",org).is("archived_at",null).order("updated_at",{ascending:false}).limit(100) : null,
+    documents ? client.from("crm_opportunities").select(dealOptionFields).eq("organization_id",org).is("archived_at",null).order("updated_at",{ascending:false}).limit(100) : null,
     documents && options.id ? client.from("commercial_document_versions").select("version,snapshot,created_at,actor_id").eq("organization_id",org).eq("document_id",options.id).order("version",{ascending:false}).limit(100) : null,
   ]);
   const groups = Array.isArray(items) ? items.map(result=>verified(result)??[]) : null;
   const list = groups ? groups.flatMap(group=>group.slice(0,pageSize)) : Array.isArray(items) ? [] : verified(items) ?? [];
   if (options.id && !list.length) throw new ApiError("not_found");
+  const current = options.id ? list[0] as unknown as {company_id?:string|null;contact_id?:string|null;opportunity_id?:string|null} : undefined;
+  if (documents && current && ((requestedDeal && requestedDeal!==current.opportunity_id) || (requestedContact && requestedContact!==current.contact_id))) throw new ApiError("not_found");
+  const dealOptions = deals ? verified(deals) ?? [] : [];
+  const contactOptions = contacts ? verified(contacts) ?? [] : [];
+  const companyOptions = companies ? verified(companies) ?? [] : [];
+  const selectionId = requestedDeal ?? (documents ? current?.opportunity_id : undefined);
+  const selectedDealQuery = selectionId ? client.from("crm_opportunities").select(`${dealOptionFields},crm_id`).eq("organization_id",org).eq("id",selectionId) : undefined;
+  const selectedDeal = selectedDealQuery ? verified(await (requestedDeal ? selectedDealQuery.is("archived_at",null) : selectedDealQuery).maybeSingle()) : null;
+  if (requestedDeal && (!selectedDeal || (requestedContact && selectedDeal.contact_id!==requestedContact))) throw new ApiError("not_found");
+  if (selectedDeal && !dealOptions.some(item=>item.id===selectedDeal.id)) {
+    const {id,title,contact_id}=selectedDeal;
+    dealOptions.unshift({id,title,contact_id});
+  }
+  const contactIds = new Set([requestedContact,selectedDeal?.contact_id,current?.contact_id].filter((id): id is string=>Boolean(id)));
+  const missingContacts = [...contactIds].filter(id=>!contactOptions.some(item=>item.id===id));
+  if (missingContacts.length) {
+    const response = await client.from("commercial_contacts").select(`${contactOptionFields},archived_at`).eq("organization_id",org).in("id",missingContacts);
+    const exact = (verified(response) ?? []).filter(item=>item.id!==requestedContact||item.archived_at===null);
+    contactOptions.unshift(...exact.map(({id,name,company_id,customer_at})=>({id,name,company_id,customer_at})));
+  }
+  if (requestedContact && !contactOptions.some(item=>item.id===requestedContact)) throw new ApiError("not_found");
   let entries: unknown[] = [];
   let relatedDeals: unknown[] = [];
   let relatedDocuments: unknown[] = [];
@@ -118,22 +144,27 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     }))].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,40);
     relatedDeals = negotiations ? verified(negotiations) ?? [] : [];
     relatedDocuments = docs ? verified(docs) ?? [] : [];
-    if (view === "contacts") {
-      const selected = verified(await client.from("commercial_contacts").select("company_id").eq("organization_id",org).eq("id",options.id).single());
-      if (selected?.company_id) relatedContacts = verified(await client.from("commercial_contacts").select("id,name,email,phone").eq("organization_id",org).eq("company_id",selected.company_id).is("archived_at",null).order("name").limit(50)) ?? [];
+    if (view === "contacts" && current?.company_id) {
+      const companyId = current.company_id;
+      const [people,company] = await Promise.all([
+        client.from("commercial_contacts").select("id,name,email,phone").eq("organization_id",org).eq("company_id",companyId).is("archived_at",null).order("name").limit(50),
+        companyOptions.some(item=>item.id===companyId) ? null : client.from("commercial_companies").select(companyOptionFields).eq("organization_id",org).eq("id",companyId).maybeSingle(),
+      ]);
+      relatedContacts = verified(people) ?? [];
+      const selectedCompany = company ? verified(company) : null;
+      if (selectedCompany) companyOptions.unshift(selectedCompany);
     }
   }
-  if (documents && linked.deal && linked.offer) {
-    const target = verified(await client.from("crm_opportunities").select("crm_id").eq("organization_id",org).eq("id",linked.deal).maybeSingle());
-    if (target) offer = (await openOffer({org,model:target.crm_id,opportunity:linked.deal})).offer;
+  if (selectedDeal && requestedDeal && linked.offer) {
+    offer = (await openOffer({org,model:selectedDeal.crm_id,opportunity:requestedDeal})).offer;
   }
   const versions = variants ? verified(variants) ?? [] : [];
   const rows = variants ? list.map(item=>({...item as unknown as Record<string,unknown>,commercial_document_versions:versions})) : groups ? list : list.slice(0,pageSize);
   return {
     rows, more:!options.id && (groups?groups.some(group=>group.length>pageSize):list.length>pageSize) && options.page<500,
-    pipelines:pipelines ? verified(pipelines) ?? [] : [], members:members ? verified(members) ?? [] : [], contacts:contacts ? verified(contacts) ?? [] : [],
-    companies:companies ? verified(companies) ?? [] : [], views:saved ? verified(saved) ?? [] : [], templates:templates ? verified(templates) ?? [] : [],
-    weights:weights ? verified(weights) ?? defaultWeights : defaultWeights, deals:deals ? verified(deals) ?? [] : [], entries, relatedDeals, relatedDocuments, relatedContacts, offer,
+    pipelines:pipelines ? verified(pipelines) ?? [] : [], members:members ? verified(members) ?? [] : [], contacts:contactOptions,
+    companies:companyOptions, views:saved ? verified(saved) ?? [] : [], templates:templates ? verified(templates) ?? [] : [],
+    weights:weights ? verified(weights) ?? defaultWeights : defaultWeights, deals:dealOptions, entries, relatedDeals, relatedDocuments, relatedContacts, offer,
     today,
   };
 }

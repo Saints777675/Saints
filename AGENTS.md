@@ -8,7 +8,7 @@ Para continuar o Intelligence Engine da Saints IA, leia primeiro [AI_PROGRESS.md
 
 Para a fundação da experiência, consulte o [estado atual](docs/PROJECT_STATE.md), as [decisões da etapa](docs/DECISIONS.md) e o [relatório 06.1](docs/stages/STAGE_06_01_REPORT.md). A organização selecionada precisa permanecer explícita nos links contextuais e ser revalidada no servidor. Registre o estado da migration por ambiente antes de declarar persistência homologada.
 
-Para vendas, consulte o [relatório 06.2](docs/stages/STAGE_06_02_REPORT.md). Reutilize negociações e propostas existentes, preserve vínculos ao editar funis e use as operações transacionais para conversão, versões e aprovação. Confirme as migrations do ambiente antes de homologar com dados reais.
+Para vendas, consulte o [relatório 06.2](docs/stages/STAGE_06_02_REPORT.md). Reutilize negociações e propostas existentes, preserve vínculos ao editar funis e use as operações transacionais para conversão, versões e aprovação. Valide escopo, itens, condições e validade de propostas e orçamentos no contrato e no banco. Consulte vínculos explícitos pelo ID dentro do workspace e preserve os limites das listas. Confirme as migrations do ambiente antes de homologar com dados reais.
 
 ## Entregas e autorização
 

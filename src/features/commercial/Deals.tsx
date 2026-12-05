@@ -73,11 +73,12 @@ function Pipelines({ data, dispatch }: { data: DealData; dispatch: Dispatch }) {
 }
 
 function DealEditor({ organization, item, data, defaultFunnel, dispatch }: { organization: string; item?: DealRow; data: DealData; defaultFunnel?: string; dispatch: Dispatch }) {
-  const [funnel, setFunnel] = useState(item?.crm_id ?? defaultFunnel ?? data.pipelines[0]?.id ?? "");
+  const [chosenFunnel, setFunnel] = useState<string>();
   const [saved, setSaved] = useState<string>();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
-  const pipeline = data.pipelines.find(model => model.id === funnel);
+  const pipeline = data.pipelines.find(model => model.id === (item?.crm_id ?? chosenFunnel ?? defaultFunnel)) ?? (item ? undefined : data.pipelines[0]);
+  const funnel = pipeline?.id ?? "";
   const stages = pipeline?.configuration.stages ?? [];
   const fields = pipeline?.configuration.fields ?? [];
   const contacts = item?.contact_id && !data.contacts.some(contact => contact.id === item.contact_id)
@@ -216,6 +217,7 @@ function DealFollowUp({ item, pending, save }: { item: DealRow; pending: boolean
 export function Deals({ organization, data, record, writable, dispatch, settings, onSettings }: Props) {
   const heading = useId();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmationRevision, resetConfirmation] = useState(0);
   const [dragging, setDragging] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -321,7 +323,9 @@ export function Deals({ organization, data, record, writable, dispatch, settings
     </details>}
     <ViewControls data={data} dispatch={dispatch} settings={settings} onSettings={onSettings} writable={writable}/>
     {selected.length > 0 && writable && <details className="sa-card"><summary>Ações em lote · {selected.length} selecionadas</summary>
-      <form className="sa-form" onSubmit={event => {
+      <form className="sa-form" onChange={event => {
+        if (event.target instanceof HTMLSelectElement) resetConfirmation(revision => revision + 1);
+      }} onSubmit={event => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         const stage = field(form, "stage");
@@ -338,7 +342,7 @@ export function Deals({ organization, data, record, writable, dispatch, settings
         {bulkStages.length > 0 && <label>Etapa de destino para movimentação<select name="stage">
           <option value="">Escolha a etapa</option>{bulkStages.map(stage => <option key={stage}>{stage}</option>)}
         </select></label>}
-        <Checkbox name="confirmed" required>Aplicar a ação às {selected.length} negociações selecionadas.</Checkbox>
+        <Checkbox key={JSON.stringify([confirmationRevision,selected.map(item=>[item.id,item.revision])])} name="confirmed" required>Aplicar a ação às {selected.length} negociações selecionadas.</Checkbox>
         <Button type="submit" disabled={pending}>Confirmar ação em lote</Button>
       </form>
     </details>}

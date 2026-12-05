@@ -120,9 +120,8 @@ function resultId(result:unknown):string|undefined {
 function DocumentEditor({data,document,version,defaultDeal,defaultContact,dispatch,onSaved}:{data:DocumentData;document?:DocumentRow;version?:Version;defaultDeal?:string;defaultContact?:string;dispatch:Props["dispatch"];onSaved:(id?:string)=>void}) {
   const [kind,setKind] = useState<Kind>(document?.kind ?? "proposal");
   const initialDeal = (data.deals ?? []).find(item=>item.id===defaultDeal);
-  const [deal,setDeal] = useState(initialDeal?.id ?? "");
-  const initialContact = data.contacts.find(item=>item.id===defaultContact);
-  const [contact,setContact] = useState(initialContact?.id ?? "");
+  const [deal,setDeal] = useState(defaultDeal ?? "");
+  const [contact,setContact] = useState(defaultContact ?? "");
   const [template,setTemplate] = useState<TemplateOption>();
   const [logo,setLogo] = useState(version?.snapshot.logo ?? data.offer?.logo ?? "");
   const [preview,setPreview] = useState<Content>();
@@ -137,6 +136,10 @@ function DocumentEditor({data,document,version,defaultDeal,defaultContact,dispat
   const recipient=data.contacts.find(item=>item.id===linkedContact)?.name ?? version?.snapshot.client_name;
   const values=version?.snapshot ?? data.offer;
   const usableTemplate=template?.kind===kind?template:undefined;
+  const missingLink=!document && (deal ? !chosenDeal : Boolean(contact && !data.contacts.some(item=>item.id===contact)));
+  const templateKey=usableTemplate?.id ?? "sem-template";
+
+  if (missingLink) return <p role="alert">O vínculo selecionado não está disponível neste espaço. Volte aos documentos para iniciar outro registro.</p>;
 
   return <div className="commercial-document-editor">
     {!document&&<>
@@ -147,7 +150,7 @@ function DocumentEditor({data,document,version,defaultDeal,defaultContact,dispat
         setTemplate([...starters,...data.templates].find(item=>item.id===event.target.value));setPreview(undefined);
       }}><option value="">Documento em branco</option>{[...starters,...data.templates].filter(item=>item.kind===kind).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     </>}
-    <form className="sa-form" key={`${kind}-${usableTemplate?.id ?? "vazio"}`} onChange={()=>{setPreview(undefined);setError("");}} onSubmit={event=>{
+    <form className="sa-form" onChange={()=>{setPreview(undefined);setError("");}} onSubmit={event=>{
       event.preventDefault();
       const form=new FormData(event.currentTarget);
       const field=(key:string)=>String(form.get(key)??"").trim();
@@ -187,12 +190,12 @@ function DocumentEditor({data,document,version,defaultDeal,defaultContact,dispat
         } finally {if (operation===fileVersion.current) setImageBusy(false);}
       }}/>
       {logo&&<Button variant="secondary" onClick={()=>{fileVersion.current++;setImageBusy(false);setLogo("");setPreview(undefined);}}>Remover logotipo</Button>}
-      <label>Escopo<textarea name="scope" defaultValue={usableTemplate?.scope??values?.scope} required={kind==="proposal"||kind==="quote"} maxLength={1500}/></label>
-      <label>Itens<textarea name="items" defaultValue={usableTemplate?.items??values?.items} required={kind==="proposal"||kind==="quote"} maxLength={1500}/></label>
+      <label key={templateKey+"-scope"}>Escopo<textarea name="scope" defaultValue={usableTemplate?.scope??values?.scope} required={kind==="proposal"||kind==="quote"} maxLength={1500}/></label>
+      <label key={templateKey+"-items"}>Itens<textarea name="items" defaultValue={usableTemplate?.items??values?.items} required={kind==="proposal"||kind==="quote"} maxLength={1500}/></label>
       <Field name="amount" label="Valor em reais" help="Ex.: 180,00." inputMode="decimal" maxLength={10} defaultValue={((values?.amount_cents??0)/100).toFixed(2).replace(".",",")}/>
       <Field name="discount" label="Desconto em reais" help="" inputMode="decimal" maxLength={10} defaultValue={((values?.discount_cents??0)/100).toFixed(2).replace(".",",")}/>
       <Field name="expires" label="Validade" help="" type="date" min="1900-01-01" max="9999-12-31" defaultValue={values?.expires_on ?? undefined} required={kind==="proposal"||kind==="quote"}/>
-      <label>Condições<textarea name="terms" defaultValue={usableTemplate?.terms??values?.terms} required={kind==="proposal"||kind==="quote"} maxLength={1000}/></label>
+      <label key={templateKey+"-terms"}>Condições<textarea name="terms" defaultValue={usableTemplate?.terms??values?.terms} required={kind==="proposal"||kind==="quote"} maxLength={1000}/></label>
       <Button type="submit" disabled={imageBusy||busy}>{imageBusy?"Processando logotipo…":"Revisar documento"}</Button>
     </form>
     {preview&&<section ref={previewRef} tabIndex={-1} aria-label="Prévia do documento">
@@ -290,15 +293,13 @@ function isDocumentRow(value:unknown):value is DocumentRow {
   return Boolean(value&&typeof value==="object"&&"id" in value&&typeof value.id==="string"&&"kind" in value&&typeof value.kind==="string"&&Object.hasOwn(documentKinds,value.kind)&&"title" in value&&typeof value.title==="string");
 }
 
-export function Documents({organization,data,record,dispatch,refresh,writable}:Props) {
+export function Documents({organization,data,record,defaultDeal,defaultContact,dispatch,refresh,writable}:Props&{defaultDeal?:string;defaultContact?:string}) {
   const pathname=usePathname();
   const search=useSearchParams();
   const router=useRouter();
   const [created,setCreated]=useState("");
   const rows=data.rows.filter(isDocumentRow);
   const current=rows.find(row=>row.id===record);
-  const defaultDeal=search.get("deal")??undefined;
-  const defaultContact=search.get("contact")??undefined;
   return <section aria-label="Documentos comerciais">
     {record&&<p><Link className="button secondary" href={docLink(pathname,organization)} prefetch={false}>Todos os documentos</Link></p>}
     {record ? current ? <DocumentDetail key={current.id} row={current} organization={organization} data={data} dispatch={dispatch} refresh={refresh} writable={writable}/> : <p>Documento indisponível neste espaço.</p> : <>

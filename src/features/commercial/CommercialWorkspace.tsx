@@ -23,17 +23,21 @@ export type CommercialData = {
   views:(Item&{settings:ViewSettings})[]; weights:ScoreWeights; deals:Negotiation[]; entries:Activity[];
   relatedDeals:Negotiation[];relatedDocuments:Document[];relatedContacts:Contact[];offer?:Partial<import("./contracts").DocumentSnapshot>;today?:string;
 };
-type Props = {organization:string; role:"owner"|"admin"|"member"|"viewer"; view:CommercialView; record?:string; deal?:string; offer?:boolean};
+type Props = {organization:string; role:"owner"|"admin"|"member"|"viewer"; view:CommercialView; record?:string; deal?:string; contact?:string; offer?:boolean};
 const activityLabels:Record<string,string>={lead_created:"Lead criado",lead_status:"Status alterado",lead_follow_up:"Retorno atualizado",deal_created:"Negociação criada",stage_changed:"Etapa alterada",deal_archived:"Negociação arquivada",deal_restored:"Negociação restaurada",customer_created:"Cliente cadastrado",contact_updated:"Contato atualizado",note:"Anotação",response:"Resposta registrada",proposal_approved:"Proposta aprovada",proposal_version:"Nova versão de documento",complete:"Retorno concluído",reschedule:"Retorno reagendado",won:"Negociação ganha",lost:"Negociação perdida",reopen:"Negociação reaberta"};
 const initialSettings:ViewSettings = {layout:"board", group:"stage", columns:[...dealColumns],sort:"recent"};
 const filterable = new Set<CommercialView>(["leads","opportunities","contacts","proposals","documents"]);
+
+class CommercialRequestError extends Error {
+  constructor(message:string,readonly status:number) {super(message);}
+}
 
 async function json<T>(url:string,options:RequestInit) {
   const response = await fetch(url,{...options,headers:{"Content-Type":"application/json"},cache:"no-store"});
   const payload = await response.json() as {data:T;error?:{code:string;message:string}};
   if (!response.ok) {
     const descriptions:Record<string,string>={invalid:"Confira os campos e as etapas em uso.",conflict:"O registro já existe ou foi alterado. Atualize a página antes de tentar novamente.",unavailable:"O módulo comercial está indisponível neste ambiente. Verifique se as migrations do workspace foram aplicadas."};
-    throw new Error(descriptions[payload.error?.code??""]??payload.error?.message??"Não foi possível concluir a operação.");
+    throw new CommercialRequestError(descriptions[payload.error?.code??""]??payload.error?.message??"Não foi possível concluir a operação.",response.status);
   }
   return payload.data;
 }
@@ -75,8 +79,8 @@ function Related({organization,view,id,data,writable,dispatch}:{organization:str
   </>;
 }
 
-export function CommercialWorkspace({organization,role,view,record,deal,offer}:Props) {
-  const [data,setData]=useState<CommercialData>();
+export function CommercialWorkspace({organization,role,view,record,deal,contact,offer}:Props) {
+  const [loaded,setLoaded]=useState<{query:string;data:CommercialData}>();
   const [failure,setFailure]=useState("");
   const [writeFailure,setWriteFailure]=useState("");
   const [loading,setLoading]=useState(true);
@@ -91,20 +95,25 @@ export function CommercialWorkspace({organization,role,view,record,deal,offer}:P
     funnel:settings.funnel,stage:settings.stage,status:settings.outcome,owner:settings.owner,sort:settings.sort,
     archive:settings.archive?"true":undefined,favorite:settings.favorite?"true":undefined,
   }:{})});
+  const data=loaded?.query===query?loaded.data:undefined;
   useEffect(()=>{
     const controller=new AbortController();
     const load=async()=>{
       setFailure("");setLoading(true);
       try {
-        const params=new URLSearchParams();if(deal)params.set("deal",deal);if(offer)params.set("offer","1");
-        setData(await json<CommercialData>(params.size?`${path}?${params}`:path,{method:"PUT",body:query,signal:controller.signal}));
+        const params=new URLSearchParams();if(deal)params.set("deal",deal);if(contact)params.set("contact",contact);if(offer)params.set("offer","1");
+        const result=await json<CommercialData>(params.size?`${path}?${params}`:path,{method:"PUT",body:query,signal:controller.signal});
+        if(!controller.signal.aborted)setLoaded({query,data:result});
       } catch(error) {
-        if(!controller.signal.aborted){setData(undefined);setFailure(error instanceof Error?error.message:"Não foi possível carregar o espaço.");}
+        if(!controller.signal.aborted){
+          if(error instanceof CommercialRequestError && [401,403,404].includes(error.status))setLoaded(undefined);
+          setFailure(error instanceof Error?error.message:"Não foi possível carregar o espaço.");
+        }
       } finally {if(!controller.signal.aborted)setLoading(false);}
     };
     queueMicrotask(()=>{if(!controller.signal.aborted)void load();});
     return ()=>controller.abort();
-  },[path,query,revisions,deal,offer]);
+  },[path,query,revisions,deal,contact,offer]);
 
   async function dispatch(command:CommercialCommand) {
     setWriteFailure("");
@@ -155,7 +164,7 @@ export function CommercialWorkspace({organization,role,view,record,deal,offer}:P
       {view==="leads"&&<Leads organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} canSetWeights={role==="owner"||role==="admin"}/>}
       {view==="opportunities"&&<Deals organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} settings={settings} onSettings={next=>{setSettings(next);setPage(1);}}/>}
       {view==="contacts"&&<Contacts organization={organization} record={record} data={data} dispatch={dispatch} writable={writable}/>}
-      {(view==="documents"||view==="proposals")&&<Documents organization={organization} data={data} record={record} dispatch={dispatch} refresh={refresh} writable={writable}/>}
+      {(view==="documents"||view==="proposals")&&<Documents organization={organization} data={data} record={record} defaultDeal={deal} defaultContact={contact} dispatch={dispatch} refresh={refresh} writable={writable}/>}
       {view==="activities"&&<History organization={organization} values={data.rows as Activity[]} members={data.members}/>}
       {view==="follow-ups"&&<Returns organization={organization} data={data}/>}
       {record&&(view==="leads"||view==="opportunities"||view==="contacts")&&<Related organization={organization} view={view} id={record} data={data} writable={writable} dispatch={dispatch}/>}

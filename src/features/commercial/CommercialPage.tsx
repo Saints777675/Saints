@@ -16,7 +16,7 @@ export const commercialLabels: Record<CommercialView,[string,string]> = {
   "follow-ups":["Retornos comerciais","Planeje o próximo contato e consulte o histórico de cada lead."],
 };
 
-export async function CommercialPage({organization,view="leads",record,deal,offer}:{organization?:string;view?:CommercialView;record?:string;deal?:string;offer?:boolean}) {
+export async function CommercialPage({organization,view="leads",record,deal,contact,offer}:{organization?:string;view?:CommercialView;record?:string;deal?:string;contact?:string;offer?:boolean}) {
   const active=await currentWorkspace(organization).catch(error=>{
     if (error instanceof ApiError && error.code==="not_found") return undefined;
     throw error;
@@ -28,7 +28,7 @@ export async function CommercialPage({organization,view="leads",record,deal,offe
     <nav className="commercial-nav" aria-label="Áreas comerciais">
       {Object.entries(commercialLabels).map(([key,[label]])=><Link key={key} className="button secondary" aria-current={view===key?"page":undefined} prefetch={false} href={commercialUrl(active.id,key as CommercialView)}>{label}</Link>)}
     </nav>
-    <CommercialWorkspace key={`${active.id}/${view}/${record??""}/${deal??""}/${String(offer)}`} organization={active.id} role={active.role} view={view} record={record} deal={deal} offer={offer}/>
+    <CommercialWorkspace key={`${active.id}/${view}/${record??""}/${deal??""}/${contact??""}/${String(offer)}`} organization={active.id} role={active.role} view={view} record={record} deal={deal} contact={contact} offer={offer}/>
     {view==="opportunities"&&!record&&active.role!=="viewer"&&<CommercialCrmBuilder organizationId={active.id}/>}
   </section>;
 }

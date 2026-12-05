@@ -58,14 +58,30 @@ test("vendas da agência: conversão, revisões, aprovação, privacidade e audi
     await db.query(save,[org,document,null,null,{...draft,title:"Site institucional revisado"},1,nextKey]);
     await assert.rejects(db.query(save,[org,document,null,null,draft,1,wrongKey]),{code:"40001"});
     await assert.rejects(db.query("select approve_commercial_proposal($1,$2,1)",[org,document]),{code:"40001"});
-    const approve="select approve_commercial_proposal($1,$2,2) id";
-    assert.equal((await db.query(approve,[org,document])).rows[0].id,contact);
-    assert.equal((await db.query(approve,[org,document])).rows[0].id,contact);
+
+    // Simulate an incomplete draft written before the validation migration.
+    const validationMigration=await readFile(new URL("../migrations/20261205165000_commercial_proposal_validation.sql",import.meta.url),"utf8");
+    await db.query(save,[org,document,null,null,{...draft,scope:"   "},2,wrongKey]);
+    await db.exec("reset role");
+    await db.exec(validationMigration);
+    await identity(owner);
+    await assert.rejects(db.query("select approve_commercial_proposal($1,$2,3)",[org,document]),{code:"23514"});
+    assert.equal((await db.query("select outcome from crm_opportunities where id=$1",[deal])).rows[0].outcome,"open");
+    for(const incomplete of [{...draft,scope:"   "},{...draft,items:""},{...draft,terms:""},{...draft,expires_on:null}]){
+      await assert.rejects(db.query(save,[org,document,null,null,incomplete,3,leadKey]),{code:"23514"});
+    }
+    await db.query(save,[org,document,null,null,{...draft,title:"Site institucional finalizado"},3,leadKey]);
+    const finalApproval="select approve_commercial_proposal($1,$2,4) id";
+    await db.query("update commercial_contacts set archived_at=now() where id=$1",[contact]);
+    await assert.rejects(db.query(finalApproval,[org,document]),{code:"23514"});
+    await db.query("update commercial_contacts set archived_at=null where id=$1",[contact]);
+    assert.equal((await db.query(finalApproval,[org,document])).rows[0].id,contact);
+    assert.equal((await db.query(finalApproval,[org,document])).rows[0].id,contact);
     assert.equal((await db.query("select outcome from crm_opportunities where id=$1",[deal])).rows[0].outcome,"won");
     assert.equal((await db.query("select id from commercial_contacts where customer_at is not null")).rows[0].id,contact);
     assert.equal((await db.query("select event_id from workspace_notifications")).rows.length,1);
     const versions=(await db.query("select snapshot from commercial_document_versions order by version")).rows;
-    assert.equal(versions.length,2);
+    assert.equal(versions.length,4);
     assert.equal(versions[0].snapshot.title,draft.title);
     assert.equal(versions[1].snapshot.title,"Site institucional revisado");
     assert.equal((await db.query("select id from commercial_activities where kind='proposal_approved'")).rows.length,1);
@@ -80,11 +96,11 @@ test("vendas da agência: conversão, revisões, aprovação, privacidade e audi
     t.diagnostic(`Duas páginas de 25 registros em base de 2.002 leads fictícios: ${Math.round(performance.now()-start)} ms no PostgreSQL embarcado.`);
     await identity(viewer);
     assert.equal((await db.query("select id from commercial_documents")).rows.length,1);
-    await assert.rejects(db.query(approve,[org,document]),{code:"42501"});
+    await assert.rejects(db.query(finalApproval,[org,document]),{code:"42501"});
     assert.equal((await db.query("update commercial_leads set name='Não autorizado' where id=$1",[lead])).affectedRows,0);
     await identity(other);
     for(const table of ["commercial_leads","commercial_contacts","commercial_companies","commercial_activities","commercial_documents","commercial_document_versions"])assert.equal((await db.query(`select * from ${table}`)).rows.length,0);
-    await assert.rejects(db.query(approve,[second,document]),{code:"P0002"});
+    await assert.rejects(db.query(finalApproval,[second,document]),{code:"P0002"});
     await assert.rejects(db.query("select convert_commercial_lead($1,$2,$3,'Novo')",[second,lead,funnel]),{code:"P0002"});
     await assert.rejects(db.query(save,[second,null,deal,null,draft,null,wrongKey]),{code:"P0002"});
     await db.exec("reset role; set role anon");

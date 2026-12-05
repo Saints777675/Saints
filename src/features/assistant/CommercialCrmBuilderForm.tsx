@@ -69,16 +69,16 @@ export function CommercialCrmBuilderForm({ organizationId, providerAvailable }: 
   return <section className="sa-card" id="construtor-crm" aria-labelledby="crm-builder-heading">
     <h2 id="crm-builder-heading">Montar CRM com a Saints IA</h2>
     <p>Descreva o que sua empresa vende e como acompanha as negociações. Você pode ajustar a sugestão antes de criar o modelo.</p>
-    <form className="sa-form" action={action}>
+    <form className="sa-form" action={action} aria-busy={pending}>
       <label>Como funciona sua operação comercial?<textarea name="description" minLength={10} maxLength={400} required
         placeholder="Tenho uma agência de sites e preciso organizar clientes, propostas e vendas." value={description}
-        onChange={event => setDescription(event.target.value)}/></label>
-      {providerAvailable && <Checkbox name="useProvider" checked={useProvider} onChange={event => setUseProvider(event.target.checked)}>
+        readOnly={pending} onChange={event => { setDescription(event.target.value); setUseProvider(false); }}/></label>
+      {providerAvailable && <Checkbox name="useProvider" checked={useProvider} disabled={pending} onChange={event => setUseProvider(event.target.checked)}>
         Usar serviço externo de IA nesta descrição. Retire dados de clientes e informações confidenciais.
       </Checkbox>}
       <Button type="submit" disabled={pending}>{pending ? "Preparando prévia…" : "Preparar prévia do CRM"}</Button>
       {state.error && <p role="alert">{state.error}</p>}
     </form>
-    {state.preview && <Blueprint key={state.preview.id} organizationId={organizationId} preview={state.preview}/>}
+    {state.preview && !pending && <Blueprint key={state.preview.id} organizationId={organizationId} preview={state.preview}/>}
   </section>;
 }

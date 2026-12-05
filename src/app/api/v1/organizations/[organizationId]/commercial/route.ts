@@ -14,9 +14,9 @@ export async function POST(request:NextRequest, context:Context) {
 
 export async function PUT(request:NextRequest, context:Context) {
   const {organizationId}=await context.params;
-  const {deal,offer}=Object.fromEntries(request.nextUrl.searchParams);
+  const {deal,contact,offer}=Object.fromEntries(request.nextUrl.searchParams);
   return respond(async()=>{
     checkOrigin(request);
-    return commercialListing(organizationId,await readJson(request),{deal,offer:offer==="1"});
+    return commercialListing(organizationId,await readJson(request),{deal,contact,offer:offer==="1"});
   });
 }
