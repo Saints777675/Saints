@@ -14,10 +14,10 @@ import "@/styles/landing.css";
 const features = [
   ["Saints IA","Prepare um rascunho de proposta a partir de um pedido de orçamento.",Sparkles],
   ["Orçamentos","Acompanhe o histórico de cada contato e a próxima conversa.",Layers3],
-  ["Automações","Explore modelos para triagem, lembretes e acompanhamento.",GitBranch],
-  ["Atendimento","Organize conversas abertas e identifique quem aguarda resposta.",Headphones],
+  ["Automações","Em breve. Configure lembretes e acompanhamentos para seus pedidos.",GitBranch],
+  ["Atendimento","Em breve. Reúna conversas com clientes e acompanhe quem aguarda retorno.",Headphones],
   ["Vendas","Veja em que etapa está cada oportunidade comercial.",TrendingUp],
-  ["Processos administrativos","Reúna solicitações, responsáveis e prazos de revisão.",ListChecks],
+  ["Documentos comerciais","Prepare propostas, consulte versões e exporte em PDF.",ListChecks],
 ] as const;
 export function generateMetadata() {
   const origin = siteOrigin();

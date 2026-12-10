@@ -5,6 +5,11 @@ export const tools = [
 ] as const;
 export type Section = typeof tools[number][1];
 
+export const upcomingDescriptions = {
+  automations: "Você poderá configurar lembretes e acompanhamentos para seus pedidos.",
+  support: "Você poderá reunir as conversas com clientes e acompanhar quem aguarda retorno.",
+};
+
 export const childrenBySection={
   crm:[["Criar modelo","new"],["Templates","templates"],["Modelos salvos","saved"]],
   automations:[["Nova automação","new"],["Templates","templates"],["Histórico","history"]],

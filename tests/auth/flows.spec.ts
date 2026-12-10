@@ -127,6 +127,55 @@ test("Command, criação rápida, notificações e preferências respeitam o wor
   } finally {await separate.close();}
 });
 
+test("separa as ferramentas em breve do comercial no menu autenticado", async ({ page, request }) => {
+  const email = "menu-comercial@saints.example";
+  await register(page, email, "PF", "Joana Exemplo");
+  await page.goto(await link(request, email, "signup"));
+  await createWorkspace(page, "Agência Exemplo");
+
+  const upcoming = [
+    ["Automações", "automations", "history", "Você poderá configurar lembretes e acompanhamentos para seus pedidos."],
+    ["Atendimento", "support", "inbox", "Você poderá reunir as conversas com clientes e acompanhar quem aguarda retorno."],
+  ] as const;
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/app");
+    const nav = page.getByRole("navigation", { name: width === 390 ? "Workspace móvel" : "Workspace", exact: true });
+    const openMenu = async () => {
+      if (width === 390 && !(await nav.isVisible())) await page.getByText("Menu do seu espaço", { exact: true }).filter({ visible: true }).click();
+      const more = nav.locator("details", { hasText: "Mais ferramentas" });
+      if (await more.getAttribute("open") === null) await more.getByText("Mais ferramentas", { exact: true }).click();
+    };
+
+    for (const [name, route, legacyView, description] of upcoming) {
+      await openMenu();
+      const item = nav.getByRole("link", { name: `${name} Em breve`, exact: true });
+      await expect(item.getByText("Em breve", { exact: true })).toBeVisible();
+      await item.click();
+      await expect(page).toHaveURL(new RegExp(`/app/${route}\\?organization=`));
+      const main = page.getByRole("main");
+      await expect(main.getByRole("heading", { level: 1, name })).toBeVisible();
+      await expect(main.getByText("Em breve", { exact: true })).toBeVisible();
+      await expect(main.locator("p")).toHaveText(["Em breve", description]);
+      await expect(main.locator("button, form, table, [role='list']")).toHaveCount(0);
+      if (width === 1440) {
+        const url = new URL(page.url());
+        await page.goto(`/app/${route}/${legacyView}${url.search}`);
+        await expect(page).toHaveURL(url.toString());
+      }
+    }
+
+    await openMenu();
+    await expect(nav.getByRole("link", { name: "Documentos", exact: true })).toHaveAttribute("href", /\/app\/administration\/documents\?organization=/);
+    await nav.getByRole("link", { name: "Vendas", exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/sales\/leads\?organization=/);
+    await expect(page.getByRole("heading", { level: 1, name: "Leads" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Áreas comerciais" }).getByRole("link", { name: "Propostas", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
 test("permite conferir a senha sem enviar os formulários", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto("/login");
