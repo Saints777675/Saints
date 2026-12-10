@@ -8,7 +8,7 @@ Com Node.js 24 e pnpm 11, execute `pnpm install --frozen-lockfile` e `pnpm dev`.
 
 No Windows, a [execução local contínua](docs/EXECUCAO_LOCAL.md) mantém a versão de produção em `http://localhost:3000` e recupera o site e a Saints IA se um serviço parar.
 
-Consulte o [relatório da landing page](docs/LANDING_PAGE.md), o [Design System](docs/DESIGN_SYSTEM.md), o [plano do produto](docs/MASTER_PLAN.md) e as [diretrizes para agentes](AGENTS.md). O [Codex Smart Router](tools/codex-smart-router/README.md) é uma ferramenta local de desenvolvimento independente do aplicativo.
+Consulte o [relatório da landing page](docs/LANDING_PAGE.md), o [Design System](docs/DESIGN_SYSTEM.md), o [estado do produto](PROJECT_STATE.md) e as [diretrizes para agentes](AGENTS.md).
 
 Consulte a [arquitetura do backend e o mapa de navegação](docs/BACKEND_ARCHITECTURE.md) e o [relatório de validação local](docs/MVP.md). Execute `pnpm test:auth` para a integração com provedor simulado, `pnpm test:db` para as migrations no PostgreSQL embarcado e `pnpm test:unit` para os contratos e simulações.
 

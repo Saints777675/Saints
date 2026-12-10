@@ -209,3 +209,7 @@
 - Preservada a íntegra do Master Prompt definitivo v1.0 e registradas as regras de trabalho dos agentes.
 - Documentados o estado do projeto, o acesso aos conectores, a leitura da referência visual e as medições de contraste.
 - Submetido o [plano da Entrega 1](docs/MASTER_PLAN.md) para aprovação do fundador.
+
+## Manutenção da documentação
+
+- 2026-12-10 · Fase 1, limpeza da documentação. Centraliza o estado em `PROJECT_STATE.md`, arquiva versões históricas e retira a ferramenta local Smart Router do repositório após verificar a cópia externa.
