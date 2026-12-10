@@ -75,7 +75,7 @@ O Supabase sinaliza a tabela interna sem política como informativa e destaca as
 
 1. No Dashboard do projeto de homologação, abra **Connect** e localize a URL do projeto e a chave **Publishable**.
 2. Na raiz da Saints, configure localmente `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` no `.env.local`. Use as duas configurações do mesmo projeto. Mantenha `SITE_ENVIRONMENT=local` e `SITE_URL` com o endereço local usado no navegador.
-3. Reinicie a Saints para ler a nova configuração. Para conferir migrations pelo Supabase CLI, execute `supabase migration list --workdir <pasta-da-saints> --remote=xxoiyeigbfedbqzavdat` e compare as colunas `Local` e `Remote`.
+3. Reinicie a Saints para ler a nova configuração. Com o Supabase CLI 3.6.0 autenticado, execute na raiz da Saints (a pasta que contém `supabase/migrations`) `supabase migration list --remote=xxoiyeigbfedbqzavdat`. Cada versão em `Local` deve aparecer na mesma linha em `Remote`, pois uma célula vazia indica que aquela versão falta no lado correspondente.
 
 ## Roteiro de validação funcional em homologação
 
