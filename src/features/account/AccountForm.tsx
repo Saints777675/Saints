@@ -70,6 +70,9 @@ function SocialSignIn({providers,remember}: {providers: readonly SocialProvider[
 export function WorkspaceForm({profile,name="",segment="",objective="",onboarding=false}:{profile:string;name?:string;segment?:string;objective?:string;onboarding?:boolean}){
  const [message,action,pending]=useActionState(saveWorkspace,"");
  return <form action={action} className="sa-form"><Field name="display_name" label="Seu nome" defaultValue={profile} required maxLength={100} help=""/><Field name="name" label="Nome do seu espaço" defaultValue={name} required maxLength={100} help={onboarding?"Pode ser seu nome profissional ou o nome do seu negócio.":""}/>
- <Field name="segment" label="Segmento (opcional)" defaultValue={segment} maxLength={80} help=""/><Field name="objective" label="Principal objetivo (opcional)" defaultValue={objective} maxLength={120} help=""/>
- <p role="status">{message}</p><Button type="submit" disabled={pending}>{pending?"Salvando…":onboarding?"Criar meu espaço":"Salvar alterações"}</Button></form>;
+ {onboarding?<details><summary>Personalizar agora</summary><Field name="segment" label="Segmento (opcional)" defaultValue={segment} maxLength={80} help=""/><Field name="objective" label="Principal objetivo (opcional)" defaultValue={objective} maxLength={120} help=""/></details>:<>
+   <Field name="segment" label="Segmento (opcional)" defaultValue={segment} maxLength={80} help=""/><Field name="objective" label="Principal objetivo (opcional)" defaultValue={objective} maxLength={120} help=""/>
+ </>}
+ <p role="status">{message}</p><div className="sa-actions"><Button type="submit" disabled={pending}>{pending?"Salvando…":onboarding?"Criar meu espaço":"Salvar alterações"}</Button>
+ {onboarding&&<Button type="submit" variant="secondary" name="setup" value="basic" formNoValidate disabled={pending}>Configurar depois</Button>}</div></form>;
 }

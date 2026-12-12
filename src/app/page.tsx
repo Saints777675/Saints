@@ -5,7 +5,6 @@ import { brand } from "@/config/brand";
 import { budgetExample, budgetPromise, firstBudgetSteps, navigation, questions, segments } from "@/config/landing";
 import { Signature } from "@/components/layout/Signature";
 import { AccessProvider, NoticeButton } from "@/components/marketing/Access";
-import { ScrollReveal } from "@/components/marketing/ScrollReveal";
 import { SiteHeader } from "@/components/marketing/SiteHeader";
 import { CookieControls } from "@/features/public/CookieControls";
 import { policyLinks } from "@/features/public/policies";
@@ -34,7 +33,6 @@ export default function Home(){
   return <div id="inicio" className="landing"><AccessProvider>
     <a className="skip" href="#conteudo">Ir para o conteúdo</a><SiteHeader/>
     <main id="conteudo">
-      <ScrollReveal/>
       <section className="landing-hero" aria-labelledby="promise">
         <div className="hero-grid" aria-hidden="true"/>
         <div className="hero-copy"><h1 id="promise">{first}.<br/>{second}</h1>
@@ -48,7 +46,7 @@ export default function Home(){
       </section>
       <section id="plataforma" tabIndex={-1} className="wrap marketing-block"><div className="section-lead" data-scroll-reveal=""><div><span className="overline">Exemplo ilustrativo</span><h2>Do pedido à proposta</h2></div>
         <p>Veja como quem presta serviços pode acompanhar um orçamento na Saints.</p></div>
-        <ol className="step-list budget-example">{budgetExample.map(([title, detail])=><li key={title} data-scroll-reveal=""><strong>{title}</strong><p>{detail}</p></li>)}</ol></section>
+        <ol className="step-list budget-example">{budgetExample.map(([title, detail])=><li key={title} data-scroll-reveal=""><strong>{title}</strong><p>{detail}</p></li>)}</ol><Link className="button secondary" prefetch={false} href="/register">Criar conta <ArrowRight size={16}/></Link></section>
       <section id="recursos" tabIndex={-1} className="wrap marketing-block"><h2 data-scroll-reveal="">Recursos da plataforma</h2><div className="feature-list">{features.map(([name,detail,Icon],i)=><article key={name} id={i===0?"saints-ai":undefined} tabIndex={i===0?-1:undefined} data-scroll-reveal=""><Icon size={22} strokeWidth={1.5}/><h3>{name}</h3><p>{detail}</p></article>)}</div></section>
       <section id="como-funciona" tabIndex={-1} className="wrap marketing-block"><div className="section-lead" data-scroll-reveal=""><h2>Como funciona</h2><p>Comece com um pedido que você já precisa acompanhar.</p></div><ol className="step-list">{firstBudgetSteps.map(([step],i)=><li key={step} data-scroll-reveal=""><span>{String(i+1).padStart(2,"0")}</span>{step}</li>)}</ol></section>
       <section id="solucoes" tabIndex={-1} className="wrap marketing-block split-block"><div data-scroll-reveal=""><span className="overline">Soluções</span><h2>A Saints no<br/>seu negócio.</h2></div><div className="accordion">{segments.map(([name,description])=><details key={name} name="segmentos" data-scroll-reveal=""><summary>{name}<ChevronDown size={17}/></summary><p>{description}</p></details>)}</div></section>

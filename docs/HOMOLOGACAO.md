@@ -3,11 +3,18 @@
 ## Roteiro do piloto de CRM
 
 1. Sem entrar, leia a página inicial e explique com suas palavras o que a Saints faz. Em seguida, crie uma conta autorizada, confirme o e-mail se a configuração exigir e dê um nome ao espaço.
-2. Escolha **Cadastrar primeiro orçamento**. Use um pedido fictício de instalação de ventilador, um contato de exemplo, uma etapa e a data do próximo retorno. Após salvar, abra o pedido pela confirmação. Confira em outro cenário que os exemplos da demonstração não aparecem nos Orçamentos.
-3. Saia, entre novamente e encontre o pedido em **Hoje**. Reagende para amanhã. Confira se a nova data aparece no formulário e no histórico e em **Próximos 7 dias**. Edite a etapa e verifique que a nova data foi preservada.
-4. No pedido, escolha **Preparar uma proposta**. Revise serviço, itens, valor, validade e condições e confirme a gravação. Reencontre a proposta e o histórico no orçamento. Use uma segunda organização para conferir que o registro não aparece na agenda, não abre pelo link direto e não pode ser editado.
+2. Escolha **Novo orçamento**. Use um pedido fictício de instalação de ventilador, um contato de exemplo, uma etapa e a data do próximo retorno. Após salvar, abra o pedido pela confirmação. Confira em outro cenário que os exemplos da demonstração não aparecem nos Orçamentos.
+3. Saia, entre novamente e encontre o pedido em **Hoje**. Reagende para amanhã diretamente na agenda. Confira a nova data em **Próximos 7 dias**, abra o orçamento e confirme a data no formulário e o registro no histórico. Edite a etapa e verifique que a nova data foi preservada.
+4. No pedido, escolha **Preparar proposta com IA**. Revise serviço, itens, valor, validade e condições e confirme a gravação. Reencontre a proposta e o histórico no orçamento. Use uma segunda organização para conferir que o registro não aparece na agenda, não abre pelo link direto e não pode ser editado.
 
 Use o próprio celular do participante e faça a primeira rodada sem orientação. Registre em cada tarefa o ambiente, o aparelho, se foi concluída, se exigiu ajuda, onde a pessoa parou e o que esperava encontrar. Use os bloqueios recorrentes para definir a próxima revisão. Separe registros de emulação e de aparelhos físicos. Na homologação hospedada, inclua a entrega de e-mail real e a restauração em projeto isolado com dados fictícios.
+
+Na revisão da proposta, peça à pessoa que alterne entre dois pedidos fictícios. Observe se identifica qual pedido está editando, se revisa o preço depois de uma alteração e se reencontra a proposta depois de sair e entrar novamente. Registre uma linha por participante e tarefa, sem nomes, e-mails ou dados de clientes.
+
+| Perfil e aparelho | Tarefa | Concluiu sem ajuda? | Onde parou e o que esperava | Ajuste a avaliar |
+| --- | --- | --- | --- | --- |
+| MEI · a preencher na sessão | | | | |
+| Pequena equipe · a preencher na sessão | | | | |
 
 ### Ativação do acesso social e e-mail
 
@@ -36,6 +43,14 @@ Use [.env.example](../.env.example) como referência para `.env.local` em desenv
 Execute `pnpm env:check local`, `pnpm env:check preview` ou `pnpm env:check staging`, conforme o perfil. A rotina informa apenas os nomes das variáveis e os erros de configuração. A aplicação exige origem válida antes de ativar contas. O cliente do servidor aceita chaves `sb_publishable_…` e chaves `anon` legadas. Os cookies de sessão são `HttpOnly`, `SameSite=Lax` e usam `Secure` nas origens HTTPS. [Tipos de chaves do Supabase](https://supabase.com/docs/guides/getting-started/api-keys) · [Cliente Supabase SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client)
 
 ## Verificação automatizada da prévia
+
+Para observar a política de scripts, inicie o servidor de homologação com `SAINTS_CSP_REPORT_ONLY=1` e acompanhe as violações no navegador. Retire a variável para impor a política após a validação. A política usa nonce por resposta, o que exige HTML sob demanda. Confira `Strict-Transport-Security` na origem HTTPS e o acesso HTTP ao loopback. O HSTS é aplicado ao próprio host.
+
+Em 3 de dezembro de 2026, o Supabase conectado informou que o cadastro por e-mail requer confirmação e que Google e GitHub estão desativados. A verificação da vinculação com contas reais depende de provedores configurados em homologação. A rotação da chave de IA depende de credencial substituta ou acesso administrativo ao projeto do provedor.
+
+Na mesma data, as oito tabelas do esquema público hospedado tinham RLS habilitada. A proteção nativa contra senhas vazadas estava desligada. O teste dos formulários verificou o bloqueio de senhas expostas e o tratamento da indisponibilidade do serviço. Os testes locais de banco passaram com duas organizações, um visitante anônimo e o histórico privado de IA. A aplicação remota das migrations do histórico da IA e dos índices de retornos segue pendente.
+
+Na compilação local de produção, a landing abriu com 412, 810 e 1440 px sem rolagem horizontal, erros de execução ou violações de CSP. O nonce mudou ao recarregar a página. Em Chromium com cache frio, os recursos além do HTML somaram aproximadamente 226 kB no perfil de celular e 238 kB nos perfis de tablet e desktop. São medidas de laboratório em loopback. O piloto com pessoas em aparelhos físicos continua pendente.
 
 1. Execute `pnpm build` e `pnpm start --port 3000`.
 2. Em outro terminal, execute `pnpm smoke:preview http://127.0.0.1:3000`. Para uma prévia hospedada, forneça sua origem HTTPS.

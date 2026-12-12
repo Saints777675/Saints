@@ -1,12 +1,13 @@
+import { FollowUpControls } from "@/features/crm/FollowUpControls";
 import Link from "next/link";
 import { displayDate, followUpGroup, followUpGroups } from "@/features/crm/follow-ups";
 
-export type FollowUp = {id:string;title:string;contact:string;next_contact:string|null;today:string;href:string;workspace?:string;stage?:string};
+export type FollowUp = {id:string;title:string;contact:string;next_contact:string|null;today:string;href:string;workspace?:string;stage?:string;controls?:{org:string;model:string;revision:number;request:string}};
 
 export function FollowUps({items,demo=false}:{items:FollowUp[];demo?:boolean}) {
   return <section aria-labelledby="follow-up-heading" id="agenda">
     <h2 id="follow-up-heading">Agenda de retornos</h2>
-    <p>{demo?"Exemplos da demonstração. Experimente agendar um retorno no CRM.":"Abra um pedido para concluir ou reagendar o próximo retorno."}</p>
+    <p>{demo?"Exemplos da demonstração. Experimente agendar um retorno no CRM.":"Conclua ou reagende um retorno na lista. Abra o pedido para consultar o histórico."}</p>
     <div className="sa-grid">{followUpGroups.map(group=>{
       const entries=items.filter(item=>followUpGroup(item.next_contact,item.today)===group.key)
         .sort((a,b)=>(a.next_contact??"").localeCompare(b.next_contact??"")||a.title.localeCompare(b.title,"pt-BR"));
@@ -15,6 +16,7 @@ export function FollowUps({items,demo=false}:{items:FollowUp[];demo?:boolean}) {
         {entries.length?<ul className="sa-list">{entries.map(item=><li key={item.id}>
           <Link className="button secondary sa-compact-action" prefetch={false} href={item.href}>{item.title}</Link>
           <p>{[item.contact,item.stage,item.workspace,displayDate(item.next_contact)].filter(Boolean).join(" · ")}</p>
+          {item.controls&&<FollowUpControls {...item.controls} id={item.id} closed={false} agenda/>}
         </li>)}</ul>:<p>{group.empty}</p>}
       </section>;
     })}</div>

@@ -31,7 +31,7 @@ export const segments = [
 
 export const questions = [
   ["Preciso de uma conta para usar a Saints?", "Sim. Entre na sua conta para acessar os pedidos e propostas guardados no seu espaço."],
-  ["Como começo a organizar meus orçamentos?", "Depois de entrar, escolha Cadastrar primeiro orçamento. Informe o serviço, o contato e a data do próximo retorno."],
+  ["Como começo a organizar meus orçamentos?", "Depois de entrar, escolha Novo orçamento. Informe o serviço, o contato e a data do próximo retorno."],
   ["O que é CRM?", "É a área de Orçamentos da Saints, onde você acompanha clientes, pedidos e retornos."],
   ["A Saints envia mensagens ou executa automações?", "Os fluxos de automação do workspace são simulações. A Saints ainda não envia mensagens a clientes."],
   ["Posso contratar um plano?", "Os cinco planos apresentam hipóteses de oferta. A contratação e a cobrança ainda estão em preparação."],

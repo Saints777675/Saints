@@ -66,6 +66,15 @@ test("revela os cartões conforme a página rola", async ({page}) => {
   await page.reload();
   await expect(first).toHaveCSS("opacity", "1");
   await expect(first).toHaveCSS("transition-duration", "0s");
+
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.getByLabel("Menu de navegação").click();
+  await page.getByRole("navigation",{name:"Navegação móvel"}).getByRole("link",{name:"Recursos"}).click();
+  const card = page.locator("#administracao");
+  await expect(card).toHaveAttribute("data-scroll-reveal","pending");
+  await card.scrollIntoViewIfNeeded();
+  await expect(card).toHaveAttribute("data-scroll-reveal","shown");
+  await expect(card).toHaveCSS("opacity","1");
 });
 
 test.describe("navegação sem JavaScript", () => {

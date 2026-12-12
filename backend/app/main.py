@@ -11,9 +11,21 @@ from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from .chat import Limits, run_turn
-from .config import Settings
-from .contracts import ChatError, ChatInput, ConversationInput, Preferences
+from .chat import Limits, admit_turn, require_private_free, run_turn
+from .config import Settings, load_settings
+from .contracts import (
+    AnswerFeedback,
+    AssistantProfile,
+    ChatError,
+    ChatInput,
+    ConversationEdit,
+    ConversationInput,
+    CrmBuilderInput,
+    MemoryEdit,
+    MemoryInput,
+    Preferences,
+)
+from .crm_builder import generate_crm_plan
 from .progress import ProgressiveTurns
 from .provider import GeminiProvider, Provider
 from .store import Actor, ConversationStore, SupabaseAuth, unauthorized
@@ -31,7 +43,9 @@ async def get_actor(request: Request) -> Actor:
     settings = request.app.state.settings
     expected = settings.saints_ai_gateway_secret
     supplied = request.headers.get("x-saints-ai-gateway", "")
-    if not expected or not compare_digest(expected.get_secret_value().encode(), supplied.encode()):
+    if not expected or len(expected.get_secret_value()) < 32:
+        raise unauthorized()
+    if not compare_digest(expected.get_secret_value().encode(), supplied.encode()):
         raise unauthorized()
     if request.headers.get("x-saints-frontend-origin") != settings.frontend_origin:
         raise ChatError("forbidden", "A origem da Saints IA não foi autorizada.", 403)
@@ -56,6 +70,12 @@ Store = Annotated[ConversationStore, Depends(get_store)]
 def persistent(request: Request):
     if not request.app.state.settings.ai_persistence_enabled:
         raise ChatError("history_unavailable", "O histórico ainda está indisponível neste ambiente.")
+
+
+def personalization(request: Request):
+    persistent(request)
+    if not request.app.state.settings.ai_personalization_enabled:
+        raise ChatError("not_found", "A personalização ainda está indisponível neste ambiente.", 404)
 
 
 def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
@@ -91,7 +111,11 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
         ):
             result = response_error(request, ChatError("too_large", "A solicitação excede o tamanho permitido.", 413))
         else:
-            result = await call_next(request)
+            try:
+                result = await call_next(request)
+            except Exception:
+                logger.error("status=unexpected request_id=%s", request.state.request_id)
+                result = response_error(request, ChatError("unavailable", "A Saints IA está temporariamente indisponível."))
         result.headers["X-Request-Id"] = request.state.request_id
         result.headers["Cache-Control"] = "private, no-store"
         result.headers["X-Content-Type-Options"] = "nosniff"
@@ -105,11 +129,6 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, _error):
         return response_error(request, ChatError("invalid", "Confira os dados enviados.", 422))
-
-    @app.exception_handler(Exception)
-    async def unhandled(request: Request, _error):
-        logger.error("status=unexpected request_id=%s", request.state.request_id)
-        return response_error(request, ChatError("unavailable", "A Saints IA está temporariamente indisponível."))
 
     @app.get("/health")
     async def health():
@@ -136,9 +155,48 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
     async def usage(request: Request, actor: Authenticated):
         return {"data": request.app.state.limits.usage(actor.id)}
 
+    @app.get("/api/v1/ai/profile")
+    async def read_profile(request: Request, store: Store):
+        personalization(request)
+        return {"data": await store.profile()}
+
+    @app.patch("/api/v1/ai/profile")
+    async def edit_profile(data: AssistantProfile, request: Request, store: Store):
+        personalization(request)
+        return {"data": await store.set_profile(data)}
+
+    @app.get("/api/v1/ai/memory")
+    async def memories(request: Request, store: Store, page: Page = 1):
+        personalization(request)
+        return {"data": await store.list_memories(page)}
+
+    @app.post("/api/v1/ai/memory", status_code=201)
+    async def create_memory(data: MemoryInput, request: Request, store: Store):
+        personalization(request)
+        require_private_free(data.content)
+        if (data.category == "project") != (data.project_id is not None):
+            raise ChatError("invalid", "Escolha o projeto para guardar esta memória.", 400)
+        if not (await store.profile()).memory_enabled:
+            raise ChatError("forbidden", "Ative a memória antes de guardar uma nota.", 403)
+        return {"data": await store.create_memory(data)}
+
+    @app.patch("/api/v1/ai/memory/{memory_id}")
+    async def edit_memory(memory_id: UUID, data: MemoryEdit, request: Request, store: Store):
+        personalization(request)
+        require_private_free(data.content)
+        return {"data": await store.change_memory(memory_id, data.content)}
+
+    @app.delete("/api/v1/ai/memory/{memory_id}")
+    async def remove_memory(memory_id: UUID, request: Request, store: Store):
+        personalization(request)
+        return {"data": {"id": (await store.change_memory(memory_id))["id"]}}
+
     @app.get("/api/v1/conversations")
-    async def conversations(request: Request, store: Store, page: Page = 1):
+    async def conversations(request: Request, store: Store, page: Page = 1,
+                            q: Annotated[str | None, Query(max_length=80)] = None, archived: bool = False):
         persistent(request)
+        if q or archived:
+            return {"data": await store.list_conversations(page, q.strip() if q else None, archived)}
         return {"data": await store.list_conversations(page)}
 
     @app.post("/api/v1/conversations", status_code=201)
@@ -152,9 +210,14 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
         return {"data": await store.conversation(conversation_id)}
 
     @app.patch("/api/v1/conversations/{conversation_id}")
-    async def rename_conversation(conversation_id: UUID, data: ConversationInput, request: Request, store: Store):
+    async def edit_conversation(conversation_id: UUID, data: ConversationEdit, request: Request, store: Store):
         persistent(request)
-        return {"data": await store.conversation(conversation_id, "PATCH", data.title)}
+        updates = data.model_dump(exclude_none=True)
+        if not updates:
+            raise ChatError("invalid", "Escolha o que deseja alterar na conversa.", 400)
+        if "archived" in updates or "favorite" in updates:
+            personalization(request)
+        return {"data": await store.conversation(conversation_id, "PATCH", updates)}
 
     @app.delete("/api/v1/conversations/{conversation_id}")
     async def delete_conversation(conversation_id: UUID, request: Request, store: Store):
@@ -166,7 +229,16 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
         persistent(request)
         await store.conversation(conversation_id)
         rows = await store.messages(conversation_id, 41, (page - 1) * 40)
-        return {"data": {"items": rows[-40:], "has_more": len(rows) > 40}}
+        items = rows[-40:]
+        ratings = await store.answer_ratings(conversation_id, items) if settings.ai_personalization_enabled else {}
+        return {"data": {"items": items, "has_more": len(rows) > 40, "ratings": ratings}}
+
+    @app.post("/api/v1/conversations/{conversation_id}/feedback")
+    async def answer_feedback(conversation_id: UUID, data: AnswerFeedback, request: Request, store: Store):
+        personalization(request)
+        await store.conversation(conversation_id)
+        await store.rate_answer(conversation_id, data)
+        return {"data": {"useful": data.useful}}
 
     @app.post("/api/v1/ai/chat")
     async def chat(data: ChatInput, request: Request, actor: Authenticated, store: Store):
@@ -178,6 +250,11 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
             elif event == "done":
                 complete = payload
         return {"data": {"answer": "".join(output), **complete}}
+
+    @app.post("/api/v1/ai/crm-builder")
+    async def crm_builder(data: CrmBuilderInput, request: Request, actor: Authenticated, store: Store):
+        plan = await generate_crm_plan(data, actor, store, settings, request.app.state.provider, request.app.state.limits)
+        return {"data": plan}
 
     @app.post("/api/v1/ai/chat/stream")
     async def chat_stream(data: ChatInput, request: Request, actor: Authenticated, store: Store):
@@ -197,7 +274,14 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
 
     @app.post("/api/v1/ai/chat/progressive")
     async def start_progress(data: ChatInput, request: Request, actor: Authenticated, store: Store):
-        return {"data": request.app.state.progress.start(actor.id, data.request_id, turn(data, request, actor, store))}
+        limits = request.app.state.limits
+        provider = request.app.state.provider
+        return {"data": request.app.state.progress.start(
+            actor.id, data.request_id,
+            lambda: run_turn(data, actor, store, settings, provider, limits, admitted=True),
+            lambda: admit_turn(data, actor, settings, provider, limits),
+            lambda: limits.active.discard(actor.id),
+        )}
 
     @app.get("/api/v1/ai/chat/progressive/{key}")
     async def read_progress(key: UUID, request: Request, actor: Authenticated):
@@ -214,4 +298,4 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
     return app
 
 
-app = create_app(Settings())
+app = create_app(load_settings())

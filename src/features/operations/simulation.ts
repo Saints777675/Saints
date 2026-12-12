@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../lib/validation.mjs";
 
 export const automationTemplates=[
  ["Novo lead","Criar registro no CRM"],["Novo atendimento","Criar tarefa"],["Nova oportunidade","Criar lembrete"],

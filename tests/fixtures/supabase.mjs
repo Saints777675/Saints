@@ -12,6 +12,10 @@ const configurations = new Map();
 const opportunities = new Map();
 const offers = new Map();
 const followUps = new Map();
+const workspacePreferences = new Map();
+const notificationReads = new Map();
+const additionalSpaces = new Map();
+const commercialContexts = new Map();
 let signupAutoConfirm = false;
 const key = randomBytes(32);
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -79,6 +83,25 @@ const server = createServer(async (request, response) => {
       }
     }
     return send(response, 204);
+  }
+
+  if (pathname === "/test/seed-commercial-context" && method === "POST") {
+    const { email } = await read(request);
+    const org = workspaces.get(accounts.get(email)?.user.id)?.organizationId;
+    if (!org) return send(response,404);
+    const company = {id:randomUUID(),name:"Empresa fora da primeira página",website:""};
+    const person = {id:randomUUID(),name:"Contato fora da primeira página",company_id:company.id,customer_at:null,archived_at:null};
+    const archived = {id:randomUUID(),name:"Contato arquivado",company_id:company.id,customer_at:null,archived_at:"2026-12-01"};
+    const deal = {id:randomUUID(),title:"Negociação antiga",contact_id:person.id,crm_id:randomUUID(),archived_at:null};
+    const dealWithArchivedContact = {...deal,id:randomUUID(),contact_id:archived.id};
+    const document = {id:randomUUID(),title:"Proposta existente",kind:"proposal",contact_id:person.id,opportunity_id:deal.id};
+    const fillers = (template) => Array.from({length:100},(_,index)=>({...template,id:randomUUID(),name:`Registro ${index}`}));
+    commercialContexts.set(org,{
+      commercial_companies:[...fillers(company),company],commercial_contacts:[...fillers(person),person,archived],
+      crm_opportunities:[...fillers(deal),deal,dealWithArchivedContact],commercial_documents:[document],
+      commercial_document_templates:[],commercial_document_versions:[],commercial_activities:[],commercial_views:[],
+    });
+    return send(response,200,{org,company,person,archived,deal,dealWithArchivedContact,document});
   }
 
   try {
@@ -168,8 +191,65 @@ const server = createServer(async (request, response) => {
     if (pathname === "/rest/v1/organization_members" && method === "GET") {
       const workspace = workspaces.get(account.user.id);
       const filter = searchParams.get("organization_id");
-      if (!workspace || (filter && filter !== "eq." + workspace.organizationId)) return send(response, 200, []);
-      return send(response, 200,[{organization_id:workspace.organizationId,role:"owner",organizations:{name:workspace.name}}]);
+      if (account.user.email==="fundacao@saints.example" && !additionalSpaces.has(account.user.id)) {
+        additionalSpaces.set(account.user.id,[{organization_id:randomUUID(),role:"viewer",organizations:{name:"Espaço de consulta"}}]);
+      }
+      const memberships = [...(workspace?[{organization_id:workspace.organizationId,role:"owner",organizations:{name:workspace.name}}]:[]),...(additionalSpaces.get(account.user.id)??[])];
+      return send(response,200,memberships.filter(row=>!filter||filter==="eq."+row.organization_id));
+    }
+    const commercialOrg = workspaces.get(account.user.id)?.organizationId;
+    const commercialContext = commercialContexts.get(commercialOrg);
+    if (commercialContext && pathname === "/rest/v1/rpc/commercial_members" && method === "POST") return send(response,200,[]);
+    if (commercialContext && method === "GET" && pathname.startsWith("/rest/v1/")) {
+      const table = pathname.slice("/rest/v1/".length);
+      if (Object.hasOwn(commercialContext,table)) {
+        if (searchParams.get("organization_id") !== `eq.${commercialOrg}`) return send(response,200,[]);
+        const filtered = commercialContext[table].filter(row=>[...searchParams].every(([field,condition])=>{
+          if (field==="organization_id"||!Object.hasOwn(row,field)) return true;
+          if (condition==="is.null") return row[field]===null;
+          if (condition.startsWith("eq.")) return row[field]===condition.slice(3);
+          if (condition.startsWith("in.(")) return condition.slice(4,-1).split(",").includes(row[field]);
+          return true;
+        }));
+        const offset = Number(searchParams.get("offset")??0);
+        const limit = Number(searchParams.get("limit")??filtered.length);
+        return send(response,200,filtered.slice(offset,offset+limit));
+      }
+    }
+    if (pathname === "/rest/v1/workspace_preferences") {
+      const user=account.user.id;
+      const input=method==="GET"?{}:await read(request);
+      const org=input.organization_id??searchParams.get("organization_id")?.slice(3);
+      const key=`${user}:${org}`;
+      const current=workspacePreferences.get(key);
+      if(method==="GET")return send(response,200,current?[current]:[]);
+      if(method==="POST"&&current)return send(response,409,{code:"23505"});
+      if(method==="PATCH"&&searchParams.get("revision")!==`eq.${current?.revision}`)return send(response,200,[]);
+      const updated={preferences:input.preferences,revision:input.revision??1};
+      workspacePreferences.set(key,updated);
+      return send(response,method==="POST"?201:200,[updated]);
+    }
+    if(pathname==="/rest/v1/rpc/workspace_search"&&method==="POST"){
+      const {org,term,search_kind,page_offset}=await read(request);
+      const owner=workspaces.get(account.user.id)?.organizationId;
+      const normalize=value=>value.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
+      const records=org===owner?[...opportunities.values()].filter(item=>item.organization_id===org).flatMap(item=>[
+        {kind:"budget",title:item.title,resource_id:item.id,model_id:item.crm_id},
+        {kind:"contact",title:item.contact,resource_id:item.id,model_id:item.crm_id},
+      ]):[];
+      return send(response,200,records.filter(row=>(search_kind==="all"||row.kind===search_kind)&&normalize(row.title).includes(normalize(term))).slice(page_offset,page_offset+13));
+    }
+    if(pathname==="/rest/v1/workspace_notifications"){
+      const user=account.user.id;
+      const org=searchParams.get("organization_id")?.slice(3);
+      const filter=searchParams.get("event_id")?.slice(3);
+      const rows=[...followUps.values()].filter(event=>event.actor_id===user&&event.organization_id===org&&(!filter||event.id===filter));
+      if(method==="PATCH"){
+        const {read_at}=await read(request);
+        for(const event of rows)notificationReads.set(event.id,notificationReads.get(event.id)??read_at);
+        return send(response,204);
+      }
+      return send(response,200,rows.filter(event=>searchParams.get("read_at")!=="is.null"||!notificationReads.has(event.id)).map(event=>({event_id:event.id,created_at:event.occurred_at,read_at:notificationReads.get(event.id)??null,crm_follow_up_events:{crm_id:event.crm_id,opportunity_id:event.opportunity_id,kind:event.kind}})));
     }
     if(pathname==="/rest/v1/rpc/record_crm_follow_up"&&method==="POST"){
       const input=await read(request);
@@ -211,6 +291,7 @@ const server = createServer(async (request, response) => {
         const model=configurations.get(values.crm_id);
         if(!organization || values.organization_id!==organization || model?.organization_id!==organization) return send(response,403,{code:"42501"});
         if(!model.configuration.stages.includes(values.stage))return send(response,400,{code:"23514"});
+        if(values.creation_request&&[...opportunities.values()].some(item=>item.organization_id===organization&&item.crm_id===values.crm_id&&item.creation_request===values.creation_request))return send(response,409,{code:"23505"});
         const item={...values,id:randomUUID(),revision:1,outcome:"open"};
         opportunities.set(item.id,item);
         return send(response,201,item);
@@ -218,11 +299,12 @@ const server = createServer(async (request, response) => {
       if(!organization||searchParams.get("organization_id")!=="eq."+organization)return send(response,200,[]);
       const crm=searchParams.get("crm_id");
       const id=searchParams.get("id");
+      const creation=searchParams.get("creation_request");
       const dates=searchParams.getAll("next_contact");
       const outcome=searchParams.get("outcome");
       const items=[...opportunities.values()].filter(item=>item.organization_id===organization&&
         (!outcome||outcome==="eq."+item.outcome)&&
-        (!crm||crm==="eq."+item.crm_id)&&(!id||id==="eq."+item.id)&&
+        (!crm||crm==="eq."+item.crm_id)&&(!id||id==="eq."+item.id)&&(!creation||creation==="eq."+item.creation_request)&&
         dates.every(date=>{
           if(date==="is.null")return item.next_contact===null;
           if(!item.next_contact)return false;
