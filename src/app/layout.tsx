@@ -22,7 +22,7 @@ const geistMono = localFont({
 });
 export const metadata: Metadata = {
   title: `${brand.name} · ${brand.promise}`,
-  description: "Atendimento, vendas, CRM e automações inteligentes no workspace da Saints.",
+  description: "Orçamentos, retornos, negociações e propostas no workspace da Saints.",
   robots: { index: false, follow: false },
 };
 export const viewport: Viewport = { themeColor: palette.bg, colorScheme: "dark" };

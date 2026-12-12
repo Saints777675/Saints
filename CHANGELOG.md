@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-10 · Fase 1, item 4 · Telas simuladas
+
+- Vendas abre o espaço comercial de leads, negociações e propostas. O menu também dá acesso aos documentos comerciais.
+- Automações e Atendimento aparecem como Em breve no espaço autenticado. A apresentação pública informa a disponibilidade dos recursos.
+
 ## 2026-12-05 · Revisão do ecossistema comercial 06.2
 
 - Preserva o rascunho diante de falha de rede e os campos já preenchidos ao escolher um modelo de documento.

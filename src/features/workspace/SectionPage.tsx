@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { allowedSubview,tools } from "./catalog";
+import { notFound, redirect } from "next/navigation";
+import { allowedSubview, tools, upcomingDescriptions } from "./catalog";
+import { workspacePath } from "./command-catalog";
 import { Assistant } from "@/features/assistant/Assistant";
 import { CrmEntry } from "@/features/crm/CrmEntry";
 import { SavedCrm } from "@/features/crm/SavedCrm";
@@ -28,6 +29,19 @@ export function SectionPage({section,demo,view,organization,page,opportunity,sta
  if(section==="assistant")return <Assistant server={!demo}/>;
  if(section==="feedback") return <Feedback demo={demo}/>;
  if(section==="help") return <><h1>Ajuda</h1><p>Encontre seu primeiro orçamento, organize os retornos e veja como preparar propostas.</p><div className="sa-links"><Link prefetch={false} href={(demo?"/demo":"/app")+"/assistant"}>Abrir Saints IA</Link><Link prefetch={false} href="/how-it-works">Como funciona</Link><Link prefetch={false} href="/help">Perguntas frequentes</Link></div></>;
- const Component=sections[section as keyof typeof sections];
- return <Component view={view}/>;
+ if (demo) {
+   const Component = sections[section as keyof typeof sections];
+   return <Component view={view}/>;
+ }
+ if (section === "automations" || section === "support") {
+   if (view) redirect(workspacePath(`/app/${section}`, organization));
+   return <>
+     <h1>{section === "automations" ? "Automações" : "Atendimento"}</h1>
+     <p><span className="workspace-nav-status">Em breve</span></p>
+     <p>{upcomingDescriptions[section]}</p>
+   </>;
+ }
+ if (section === "administration") redirect(workspacePath("/app/administration/documents", organization));
+ if (section === "sales") redirect(workspacePath("/app/sales/leads", organization));
+ notFound();
 }

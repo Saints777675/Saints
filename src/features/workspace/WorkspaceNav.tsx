@@ -16,11 +16,18 @@ function Menu({base,label,close,pathname}:{base:string;label:string;close?:()=>v
   function entry(index:number){
         const [text,section]=tools[index];
         if (workspace?.preferences.hidden.includes(section as CommandModule)) return null;
-        const href=section?base+"/"+section:base;
+        const href = section ? base + "/" + section : base;
+        const documents = !demo && section === "administration";
+        const upcoming = !demo && (section === "automations" || section === "support");
+        const destination = documents ? href + "/documents" : href;
         const Icon=icons[index], active=pathname===href || (Boolean(section)&&pathname.startsWith(href+"/"));
-        const subsections=childrenBySection[section as keyof typeof childrenBySection];
+        const subsections = upcoming || documents ? undefined : childrenBySection[section as keyof typeof childrenBySection];
         return <div key={href} className={active?"workspace-nav-active":undefined}>
-          <Link prefetch={false} href={workspacePath(href,workspace?.active.id)} aria-current={pathname===href?"page":undefined} onClick={close}><Icon size={16} aria-hidden="true"/>{text}</Link>
+          <Link prefetch={false} href={workspacePath(destination, workspace?.active.id)} aria-current={pathname === destination ? "page" : undefined} onClick={close}>
+            <Icon size={16} aria-hidden="true"/>
+            {documents ? "Documentos" : text}
+            {upcoming && <span className="workspace-nav-status">Em breve</span>}
+          </Link>
           {active && subsections && <ul className="workspace-subnav">{subsections.filter(([,route])=>base!=="/demo"||!["saved","contacts","follow-ups"].includes(route)).map(([name,route])=>{
             const child=href+"/"+route;
             return <li key={child}><Link prefetch={false} href={workspacePath(child,workspace?.active.id)} aria-current={pathname===child?"page":undefined} onClick={close}>{name}</Link></li>;

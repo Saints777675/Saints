@@ -26,13 +26,13 @@ export const segments = [
   ["Imobiliárias", "Relacione cada contato aos imóveis visitados e ao próximo acompanhamento."],
   ["Oficinas", "Organize solicitações de revisão, orçamentos em aberto e retornos aos clientes."],
   ["Assistências técnicas", "Acompanhe o diagnóstico, a aprovação e a retirada de cada equipamento."],
-  ["Pequenas empresas", "Distribua os atendimentos e mantenha as próximas tarefas à vista."],
+  ["Pequenas empresas", "Organize pedidos de orçamento e acompanhe os próximos retornos."],
 ] as const;
 
 export const questions = [
   ["Preciso de uma conta para usar a Saints?", "Sim. Entre na sua conta para acessar os pedidos e propostas guardados no seu espaço."],
   ["Como começo a organizar meus orçamentos?", "Depois de entrar, escolha Novo orçamento. Informe o serviço, o contato e a data do próximo retorno."],
   ["O que é CRM?", "É a área de Orçamentos da Saints, onde você acompanha clientes, pedidos e retornos."],
-  ["A Saints envia mensagens ou executa automações?", "Os fluxos de automação do workspace são simulações. A Saints ainda não envia mensagens a clientes."],
+  ["A Saints envia mensagens ou executa automações?", "Automações e Atendimento estão em preparação. A Saints ainda não envia mensagens a clientes."],
   ["Posso contratar um plano?", "Os cinco planos apresentam hipóteses de oferta. A contratação e a cobrança ainda estão em preparação."],
 ] as const;
