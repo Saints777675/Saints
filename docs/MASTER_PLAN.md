@@ -12,7 +12,7 @@ O [planejamento Saints Business Experience](SAINTS_BUSINESS_EXPERIENCE.md) reún
 
 **CRM piloto.** O escopo de CRM Operacional, Acesso, Saints IA e Pagamentos orienta a evolução. O prompt Piloto do Primeiro Orçamento à Oferta define a prioridade desta entrega. O checkout local compilou antes da implementação. A comparação com `e0bae48` identificou 24 diferenças de conteúdo, incluindo regressões em testes e responsividade. A versão de entrega reaplicou o trabalho do CRM sobre `e0bae48` em uma cópia isolada e preservou os testes publicados de PKCE e as verificações responsivas. As divergências anteriores foram preservadas no backup local durante a sincronização do checkout principal.
 
-**Atualização V2.1 · 28 de novembro de 2026.** Os documentos [V2.0](MASTER_PROMPT_V2.md) e [V2.1](MASTER_PROMPT_V2_1.md) prevalecem nos pontos que atualizam. A autorização posterior do fundador liberou o avanço contínuo do trabalho local e reservou a publicação no GitHub para o pacote validado. O diagnóstico abaixo preserva a evidência da fundação original.
+**Atualização V2.1 · 28 de novembro de 2026.** Os documentos [V2.0 arquivada](archive/MASTER_PROMPT_V2.md) e [V2.1](MASTER_PROMPT_V2_1.md) prevalecem nos pontos que atualizam. A autorização posterior do fundador liberou o avanço contínuo do trabalho local e reservou a publicação no GitHub para o pacote validado. O diagnóstico abaixo preserva a evidência da fundação original.
 
 | Etapas da V2.1 | Resultado local | Dependência externa |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Em 1º de dezembro de 2026, o fundador escolheu o S de cromo polido para a assin
 
 **Entregas 3 a 9.** O fundador autorizou o avanço contínuo das entregas locais. O estado da implementação, a configuração do ambiente e as evidências ficam em [MVP e autenticação](MVP.md).
 
-**Atualização de 27 de novembro de 2026 · Entrega 1 local aprovada pelo fundador.** O restante deste documento preserva o diagnóstico e a proposta da Entrega 0. A decisão solicitada é iniciar a fundação visual local conforme o plano abaixo. A [especificação v1.0](MASTER_PROMPT.md) é a íntegra do documento definitivo. As [diretrizes de trabalho](../AGENTS.md) orientam os próximos agentes.
+**Atualização de 27 de novembro de 2026 · Entrega 1 local aprovada pelo fundador.** O restante deste documento preserva o diagnóstico e a proposta da Entrega 0. A decisão solicitada é iniciar a fundação visual local conforme o plano abaixo. A [especificação v1.0 arquivada](archive/MASTER_PROMPT.md) é a íntegra do documento definitivo. As [diretrizes de trabalho](../AGENTS.md) orientam os próximos agentes.
 
 ## Estado encontrado
 
