@@ -30,7 +30,7 @@ export function AccountForm({mode,enabled,providers}:{mode:string;enabled:boolea
  {!reset && <Field name="email" label="E-mail" help="" type="email" autoComplete="email" required/>}
  {mode!=="forgot-password" && <PasswordField name="password" help={registration || reset?"De 6 a 12 caracteres. Senhas expostas em vazamentos são recusadas.":""} autoComplete={mode==="login"?"current-password":"new-password"} reveal={!reset}/>}
  {(registration||reset) && <PasswordField name="confirm" autoComplete="new-password" reveal={registration}/>}
- {registration && <details onInvalid={event=>{event.currentTarget.open=true;}}>
+ {registration && <details onInvalidCapture={event=>{event.currentTarget.open=true;}}>
    <summary>Tipo de conta e dados da empresa</summary>
    <div className="sa-form">
      <label>Tipo de conta<select name="accountType" value={type} onChange={e=>setType(e.target.value)}><option>PF</option><option>PJ</option></select></label>

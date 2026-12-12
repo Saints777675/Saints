@@ -44,6 +44,7 @@ for (const width of [390,1440]) {
     await expect(main.getByRole("heading",{name:"Retornos de hoje"})).toBeVisible();
     await main.getByRole("link",{name:"Novo lead",exact:true}).click();
     await expect(main.getByRole("heading",{name:"Leads",exact:true})).toBeVisible();
+    await expect(page.getByRole("navigation",{name:"Caminho"})).toContainText("Leads");
     await expect(main.getByLabel("Nome do lead")).toBeVisible();
     await expect(main.getByText("Importar leads por CSV")).toHaveCount(0);
     await page.goBack();

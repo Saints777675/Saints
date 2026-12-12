@@ -33,7 +33,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{organiz
         <BudgetStart organization={active.id}/>
       </div>
     </section>}
-    {agenda||today ? <FollowUps items={[...items,...(today?.items??[])]} essential/> : <section id="agenda" className="sa-card"><h2>Agenda de retornos</h2><p role="status">A agenda está indisponível. Atualize a página para tentar novamente.</p></section>}
+    {agenda||today?.items ? <FollowUps items={[...items,...(today?.items??[])]} essential partialError={!agenda||!today?.items}/> : <section id="agenda" className="sa-card"><h2>Agenda de retornos</h2><p role="status">A agenda está indisponível. Atualize a página para tentar novamente.</p></section>}
   </Overview>;
   return <Overview base="/app" displayName={workspace?.display_name}>
     {agenda ? <>

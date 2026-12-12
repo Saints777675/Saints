@@ -286,9 +286,10 @@ export function Deals({ organization, data, record, writable, dispatch, settings
       const value=essentialStage(item.stage)===group ? item.stage : stageForGroup(item,group);
       return value ? [[value,group] as const] : [];
     }):stages.map(stage=>[stage,stage] as const);
+    const missing=!options.some(([stage])=>stage===item.stage);
     return writable && (!essential||item.outcome==="open") && <label>Etapa de {item.title}<select className="sa-input" value={item.stage} disabled={pending}
     onChange={event => move(item, event.target.value)}>
-    {!modelFor(item)?.configuration.stages.includes(item.stage) && <option value={item.stage}>{item.stage}</option>}
+    {missing && <option value={item.stage}>{item.stage}</option>}
     {options.map(([stage,label]) => <option key={stage} value={stage}>{label}</option>)}
   </select></label>;
   };

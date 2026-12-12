@@ -27,6 +27,7 @@ export async function saveBusinessProfile(organization:string, _previous:string,
       if (insert.error?.code==="23505") return "Os dados foram alterados em outra sessão. Recarregue a página e confira antes de salvar novamente.";
       if (insert.error) throw insert.error;
     }
+    revalidatePath("/app/settings");
     revalidatePath("/app/settings/workspace");
     return "Dados da empresa salvos.";
   } catch {

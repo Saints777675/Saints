@@ -35,10 +35,16 @@ export async function essentialToday(organization:string,timeZone:string) {
       .in("kind",["proposal","quote"]).gte("created_at",startOfDate(monday,timeZone))
       .lt("created_at",startOfDate(addCalendarDays(monday,7),timeZone)),
   ]);
+  const validCount=(result:{count:number|null;error:unknown})=>result.error?null:result.count;
   const total=(left:number|null,right:number|null)=>left===null||right===null?null:left+right;
-  const items:FollowUp[]=(leadReturns.data??[]).map(lead=>({
+  const items:FollowUp[]|null=leadReturns.error?null:(leadReturns.data??[]).map(lead=>({
     id:lead.id,title:lead.name,contact:"Lead",next_contact:lead.next_contact,today,
     href:commercialUrl(organization,"leads",{id:lead.id}),
   }));
-  return { leads:total(leads.count,requests.count), returns:total(leadReturns.count,dealReturns.count), proposals:proposals.count, items };
+  return {
+    leads:total(validCount(leads),validCount(requests)),
+    returns:total(validCount(leadReturns),validCount(dealReturns)),
+    proposals:validCount(proposals),
+    items,
+  };
 }
