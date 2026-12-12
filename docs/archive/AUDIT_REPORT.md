@@ -17,7 +17,7 @@ O Next.js 16.4.6 e React 19 ficam em `src/`. O FastAPI fica em `backend/app/`, u
 | S-05 · P2 | `backend/app/chat.py` contava requisições por minuto e dia. O uso acumulado entre dias ficava sem limite próprio no processo. | Janela móvel de 30 dias por conta e por processo. | Corrigido localmente. Persistência e orçamento compartilhado entre processos seguem pendentes. |
 | S-06 · P2 | O projeto hospedado tem 8 tabelas públicas com RLS e ainda aguarda as migrations de histórico de IA, índices de retornos e projetos. | Aplicação em ambiente autorizado com plano de recuperação. | BLOQUEADO para validar persistência remota da IA. |
 
-O checkout compila e as auditorias de dependências e segredos estão registradas no [relatório de implementação](IMPLEMENTATION_REPORT.md). Repositório, credenciais, dependências e dados têm ciclos de sincronização próprios. [Sincronização](DEVICE_SYNC.md)
+O checkout compila e as auditorias de dependências e segredos estão registradas no [relatório de implementação](IMPLEMENTATION_REPORT.md). Repositório, credenciais, dependências e dados têm ciclos de sincronização próprios. [Sincronização](../DEVICE_SYNC.md)
 
 ## Limites de confiança
 

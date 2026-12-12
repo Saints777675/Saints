@@ -1,6 +1,6 @@
 # Fundação visual · Entrega 1
 
-O workspace da 06.1 reaproveita botões, controles e tokens para Command, criação, notificações e preferências. O diálogo nativo gerencia foco modal e Escape. O acionador restaura foco e a paleta aceita setas, Enter, Ctrl+K e Cmd+K. A primeira resposta visual é imediata. Os controles principais mantêm 44 px de área de toque, com texto acessível quando um rótulo visual é ocultado no celular. [Relatório 06.1](stages/STAGE_06_01_REPORT.md)
+O workspace da 06.1 reaproveita botões, controles e tokens para Command, criação, notificações e preferências. O diálogo nativo gerencia foco modal e Escape. O acionador restaura foco e a paleta aceita setas, Enter, Ctrl+K e Cmd+K. A primeira resposta visual é imediata. Os controles principais mantêm 44 px de área de toque, com texto acessível quando um rótulo visual é ocultado no celular. [Relatório 06.1](archive/STAGE_06_01_REPORT.md)
 
 A assinatura tipográfica Saints e o estudo Órbita usam dois anéis em planos diferentes. A bancada adota o espaço negativo e as linhas estruturais da referência Vercel. A imagem é original, gerada para o projeto, e entregue como WebP estático de 27.626 bytes. Os subconjuntos latinos de Geist Sans e Geist Mono são servidos localmente e somam 52.528 bytes. [Licença e cobertura da Geist Mono](https://fontsource.org/fonts/geist-mono/about)
 
