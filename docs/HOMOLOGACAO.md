@@ -56,7 +56,28 @@ Na compilação local de produção, a landing abriu com 412, 810 e 1440 px sem 
 2. Em outro terminal, execute `pnpm smoke:preview http://127.0.0.1:3000`. Para uma prévia hospedada, forneça sua origem HTTPS.
 3. O teste verifica `/healthz`, landing, login, bloqueio de rastreamento e redirecionamento anônimo de `/demo` e `/app`. A rota de saúde indica disponibilidade do servidor. A validação do provedor e do banco ocorre nas etapas de conta e dados. A suíte de navegador habilita a demonstração apenas em loopback com `SAINTS_INTERNAL_DEMO=1` e `SITE_ENVIRONMENT=local`.
 
-## Verificação com um projeto Supabase de homologação
+## Fase 1 · Saints — Homologação
+
+O projeto Supabase **Saints — Homologação** fica em São Paulo e é separado do projeto Saints original. Ele recebe os dados fictícios dos testes da Fase 1. A aplicação roda localmente. [Dashboard de homologação](https://supabase.com/dashboard/project/xxoiyeigbfedbqzavdat)
+
+Em 10 de dezembro de 2026, Lucas aplicou pelo Supabase CLI as 15 migrations do commit `cd2f322` a partir dos arquivos oficiais. Antes da aplicação, a simulação mostrou o destino esperado e a lista completa. Após a aplicação, uma consulta independente confirmou que nomes, versões e ordem coincidem com o Git, de `20261128015738` até `20261205165000`.
+
+| Verificação de leitura no Supabase | Resultado |
+| --- | --- |
+| Histórico | 15 migrations registradas, sem divergências com o Git. |
+| Tabelas e políticas | 26 tabelas públicas com RLS e políticas por linha. A tabela interna `saints_private.ai_rate_limits` também tem RLS e bloqueia acesso direto de usuários anônimos e autenticados. |
+| Papel anônimo | Nenhuma das 27 tabelas concede acesso direto a `anon`. Nenhuma política dessas tabelas concede acesso a `anon` ou `PUBLIC`. |
+| Funções comerciais | Sete funções públicas com `SECURITY DEFINER` podem ser chamadas por `authenticated` e recusam execução anônima. O teste com duas organizações deve verificar que cada ação respeita o papel e o espaço ativo, inclusive ao aprovar propostas. |
+
+O Supabase sinaliza a tabela interna sem política como informativa e destaca as sete funções comerciais executáveis por contas autenticadas. A revisão do catálogo confirma permissões declaradas. A validação do comportamento entre organizações e do percurso de cadastro, CRM, lead, proposta, PDF, aprovação e cliente está prevista no item 2. [Regras do verificador do Supabase](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
+
+### Apontar a Saints local para homologação
+
+1. No Dashboard do projeto de homologação, abra **Connect** e localize a URL do projeto e a chave **Publishable**.
+2. Na raiz da Saints, configure localmente `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` no `.env.local`. Use as duas configurações do mesmo projeto. Mantenha `SITE_ENVIRONMENT=local` e `SITE_URL` com o endereço local usado no navegador.
+3. Reinicie a Saints para ler a nova configuração. Com o Supabase CLI 3.6.0 autenticado, execute na raiz da Saints (a pasta que contém `supabase/migrations`) `supabase migration list --remote=xxoiyeigbfedbqzavdat`. Cada versão em `Local` deve aparecer na mesma linha em `Remote`, pois uma célula vazia indica que aquela versão falta no lado correspondente.
+
+## Roteiro de validação funcional em homologação
 
 1. Use um projeto da Saints destinado à homologação. Configure sua origem em `SITE_URL` e o par de credenciais publicáveis do projeto.
 2. Configure confirmação por e-mail, provedor de envio, `Site URL` e os redirecionamentos exatos para `/auth/confirm` e `/auth/confirm?flow=recovery` na origem de homologação. Use destinatários de teste. O fluxo PKCE troca um código no mesmo navegador em que o pedido começou. Um template personalizado pode encaminhar `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` na confirmação e usar `type=recovery` na recuperação. [Templates de e-mail](https://supabase.com/docs/guides/auth/auth-email-templates) · [Fluxo PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow)
@@ -64,7 +85,7 @@ Na compilação local de produção, a landing abriu com 412, 810 e 1440 px sem 
 4. Use duas contas fictícias para verificar cadastro, entrega dos links, perfil, recuperação, logout e acesso ao próprio workspace. Confirme o registro de feedback, o ciclo de gravação e exclusão de um modelo de CRM e a rejeição de acesso cruzado.
 5. Registre o ambiente, o horário, os resultados e as limitações. Revise as minutas jurídicas, o controlador e os canais oficiais antes de publicar.
 
-`pnpm test:auth` inicia um servidor de teste separado em 3183. O provedor simulado usa 3182 e a saída do Next fica em `.next-auth`, o que permite manter `pnpm dev` aberto em 3000. A suíte verifica a troca PKCE, os cabeçalhos do callback, a renovação da sessão, a revogação e o retorno ao formulário quando o link de recuperação expirou. `pnpm test:db` aplica as migrations em PostgreSQL embarcado e verifica as permissões. O projeto hospedado e a entrega de e-mail aguardam um ambiente Saints acessível.
+`pnpm test:auth` inicia um servidor de teste separado em 3183. O provedor simulado usa 3182 e a saída do Next fica em `.next-auth`, o que permite manter `pnpm dev` aberto em 3000. A suíte verifica a troca PKCE, os cabeçalhos do callback, a renovação da sessão, a revogação e o retorno ao formulário quando o link de recuperação expirou. `pnpm test:db` aplica as migrations em PostgreSQL embarcado e verifica as permissões. A entrega de e-mail real e o fluxo com contas de homologação ainda precisam de validação.
 
 ## Catálogo de assinaturas Stripe
 
