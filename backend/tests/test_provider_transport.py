@@ -66,6 +66,40 @@ def test_official_sdk_streams_to_pinned_host(monkeypatch):
     assert (piece.text, piece.input_tokens, piece.output_tokens, piece.thinking_tokens) == ("Teste aprovado.", 11, 2, 4)
 
 
+def test_simulator_sdk_sends_profile_as_data_with_schema_and_without_tools():
+    profile = {
+        "business_name": "Empresa de teste",
+        "hours": "Segunda, das 10h às 18h",
+        "services": "Revisão: R$ 290",
+        "payment": "Cartão",
+    }
+    result = {"in_scope": True, "answer": "A revisão custa R$ 290."}
+
+    def handler(request):
+        body = json.loads(request.content)
+        assert set(body["generationConfig"]["responseJsonSchema"]["required"]) == {"in_scope", "answer"}
+        assert body["generationConfig"]["responseMimeType"] == "application/json"
+        assert "tools" not in body and "toolConfig" not in body
+        assert len(body["contents"]) == 1
+        parts = body["contents"][0]["parts"]
+        assert json.loads(parts[0]["text"]) == {"perfil_comercial_de_referencia": profile}
+        assert parts[1]["text"] == PROMPT[0]["content"]
+        assert profile["services"] not in json.dumps(body["systemInstruction"])
+        payload = {"candidates": [{"content": {"role": "model", "parts": [{"text": json.dumps(result)}]}}]}
+        return httpx.Response(200, headers={"Content-Type": "text/event-stream"},
+                              text=f"data: {json.dumps(payload)}\n\n")
+
+    async def generate():
+        provider = GeminiProvider(Settings(_env_file=None, gemini_api_key=FIXTURE_CREDENTIAL),
+                                  transport=httpx.MockTransport(handler))
+        try:
+            return [piece.text async for piece in provider.stream(PROMPT, GenerationContext(simulation_profile=profile))]
+        finally:
+            await provider.close()
+
+    assert json.loads("".join(asyncio.run(generate()))) == result
+
+
 @pytest.mark.parametrize(("error_status", "expected"), [
     (302, "provider_unavailable"), (401, "provider_config"), (429, "provider_quota"), (408, "timeout"),
 ])

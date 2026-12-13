@@ -1,5 +1,11 @@
 # Saints IA · Progresso da Etapa 05
 
+## Entrega 2 · Testar minha IA
+
+O painel de Minha Empresa usa o roteamento autenticado e o adaptador atual da Saints IA com contexto comercial da organização ativa. O modo de simulação mantém o histórico na aba, tem limites próprios e grava somente a adoção em uma tabela privada. [Arquitetura e telemetria](../BACKEND_ARCHITECTURE.md#testar-minha-ia)
+
+A homologação desta entrega usa perfis fictícios, PostgreSQL embarcado e o FastAPI local com modelo de teste. A ativação hospedada depende da migration de telemetria e de um ambiente autorizado. Use `git rev-parse HEAD` na branch `entrega2/testar-minha-ia` para identificar a versão validada.
+
 ## Base e escopo
 
 - Branch `codex/saints-ai-engine`, separada da entrega anterior. Base validada `03b0a8c`.

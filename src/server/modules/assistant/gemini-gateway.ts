@@ -6,6 +6,7 @@ import { ApiError, checkOrigin, parse, readJson, respond } from "@/server/core/a
 import { listFollowUps } from "@/server/modules/crm/opportunities";
 import { followUpGroup } from "@/features/crm/follow-ups";
 import type { organizationAccess } from "@/server/modules/organizations/access";
+import { currentWorkspace } from "@/server/modules/organizations/experience";
 
 function configuration() {
   const site = siteOrigin();
@@ -30,25 +31,76 @@ function configuration() {
 
 export const geminiTransport = () => configuration()?.transport;
 
+function gatewayHeaders(config: NonNullable<ReturnType<typeof configuration>>, token: string) {
+  return new Headers({
+    Authorization: "Bearer " + token,
+    "X-Saints-AI-Gateway": config.secret,
+    "X-Saints-Frontend-Origin": config.site,
+  });
+}
+
 export async function requestCrmBuilder(access: Awaited<ReturnType<typeof organizationAccess>>, description: string): Promise<unknown> {
   const config = configuration();
   if (!config) return;
   const { data: { session } } = await access.client.auth.getSession();
   if (!session || session.user.id !== access.userId) throw new ApiError("unauthenticated");
+  const headers = gatewayHeaders(config, session.access_token);
+  headers.set("Content-Type", "application/json");
   const response = await fetch(new URL("/api/v1/ai/crm-builder", config.origin), {
     method: "POST",
-    headers: {
-      Authorization: "Bearer " + session.access_token,
-      "X-Saints-AI-Gateway": config.secret,
-      "X-Saints-Frontend-Origin": config.site,
-      "Content-Type": "application/json",
-    },
+    headers,
     body: JSON.stringify({ description, request_id: crypto.randomUUID(), acknowledge_privacy: true }),
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(65000),
   });
   if (!response.ok) return;
   const { data } = await response.json();
   return data;
+}
+
+const simulatorInput = z.strictObject({ message: z.string().trim().min(1).max(1000) });
+const simulatorResponse = z.object({ data: z.object({ answer: z.string().trim().min(1).max(2000) }) });
+
+export function requestAiSimulator(request: Request, id: string) {
+  return respond(async () => {
+    checkOrigin(request);
+    const organizationId = parse(z.uuid(), id);
+    const workspace = await currentWorkspace(organizationId);
+    if (workspace?.role !== "owner" && workspace?.role !== "admin") throw new ApiError("forbidden");
+    const identity = await loadIdentity();
+    if (!identity) throw new ApiError("unauthenticated");
+    const { message } = parse(simulatorInput, await readJson(request, 4608));
+    const config = configuration();
+    if (!config) throw new ApiError("unavailable");
+    const { data: { session } } = await identity.client.auth.getSession();
+    if (!session || session.user.id !== identity.user.id) throw new ApiError("unauthenticated");
+    const headers = gatewayHeaders(config, session.access_token);
+    headers.set("Content-Type", "application/json");
+    const response = await fetch(new URL("/api/v1/ai/simulator", config.origin), {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ organization_id: organizationId, message }),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(65000)]),
+    });
+    if (!response.ok) {
+      if (response.status === 400 || response.status === 422) throw new ApiError("invalid");
+      if (response.status === 401) throw new ApiError("unauthenticated");
+      if (response.status === 403) throw new ApiError("forbidden");
+      if (response.status === 404) throw new ApiError("not_found");
+      if (response.status === 429) throw new ApiError("rate_limited");
+      throw new ApiError("unavailable");
+    }
+    const result = simulatorResponse.safeParse(await response.json());
+    if (!result.success) throw new ApiError("unavailable");
+    request.signal.throwIfAborted();
+    const { error } = await identity.client.rpc("record_ai_simulator_use", { p_organization_id: organizationId })
+      .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(3000)]));
+    if (error && error.code !== "PGRST202" && error.code !== "42883") {
+      console.warn(JSON.stringify({ level: "warn", event: "ai_simulator.telemetry_unavailable" }));
+    }
+    return result.data.data;
+  });
 }
 
 const chatInput = z.strictObject({
@@ -124,10 +176,7 @@ export async function forwardGemini(request: Request, resource: string[]) {
         body = { ...question, ...(include_agenda ? { agenda: await agendaTotals() } : {}) };
       }
     }
-    const headers = new Headers({
-      Authorization: "Bearer " + session.access_token, "X-Saints-AI-Gateway": config.secret,
-      "X-Saints-Frontend-Origin": config.site,
-    });
+    const headers = gatewayHeaders(config, session.access_token);
     if (body !== undefined) headers.set("Content-Type", "application/json");
     const response = await fetch(upstream, {
       method: request.method, headers, body: body === undefined ? undefined : JSON.stringify(body),

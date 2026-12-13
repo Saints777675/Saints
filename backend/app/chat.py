@@ -5,12 +5,13 @@ import time
 from collections import deque
 from collections.abc import AsyncIterator
 from contextlib import aclosing
+from dataclasses import replace
 from uuid import UUID
 
 from .config import Settings
 from .contracts import AssistantProfile, ChatError, ChatInput, Preferences
 from .personalization import PROMPT_VERSION, GenerationContext, relevant_memories
-from .provider import Provider
+from .provider import Piece, Provider
 from .store import Actor, ConversationStore
 
 logger = logging.getLogger("uvicorn.error.saints.ai")
@@ -79,6 +80,19 @@ def admit_turn(data: ChatInput, actor: Actor, settings: Settings, provider: Prov
     limits.claim(actor.id, data.request_id)
 
 
+async def stream_generation(
+    provider: Provider, settings: Settings, messages: list[dict[str, str]], context: GenerationContext,
+) -> AsyncIterator[Piece]:
+    remaining = 16000
+    async with asyncio.timeout(settings.ai_request_timeout_seconds), aclosing(provider.stream(messages, context)) as stream:
+        async for piece in stream:
+            chunk = piece.text[:remaining]
+            remaining -= len(chunk)
+            yield replace(piece, text=chunk)
+            if not remaining:
+                break
+
+
 async def run_turn(
     data: ChatInput, actor: Actor, store: ConversationStore, settings: Settings,
     provider: Provider | None, limits: Limits, *, admitted: bool = False,
@@ -140,22 +154,15 @@ async def run_turn(
             )
         yield "status", {"message": "Preparando resposta…"}
         output: list[str] = []
-        output_chars = 0
-        async with asyncio.timeout(settings.ai_request_timeout_seconds):
-            stream = provider.stream(context, GenerationContext(profile, data.mode, data.effort, agenda, memories))
-            async with aclosing(stream):
-                async for piece in stream:
-                    input_tokens = max(input_tokens, piece.input_tokens)
-                    output_tokens = max(output_tokens, piece.output_tokens)
-                    thinking_tokens = max(thinking_tokens, piece.thinking_tokens)
-                    if not piece.text:
-                        continue
-                    chunk = piece.text[:16000 - output_chars]
-                    output.append(chunk)
-                    output_chars += len(chunk)
-                    yield "delta", {"text": chunk}
-                    if output_chars >= 16000:
-                        break
+        generation = GenerationContext(profile, data.mode, data.effort, agenda, memories)
+        async with aclosing(stream_generation(provider, settings, context, generation)) as stream:
+            async for piece in stream:
+                input_tokens = max(input_tokens, piece.input_tokens)
+                output_tokens = max(output_tokens, piece.output_tokens)
+                thinking_tokens = max(thinking_tokens, piece.thinking_tokens)
+                if piece.text:
+                    output.append(piece.text)
+                    yield "delta", {"text": piece.text}
         answer = "".join(output)
         if not answer.strip():
             raise ChatError("empty_answer", "A Saints IA não conseguiu responder. Reformule a pergunta.")

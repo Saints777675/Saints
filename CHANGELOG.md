@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-13 · Testar minha IA
+
+- Adiciona um chat de simulação em Minha Empresa para testar preços, horários e regras usando o perfil comercial recém-salvo.
+- Isola as perguntas e respostas das conversas reais e mantém bloqueados os fluxos de mensagem, CRM, alertas e indicadores comerciais.
+- Registra em telemetria privada quais empresas testam o simulador depois de salvar o perfil.
+
 ## 2026-12-13 · Monitor de conexão do WhatsApp
 
 - Mostra o estado e a última verificação do WhatsApp no cabeçalho autenticado, com indicação de simulação e estado inconclusivo para leituras ausentes, antigas ou com falha.

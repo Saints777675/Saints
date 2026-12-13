@@ -71,6 +71,16 @@ class ChatInput(Input):
     agenda: AgendaSummary | None = None
 
 
+class SimulatorInput(Input):
+    organization_id: UUID
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
+class SimulatorAnswer(Input):
+    in_scope: bool
+    answer: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+
+
 class CrmBuilderInput(Input):
     request_id: UUID
     description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=400)]

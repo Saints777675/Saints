@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 from collections.abc import AsyncIterator
 from uuid import UUID
@@ -9,8 +10,18 @@ from tests.test_brain import GATEWAY, MemoryHistory, settings
 
 
 class BrowserModel:
-    async def stream(self, messages, agenda=None) -> AsyncIterator[Piece]:
+    async def stream(self, messages, context) -> AsyncIterator[Piece]:
         message = messages[-1]["content"]
+        if context.simulation_profile is not None:
+            if message.startswith("Crie um card no CRM"):
+                yield Piece(json.dumps({"in_scope": False, "answer": ""}))
+                return
+            profile = context.simulation_profile
+            yield Piece(json.dumps({
+                "in_scope": True,
+                "answer": f"{profile['services']}. Horário de atendimento: {profile['hours']}.",
+            }))
+            return
         if message.startswith("Responda somente com SAINTS-OK-"):
             yield Piece(message.removeprefix("Responda somente com "))
             return

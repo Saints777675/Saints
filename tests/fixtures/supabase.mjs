@@ -18,6 +18,8 @@ const additionalSpaces = new Map();
 const commercialContexts = new Map();
 const businessProfiles = new Map();
 const connectionStates = new Map();
+const simulatorAudits = new Map();
+const simulatedOrganizations = new Set();
 let signupAutoConfirm = false;
 const key = randomBytes(32);
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -82,6 +84,16 @@ const server = createServer(async (request, response) => {
     if (!["connected", "disconnected", "unknown", "missing", "unavailable"].includes(status)) return send(response, 400);
     connectionStates.set(organizationId, { status, checked_at: checkedAt, simulated });
     return send(response, 200, { organizationId });
+  }
+  if (pathname === "/test/ai-simulator-audit" && method === "GET") {
+    const accountId = accounts.get(searchParams.get("email"))?.user.id;
+    const organizationId = workspaces.get(accountId)?.organizationId;
+    if (!organizationId) return send(response, 404);
+    if (!simulatorAudits.has(accountId)) simulatorAudits.set(accountId, { profileReads: 0, writes: [] });
+    return send(response, 200, {
+      ...simulatorAudits.get(accountId),
+      telemetryOrganizations: Number(simulatedOrganizations.has(organizationId)),
+    });
   }
   if (pathname === "/test/revoke-sessions" && method === "POST") {
     const { email } = await read(request);
@@ -182,6 +194,12 @@ const server = createServer(async (request, response) => {
     }
     if (!account) return send(response, 401, { code: "session_not_found", msg: "Session not found" });
 
+    const simulatorAudit = simulatorAudits.get(account.user.id);
+    if (simulatorAudit && pathname.startsWith("/rest/v1/")) {
+      if (!["GET", "HEAD"].includes(method)) simulatorAudit.writes.push(pathname);
+      if (method === "GET" && pathname === "/rest/v1/organization_business_profiles") simulatorAudit.profileReads++;
+    }
+
     if (pathname === "/auth/v1/user") {
       if (method === "PUT") account.password = (await read(request)).password;
       return send(response, 200, account.user);
@@ -211,6 +229,12 @@ const server = createServer(async (request, response) => {
       return send(response,200,memberships.filter(row=>!filter||filter==="eq."+row.organization_id));
     }
     const commercialOrg = workspaces.get(account.user.id)?.organizationId;
+    if (pathname === "/rest/v1/rpc/record_ai_simulator_use" && method === "POST") {
+      const { p_organization_id: organizationId } = await read(request);
+      if (organizationId !== commercialOrg) return send(response, 403, { code: "42501", message: "Forbidden" });
+      if (businessProfiles.has(organizationId)) simulatedOrganizations.add(organizationId);
+      return send(response, 200, null);
+    }
     if (pathname === "/rest/v1/connection_channel_states" && method === "GET") {
       const organizationId = searchParams.get("organization_id")?.slice(3);
       if (organizationId !== commercialOrg && !additionalSpaces.get(account.user.id)?.some(space => space.organization_id === organizationId)) {

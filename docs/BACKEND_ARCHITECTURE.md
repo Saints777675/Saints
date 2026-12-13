@@ -6,6 +6,14 @@ Na 06.1, `/api/v1/organizations/{org}/workspace` usa os mesmos controles de iden
 
 O Next.js continua responsável pelas rotas, pela sessão e pelos módulos do produto. No ambiente local e na prévia HTTPS autorizada, encaminha a sessão autenticada ao FastAPI de loopback por uma rota de mesma origem. O serviço Python valida a sessão novamente e usa o SDK oficial do Gemini para inferência. O ambiente local pode receber streaming. A prévia consulta o progresso e recebe os trechos reais em respostas JSON curtas para funcionar atrás do túnel temporário. A fila do processo limita a quantidade de respostas temporárias, isola por usuário e expira o conteúdo após 90 segundos. As ações do chat usam os serviços do CRM com seleção e confirmação humanas. O [guia da Saints IA](SAINTS_AI.md) descreve os contratos e a privacidade.
 
+## Testar minha IA
+
+Em **Minha Empresa**, proprietários e administradores podem fazer perguntas de teste sobre o perfil comercial salvo. A conversa fica na memória da aba e é descartada ao limpar o painel ou trocar de organização. Cada pergunta é processada separadamente, com os dados persistidos no momento da consulta.
+
+O `POST /api/v1/organizations/{org}/ai-simulator` valida origem, sessão e permissão. O FastAPI revalida a sessão e a função na organização e lê `organization_business_profiles` com a política RLS da conta. A rota usa o adaptador de inferência existente em modo de simulação, com instruções de atendimento e limites de consumo próprios. O resultado volta ao navegador como texto. O fluxo usa o perfil como dados e não chama rotinas de conversas reais, CRM, envio, alertas ou indicadores comerciais.
+
+A migration `20261213160000_ai_simulator_adoption.sql` registra em uma tabela privada a primeira alteração no perfil e o primeiro uso bem-sucedido do simulador após esse salvamento. A proporção acumulada usa o número de organizações que alcançaram os dois marcos dividido pelo número de organizações que salvaram. Alterações idênticas e usos repetidos não geram novas contagens. A telemetria guarda apenas a organização e as datas. Em ambientes que já têm o perfil comercial, o módulo pode simular antes da migration de telemetria. A coleta começa após aplicar essa migration.
+
 ## Monitor de conexão do WhatsApp
 
 O cabeçalho privado consulta `GET /api/v1/organizations/{org}/connection-monitor` a cada 30 segundos enquanto a aba está visível. A API valida a associação à organização, lê o estado com RLS e retorna `status`, `checkedAt` e `simulated` com cache privado desabilitado. Falta de registro, falha de leitura ou verificação com pelo menos dois minutos resulta em **Status a confirmar**. Na falha de leitura, o cabeçalho mantém o horário da última verificação conhecida. A consulta é somente leitura.

@@ -1,5 +1,12 @@
 # Saints · MVP demonstrativo
 
+## Testar minha IA
+
+- Em Minha Empresa, o teste salvou revisão por R$ 150 e atendimento até 11h, alterou os dados para R$ 290 e atendimento até 19h e confirmou que a resposta usou os dois valores novos. A conversa foi limpa na interface.
+- A integração local recusou o pedido para criar card, enviar mensagem, disparar alerta e registrar venda. A auditoria observou apenas a RPC de adoção. O histórico e as cotas do chat real continuaram iguais. A API recusou requisições sem sessão, de origem externa e para outra organização.
+- Playwright verificou teclado, foco, contraste com Axe e ausência de rolagem horizontal em 390, 768 e 1440 px. Passaram lint, tipagem, build, 24 testes unitários, 6 de banco, 25 testes Python e 13 cenários de navegador da Saints IA, dos planos e do monitor.
+- A resposta usou um modelo de teste. O transporte pelo SDK oficial também foi testado com HTTP simulado para conferir o esquema de saída e a ausência de ferramentas. A migration de adoção foi validada no PostgreSQL embarcado. [Arquitetura do simulador](BACKEND_ARCHITECTURE.md#testar-minha-ia)
+
 ## Monitor de conexão do WhatsApp
 
 - O PostgreSQL embarcado aplicou as 17 migrations. Os testes verificaram o isolamento entre duas organizações, a reserva de um alerta por incidente e o bloqueio de gravações pelo usuário.

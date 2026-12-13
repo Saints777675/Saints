@@ -122,3 +122,19 @@
 .essential-metric:hover {border-color:var(--muted)}
 .essential-business-footer {display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-3,12px)}
 .essential-business-footer button {background:transparent;border-color:transparent;text-decoration:underline;text-underline-offset:3px}
+.business-settings-grid {display:grid;align-items:start;gap:16px;margin-block:16px}
+.business-settings-grid>.sa-card {margin:0}
+@media(min-width:1120px) {.business-settings-grid {grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
+.ai-simulator-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
+.ai-simulator-heading h2 {margin:0}
+.ai-simulator-heading span {padding:2px 8px;border:1px solid var(--strong);border-radius:6px;color:var(--secondary);font-size:12px}
+.ai-simulator-note,.ai-simulator-empty {color:var(--secondary);font-size:13px}
+.ai-simulator .sa-form {max-width:none;margin-block:16px 0;gap:8px}
+.ai-simulator .sa-form textarea {min-height:76px}
+.ai-simulator .sa-form p {margin:0}
+.ai-simulator-empty {padding:12px;border:1px solid var(--border);border-radius:6px}
+.ai-simulator-turns {list-style:none;display:grid;gap:10px;margin:16px 0;padding:0}
+.ai-simulator-turns li {display:grid;gap:6px;min-width:0}
+.ai-simulator-turns p {display:grid;gap:3px;margin:0;padding:10px 12px;border-radius:6px;background:var(--bg);overflow-wrap:anywhere}
+.ai-simulator-turns strong {font-size:12px;color:var(--secondary)}
+.ai-simulator-turns span {white-space:pre-wrap}
