@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-12-12 · Saints Essencial
+
+- Valida senhas de 6 a 12 caracteres no cadastro e na redefinição, mantém a verificação de vazamentos e usa a confirmação de e-mail do Supabase.
+- Usa o plano da organização para escolher a navegação, com Essencial como padrão e fallback para bancos anteriores à migration.
+- Reúne cinco destinos no Essencial, indicadores em Hoje, ações rápidas e um funil de quatro colunas. Mantém os recursos avançados de vendas no Pro.
+- Reúne os dados da empresa em uma tela e simplifica a primeira dobra do cadastro. O perfil da empresa usa permissões por organização.
+- Oculta as simulações no menu do app autenticado e preserva o percurso de demonstração.
+
 ## 2026-12-10 · Fase 1, item 1: banco de homologação
 
 - Registra a aplicação das 15 migrations do commit `cd2f322` no projeto isolado Saints — Homologação e a conferência de tabelas, políticas e permissões.

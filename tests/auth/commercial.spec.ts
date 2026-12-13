@@ -16,10 +16,9 @@ const date = "2026-12-04T15:00:00Z";
 
 test("agência cadastra lead, move negociação por teclado e aprova proposta no workspace", async ({page,request}, info) => {
   const email = "agencia-comercial@saints.example";
-  const password = `${randomUUID()}-Aa1!`;
+  const password = "A1!" + randomUUID().slice(0,8);
   await page.setViewportSize({width:390,height:844});
   await page.goto("/register");
-  await page.getByLabel("Tipo de conta").selectOption("PF");
   await page.getByLabel("Nome completo").fill("Pessoa da Agência Exemplo");
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Senha",{exact:true}).fill(password);

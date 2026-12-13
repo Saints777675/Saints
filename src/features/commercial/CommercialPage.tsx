@@ -22,13 +22,16 @@ export async function CommercialPage({organization,view="leads",record,deal,cont
     throw error;
   });
   if (!active) return <><h1>Vendas</h1><p>Escolha um espaço ao qual você tem acesso.</p></>;
-  const [title,description]=commercialLabels[view];
+  const essential=active.plan!=="pro";
+  const [title,description]=essential&&view==="opportunities"
+    ? ["Funil","Veja em que ponto está cada negociação e escolha o próximo passo."]
+    : commercialLabels[view];
   return <section className="commercial-page">
     <div className="commercial-heading"><p>Seu espaço comercial</p><h1>{title}</h1><p>{description}</p></div>
-    <nav className="commercial-nav" aria-label="Áreas comerciais">
+    {!essential&&<nav className="commercial-nav" aria-label="Áreas comerciais">
       {Object.entries(commercialLabels).map(([key,[label]])=><Link key={key} className="button secondary" aria-current={view===key?"page":undefined} prefetch={false} href={commercialUrl(active.id,key as CommercialView)}>{label}</Link>)}
-    </nav>
-    <CommercialWorkspace key={`${active.id}/${view}/${record??""}/${deal??""}/${contact??""}/${String(offer)}`} organization={active.id} role={active.role} view={view} record={record} deal={deal} contact={contact} offer={offer}/>
-    {view==="opportunities"&&!record&&active.role!=="viewer"&&<CommercialCrmBuilder organizationId={active.id}/>}
+    </nav>}
+    <CommercialWorkspace key={`${active.id}/${view}/${record??""}/${deal??""}/${contact??""}/${String(offer)}`} organization={active.id} role={active.role} essential={essential} view={view} record={record} deal={deal} contact={contact} offer={offer}/>
+    {!essential&&view==="opportunities"&&!record&&active.role!=="viewer"&&<CommercialCrmBuilder organizationId={active.id}/>}
   </section>;
 }

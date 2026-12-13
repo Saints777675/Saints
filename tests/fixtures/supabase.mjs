@@ -16,6 +16,7 @@ const workspacePreferences = new Map();
 const notificationReads = new Map();
 const additionalSpaces = new Map();
 const commercialContexts = new Map();
+const businessProfiles = new Map();
 let signupAutoConfirm = false;
 const key = randomBytes(32);
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -62,8 +63,8 @@ const server = createServer(async (request, response) => {
     const prefix = pathname.slice("/test/password-range/".length);
     if (!/^[0-9A-F]{5}$/.test(prefix) || request.headers["add-padding"] !== "true") return send(response, 400);
     const hash = value => createHash("sha1").update(value).digest("hex").toUpperCase();
-    if (hash("FalhaConsulta-Saints-42").startsWith(prefix)) return send(response, 503);
-    const exposed = hash("SenhaExposta-Saints-42");
+    if (hash("Falha-42!").startsWith(prefix)) return send(response, 503);
+    const exposed = hash("Vazada-42!");
     response.writeHead(200, { "Content-Type": "text/plain" });
     response.end(exposed.startsWith(prefix) ? `${exposed.slice(5)}:10\r\n` : `${"0".repeat(35)}:0\r\n`);
     return;
@@ -191,14 +192,39 @@ const server = createServer(async (request, response) => {
     if (pathname === "/rest/v1/organization_members" && method === "GET") {
       const workspace = workspaces.get(account.user.id);
       const filter = searchParams.get("organization_id");
+      const requestedPlan=searchParams.get("select")?.includes(",plan)");
+      if (requestedPlan&&account.user.email.startsWith("essential-legacy-")) return send(response,400,{code:"42703",message:"column plan does not exist"});
+      const plan=account.user.email.startsWith("essential-")?"essential":"pro";
       if (account.user.email==="fundacao@saints.example" && !additionalSpaces.has(account.user.id)) {
-        additionalSpaces.set(account.user.id,[{organization_id:randomUUID(),role:"viewer",organizations:{name:"Espaço de consulta"}}]);
+        additionalSpaces.set(account.user.id,[{organization_id:randomUUID(),role:"viewer",organizations:{name:"Espaço de consulta",plan:"pro"}}]);
       }
-      const memberships = [...(workspace?[{organization_id:workspace.organizationId,role:"owner",organizations:{name:workspace.name}}]:[]),...(additionalSpaces.get(account.user.id)??[])];
+      const memberships = [...(workspace?[{organization_id:workspace.organizationId,role:"owner",organizations:{name:workspace.name,...(requestedPlan?{plan}:{})}}]:[]),...(additionalSpaces.get(account.user.id)??[])];
       return send(response,200,memberships.filter(row=>!filter||filter==="eq."+row.organization_id));
     }
     const commercialOrg = workspaces.get(account.user.id)?.organizationId;
+    if (pathname === "/rest/v1/organization_business_profiles") {
+      const input=method==="GET"?{}:await read(request);
+      const org=input.organization_id??searchParams.get("organization_id")?.slice(3);
+      if (org!==commercialOrg) return send(response,403,{code:"42501",message:"Forbidden"});
+      const existing=businessProfiles.get(org);
+      if (method==="GET") return send(response,200,existing?[existing]:[]);
+      if (method==="PATCH"&&!existing) return send(response,200,[]);
+      if (method==="POST"&&existing) return send(response,409,{code:"23505"});
+      const row={...input,organization_id:org};
+      businessProfiles.set(org,row);
+      return send(response,method==="POST"?201:200,[row]);
+    }
     const commercialContext = commercialContexts.get(commercialOrg);
+    if (account.user.email.startsWith("essential-") && !commercialContext) {
+      if (pathname==="/rest/v1/rpc/commercial_members" && method==="POST") return send(response,200,[]);
+      const emptyCommercial=/^\/rest\/v1\/commercial_(leads|documents|contacts|views|document_templates|score_settings)$/u.test(pathname);
+      if ((emptyCommercial && ["GET","HEAD"].includes(method)) || (pathname==="/rest/v1/crm_opportunities" && method==="HEAD")) {
+        const isOwn=searchParams.get("organization_id")==="eq."+commercialOrg;
+        if (!isOwn) return send(response,200,[]);
+        response.writeHead(200,{"Content-Type":"application/json","Content-Range":"*/0"});
+        return response.end(method==="HEAD"?undefined:"[]");
+      }
+    }
     if (commercialContext && pathname === "/rest/v1/rpc/commercial_members" && method === "POST") return send(response,200,[]);
     if (commercialContext && method === "GET" && pathname.startsWith("/rest/v1/")) {
       const table = pathname.slice("/rest/v1/".length);

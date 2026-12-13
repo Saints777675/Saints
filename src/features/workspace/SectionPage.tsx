@@ -18,7 +18,7 @@ export function SectionPage({section,demo,view,organization,page,opportunity,sta
  }
  if(section==="settings"){
    if(view&&!["profile","workspace","security","privacy","appearance"].includes(view))notFound();
-   return <Settings demo={demo} view={view}/>;
+   return <Settings demo={demo} view={view} organization={organization}/>;
  }
  if(section==="plans"){
    if(view&&view!=="compare")notFound();

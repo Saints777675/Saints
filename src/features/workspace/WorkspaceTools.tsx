@@ -29,6 +29,16 @@ function patch<T>(org:string, body:object) {
 
 const WorkspaceContext = createContext<{active:WorkspaceChoice; preferences:WorkspacePreferences}|null>(null);
 export const useWorkspaceNavigation = () => useContext(WorkspaceContext);
+export function WorkspaceAccountLink({displayName}:{displayName:string}) {
+  const {active} = useWorkspaceNavigation() ?? {};
+  const href=active?.plan==="pro"?"/app/settings":"/app/settings/workspace";
+  return <Link prefetch={false} href={workspacePath(href,active?.id)} title="Configurações de conta" aria-label="Configurações de conta" className="avatar">{Array.from(displayName.trim())[0]?.toUpperCase()}</Link>;
+}
+export function WorkspaceSignOut({children}:{children:ReactNode}) {
+  const active=useWorkspaceNavigation()?.active;
+  const path=usePathname();
+  return active?.plan!=="pro"&&(path==="/app/settings"||path==="/app/settings/workspace") ? null : children;
+}
 export function WorkspaceTitle({fallback}:{fallback:string}) {
   return <strong>{useWorkspaceNavigation()?.active.name ?? fallback}</strong>;
 }
@@ -43,28 +53,29 @@ const ToolbarContext = createContext<ReactNode>(null);
 export function WorkspaceToolbar() { return useContext(ToolbarContext); }
 
 function WorkspaceState({active,choices,children}:{active:WorkspaceChoice;choices:WorkspaceChoice[];children:ReactNode}) {
+  const essential=active.plan!=="pro";
   const [record,setRecord] = useState<PreferenceRecord>({revision:0,preferences:defaultPreferences});
   const [mode,setMode] = useState<Mode|null>(null);
   const [issue,setIssue] = useState("");
   const [busy,setBusy] = useState(false);
   const [ready,setReady] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLElement|null>(null);
+  const [dialogOrigin,setDialogOrigin] = useState<{button:HTMLElement|null;path:string}|null>(null);
   const pathname = usePathname();
   const router = useRouter();
-  const dialogPath = useRef(pathname);
 
   useEffect(()=>{
+    if (essential) return;
     const abort = new AbortController();
     request<PreferenceRecord>(active.id,undefined,{signal:abort.signal}).then(value=>{
       if (!abort.signal.aborted) {setRecord(value);setReady(true);}
     }).catch(()=>undefined);
     return ()=>abort.abort();
-  },[active.id]);
+  },[active.id,essential]);
 
   useEffect(()=>{
-    if (pathname!==dialogPath.current) dialog.current?.close();
-  },[pathname]);
+    if (dialogOrigin && pathname!==dialogOrigin.path) dialog.current?.close();
+  },[pathname,dialogOrigin]);
 
   useEffect(()=>{
     if (mode && dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -72,17 +83,17 @@ function WorkspaceState({active,choices,children}:{active:WorkspaceChoice;choice
   },[mode]);
 
   useEffect(()=>{
+    if (essential) return;
     function shortcuts(event:globalThis.KeyboardEvent) {
       if (event.isComposing || event.repeat || event.altKey || event.shiftKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase()!=="k") return;
       if (document.querySelector("dialog[open]")) return;
       event.preventDefault();
-      trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      dialogPath.current = window.location.pathname;
+      setDialogOrigin({button:document.activeElement instanceof HTMLElement?document.activeElement:null,path:window.location.pathname});
       setIssue("");setMode("command");
     }
     window.addEventListener("keydown",shortcuts);
     return ()=>window.removeEventListener("keydown",shortcuts);
-  },[]);
+  },[essential]);
 
   async function save(update:Partial<WorkspacePreferences>) {
     if (!ready || busy) return;
@@ -90,13 +101,6 @@ function WorkspaceState({active,choices,children}:{active:WorkspaceChoice;choice
     try { setRecord(await patch<PreferenceRecord>(active.id,{action:"preferences",revision:record.revision,preferences:{...record.preferences,...update}})); }
     catch (error) { setIssue((error as Error).message); }
     finally { setBusy(false); }
-  }
-
-  function open(next:Mode, button:HTMLElement) {
-    trigger.current=button;dialogPath.current=pathname;setIssue("");setMode(next);
-    if (next==="preferences" && !busy) {
-      request<PreferenceRecord>(active.id).then(value=>{setRecord(value);setReady(true);}).catch(()=>setReady(false));
-    }
   }
 
   const preferences = record.preferences;
@@ -110,17 +114,24 @@ function WorkspaceState({active,choices,children}:{active:WorkspaceChoice;choice
         catch (error) {setIssue((error as Error).message);setBusy(false);}
       }}>{choices.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
     </label>}
-    {(["command","create","notifications","preferences"] as const).filter(item=>item!=="create" || active.role!=="viewer").map(item=>{
+    {!essential&&(["command","create","notifications","preferences"] as const).filter(item=>item!=="create" || active.role!=="viewer").map(item=>{
       const Icon=icons[item];
       const label=item==="command"?"Buscar no espaço":names[item];
       return <Button key={item} variant="secondary" aria-label={label} aria-haspopup="dialog" aria-keyshortcuts={item==="command"?"Control+K Meta+K":undefined}
-        title={label} className="workspace-tool" onClick={event=>open(item,event.currentTarget)}><Icon size={17} aria-hidden="true"/>{item==="command"&&<span>Buscar</span>}</Button>;
+        title={label} className="workspace-tool" onClick={event=>{
+          setDialogOrigin({button:event.currentTarget,path:pathname});
+          setIssue("");
+          setMode(item);
+          if (item==="preferences"&&!busy) {
+            request<PreferenceRecord>(active.id).then(value=>{setRecord(value);setReady(true);}).catch(()=>setReady(false));
+          }
+        }}><Icon size={17} aria-hidden="true"/>{item==="command"&&<span>Buscar</span>}</Button>;
     })}
     {!mode && issue && <p role="alert">{issue}</p>}
   </div>;
-  return <WorkspaceContext.Provider value={{active,preferences}}><ToolbarContext.Provider value={toolbar}>
+  return <WorkspaceContext.Provider value={{active,preferences}}><ToolbarContext.Provider value={essential&&choices.length<2?null:toolbar}>
     {children}
-    <dialog ref={dialog} className="workspace-dialog" aria-labelledby="workspace-dialog-title" onClose={()=>{setMode(null);trigger.current?.focus();}}>
+    <dialog ref={dialog} className="workspace-dialog" aria-labelledby="workspace-dialog-title" onClose={()=>{setMode(null);dialogOrigin?.button?.focus();}}>
       {mode&&<>
         <div className="workspace-dialog-heading"><h2 id="workspace-dialog-title">{names[mode]}</h2>
           <Button variant="secondary" aria-label="Fechar painel" className="workspace-tool" onClick={()=>dialog.current?.close()}><X size={17} aria-hidden="true"/></Button></div>

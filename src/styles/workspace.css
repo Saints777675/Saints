@@ -97,3 +97,8 @@
   .sa-form :is(select,textarea),.sa-input {font-size:1rem}
   .workspace-breadcrumb a {min-height:44px}
 }
+
+.essential-metric {color:inherit;text-decoration:none}
+.essential-metric:hover {border-color:var(--muted)}
+.essential-business-footer {display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-3,12px)}
+.essential-business-footer button {background:transparent;border-color:transparent;text-decoration:underline;text-underline-offset:3px}

@@ -35,3 +35,6 @@
   .commercial-filters label:not(.checkbox) {flex-basis:42%}
   .commercial-board {grid-auto-columns:minmax(200px,85%)}
 }
+
+.commercial-board-essential {grid-template-columns:repeat(4,minmax(14rem,1fr))}
+.commercial-board-essential .sa-card {min-width:0;overflow-wrap:anywhere}

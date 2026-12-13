@@ -123,9 +123,28 @@ test("PostgreSQL RLS protege workspaces com duas contas e acesso anônimo",async
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[alice]);
   await db.query(createOnce,[id,record,token]);
   await assert.rejects(db.query(createOnce,[id,record,token]),{code:"23505"});
+  await db.exec("reset role");
+  await db.exec(await readFile(new URL("../migrations/20261212161853_organization_essential_plan.sql",import.meta.url),"utf8"));
+  assert.deepEqual((await db.query("select distinct plan from organizations")).rows,[{plan:"essential"}]);
+  await db.query("update organizations set plan='pro' where id=$1",[otherId]);
+  await assert.rejects(db.query("update organizations set plan='unknown' where id=$1",[id]),{code:"23514"});
+  await db.exec("set role authenticated");
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[alice]);
+  assert.deepEqual((await db.query("select plan from organizations")).rows,[{plan:"essential"}]);
+  await assert.rejects(db.query("update organizations set plan='pro' where id=$1",[id]),{code:"42501"});
+  await db.query("insert into organization_business_profiles (organization_id,business_name,hours) values($1,'Equipe A','9h às 18h')",[id]);
+  await db.query("update organization_business_profiles set payment='Cartão' where organization_id=$1",[id]);
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[bob]);
+  assert.deepEqual((await db.query("select plan from organizations")).rows,[{plan:"pro"}]);
+  assert.equal((await db.query("select * from organization_business_profiles")).rows.length,0);
+  await assert.rejects(db.query("insert into organization_business_profiles (organization_id,business_name) values($1,'Outra empresa')",[id]),{code:"42501"});
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[viewer]);
+  assert.deepEqual((await db.query("select payment from organization_business_profiles")).rows,[{payment:"Cartão"}]);
+  assert.equal((await db.query("update organization_business_profiles set payment='Outro' where organization_id=$1",[id])).affectedRows,0);
   await db.exec("reset role; set role anon");
   await assert.rejects(db.query("select * from workspace_search($1,'orc','all',0)",[id]),{code:"42501"});
   await assert.rejects(db.query("select id from crm_configurations"),{code:"42501"});
   await assert.rejects(db.query("select id from crm_opportunities"),{code:"42501"});
+  await assert.rejects(db.query("select * from organization_business_profiles"),{code:"42501"});
  }finally{await db.close();}
 });

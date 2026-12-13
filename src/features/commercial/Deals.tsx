@@ -6,13 +6,14 @@ import { Button, Checkbox, Field } from "@/components/ui/controls";
 import { configuration, initial, type Configuration } from "@/features/crm/templates";
 import { displayDate } from "@/features/crm/follow-ups";
 import { z } from "@/lib/validation.mjs";
+import { essentialStage, essentialStages } from "./essential-stages";
 import { commercialCommand, commercialUrl, dealColumns, viewSettings, type CommercialCommand, type ViewSettings } from "./contracts";
 
 type Pipeline = { id: string; name: string; configuration: Configuration; revision: number };
 type Choice = { id: string; name: string };
 type DealData = { rows: unknown[]; pipelines: Pipeline[]; contacts: Choice[]; members: { id: string; label: string }[]; views: { id: string; name: string; settings: unknown }[] };
 type Dispatch = (payload: CommercialCommand) => Promise<unknown>;
-type Props = { organization: string; data: DealData; record?: string; writable: boolean; dispatch: Dispatch; settings: ViewSettings; onSettings: (settings: ViewSettings) => void };
+type Props = { essential:boolean; organization: string; data: DealData; record?: string; writable: boolean; dispatch: Dispatch; settings: ViewSettings; onSettings: (settings: ViewSettings) => void };
 
 const outcomeText = { open: "Aberta", won: "Ganha", lost: "Perdida" };
 const followAction = { complete: "Concluir retorno", reschedule: "Reagendar retorno", won: "Marcar como ganha", lost: "Marcar como perdida", reopen: "Reabrir negociação" } as const;
@@ -214,7 +215,7 @@ function DealFollowUp({ item, pending, save }: { item: DealRow; pending: boolean
   </details>;
 }
 
-export function Deals({ organization, data, record, writable, dispatch, settings, onSettings }: Props) {
+export function Deals({ organization, data, record, writable, dispatch, settings, onSettings, essential }: Props) {
   const heading = useId();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmationRevision, resetConfirmation] = useState(0);
@@ -236,15 +237,19 @@ export function Deals({ organization, data, record, writable, dispatch, settings
   const stageGroups = [...new Set([...modelsForStages.flatMap(model => model.configuration.stages), ...items.map(item => item.stage)])];
   const grouped = new Map<string, DealRow[]>();
   for (const item of items) {
-    const key = settings.group === "stage" ? item.stage : settings.group === "owner" ? item.owner_id ?? "" : item.outcome;
+    const key = essential ? essentialStage(item.stage,item.outcome) : settings.group === "stage" ? item.stage : settings.group === "owner" ? item.owner_id ?? "" : item.outcome;
     const group = grouped.get(key);
     if (group) group.push(item);
     else grouped.set(key, [item]);
   }
-  const groups = settings.group === "stage" ? stageGroups.map(stage => [stage, stage] as const)
+  const groups = essential ? essentialStages.map(stage=>[stage,stage] as const) : settings.group === "stage" ? stageGroups.map(stage => [stage, stage] as const)
     : settings.group === "owner" ? [...grouped.keys()].map(id => [id, memberLabel(id)] as const)
       : Object.entries(outcomeText);
   const groupRecords = (group: string) => grouped.get(group) ?? [];
+  const stageForGroup = (item:DealRow, group:string) => {
+    const stages=modelFor(item)?.configuration.stages??[];
+    return essential?stages.find(stage=>essentialStage(stage)===group):stages.find(stage=>stage===group);
+  };
 
   function cell(item: DealRow, column: Column) {
     if (column === "owner_id") return memberLabel(item.owner_id);
@@ -275,24 +280,32 @@ export function Deals({ organization, data, record, writable, dispatch, settings
     onChange={event => setSelectedIds(current => event.target.checked ? [...current, item.id] : current.filter(id => id !== item.id))}>
     Selecionar {item.title}</Checkbox>;
   const titleLink = (item: DealRow) => <Link href={commercialUrl(organization, "opportunities", { id: item.id })} prefetch={false}>{item.title}</Link>;
-  const position = (item: DealRow) => writable && <label>Etapa de {item.title}<select className="sa-input" value={item.stage} disabled={pending}
+  const position = (item: DealRow) => {
+    const stages=modelFor(item)?.configuration.stages??[];
+    const options=essential?essentialStages.flatMap(group=>{
+      const value=essentialStage(item.stage)===group ? item.stage : stageForGroup(item,group);
+      return value ? [[value,group] as const] : [];
+    }):stages.map(stage=>[stage,stage] as const);
+    const missing=!options.some(([stage])=>stage===item.stage);
+    return writable && (!essential||item.outcome==="open") && <label>Etapa de {item.title}<select className="sa-input" value={item.stage} disabled={pending}
     onChange={event => move(item, event.target.value)}>
-    {!modelFor(item)?.configuration.stages.includes(item.stage) && <option value={item.stage}>{item.stage}</option>}
-    {modelFor(item)?.configuration.stages.map(stage => <option key={stage}>{stage}</option>)}
+    {missing && <option value={item.stage}>{item.stage}</option>}
+    {options.map(([stage,label]) => <option key={stage} value={stage}>{label}</option>)}
   </select></label>;
-  const card = (item: DealRow) => <article className="sa-deal" key={item.id} draggable={writable && settings.layout === "board" && settings.group === "stage"}
+  };
+  const card = (item: DealRow) => <article className="sa-deal" key={item.id} draggable={writable && settings.layout === "board" && settings.group === "stage" && (!essential||item.outcome==="open")}
     onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.id); setDragging(item.id); }}
     onDragEnd={() => { setDragging(undefined); setHovered(undefined); }}>
     <h4>{titleLink(item)}</h4>
-    <dl>{settings.columns.map(column => <div key={column} className="sa-row"><dt>{columns[column]}</dt><dd>{cell(item, column)}</dd></div>)}</dl>
-    {position(item)}{writable && selection(item)}
+    <dl>{(essential?["contact","next_contact"] as const:settings.columns).map(column => <div key={column} className="sa-row"><dt>{columns[column]}</dt><dd>{cell(item, column)}</dd></div>)}</dl>
+    {position(item)}{!essential&&writable && selection(item)}
   </article>;
 
   if (record) {
     if (!current) return <p>Negociação indisponível neste espaço.</p>;
     return <section className="sa-card" aria-labelledby={heading}>
       <div className="sa-row"><h2 id={heading}>{current.title}</h2><span>{outcomeText[current.outcome]}</span></div>
-      <p>{modelFor(current)?.name} · {current.stage}{current.archived_at ? " · Arquivada" : ""}</p>
+      <p>{essential?essentialStage(current.stage,current.outcome):[modelFor(current)?.name,current.stage].filter(Boolean).join(" · ")}{current.archived_at ? " · Arquivada" : ""}</p>
       <dl>{dealColumns.map(column => <div key={column} className="sa-row"><dt>{columns[column]}</dt><dd>{cell(current, column)}</dd></div>)}</dl>
       {current.contact_id && <Link href={commercialUrl(organization, "contacts", { id: current.contact_id })} prefetch={false}>Abrir perfil do contato</Link>}
       {current.next_action && <p>Próxima ação · {current.next_action}</p>}
@@ -317,12 +330,16 @@ export function Deals({ organization, data, record, writable, dispatch, settings
 
   return <section aria-labelledby={heading}>
     <h2 id={heading}>Negociações</h2>
-    {writable && <Pipelines data={data} dispatch={dispatch}/>}
-    {writable && <details className="sa-card" id="nova-negociacao"><summary>Nova negociação</summary>
+    {essential&&<div className="sa-actions">
+      {writable&&<Link className="button" href={commercialUrl(organization,"leads",{new:true})} prefetch={false}>Novo lead</Link>}
+      <Link className="button secondary" href={commercialUrl(organization,"leads")} prefetch={false}>Ver leads</Link>
+    </div>}
+    {!essential&&writable && <Pipelines data={data} dispatch={dispatch}/>}
+    {!essential&&writable && <details className="sa-card" id="nova-negociacao"><summary>Nova negociação</summary>
       <DealEditor key={settings.funnel ?? "geral"} organization={organization} data={data} defaultFunnel={settings.funnel} dispatch={dispatch}/>
     </details>}
-    <ViewControls data={data} dispatch={dispatch} settings={settings} onSettings={onSettings} writable={writable}/>
-    {selected.length > 0 && writable && <details className="sa-card"><summary>Ações em lote · {selected.length} selecionadas</summary>
+    {!essential&&<ViewControls data={data} dispatch={dispatch} settings={settings} onSettings={onSettings} writable={writable}/>}
+    {!essential&&selected.length > 0 && writable && <details className="sa-card"><summary>Ações em lote · {selected.length} selecionadas</summary>
       <form className="sa-form" onChange={event => {
         if (event.target instanceof HTMLSelectElement) resetConfirmation(revision => revision + 1);
       }} onSubmit={event => {
@@ -348,15 +365,17 @@ export function Deals({ organization, data, record, writable, dispatch, settings
     </details>}
     {message && <p role="status">{message}</p>}
     {items.length === 0 && <p>Nenhuma negociação com os filtros atuais.</p>}
-    {settings.layout === "board" ? <div className="commercial-board" role="region" aria-label="Quadro de negociações" tabIndex={0}>{groups.map(([group, label]) => {
+    {settings.layout === "board" ? <div className={essential?"commercial-board commercial-board-essential":"commercial-board"} role="region" aria-label="Quadro de negociações" tabIndex={0}>{groups.map(([group, label]) => {
       const row = items.find(item => item.id === dragging);
       return <section className="sa-card" key={group} aria-label={label} data-drop-target={hovered === group || undefined}
         onDragOver={event => {
-          if (settings.group !== "stage" || !row || !modelFor(row)?.configuration.stages.includes(group)) return;
+          if (settings.group !== "stage" || !row || !stageForGroup(row,group)) return;
           event.preventDefault(); event.dataTransfer.dropEffect = "move"; setHovered(group);
         }} onDrop={event => {
           if (!row || settings.group !== "stage") return;
-          event.preventDefault(); setDragging(undefined); setHovered(undefined); move(row, group);
+          const stage=stageForGroup(row,group);
+          event.preventDefault(); setDragging(undefined); setHovered(undefined);
+          if (stage) move(row,stage);
         }}><h3>{label}</h3>{hovered === group && <p>Solte para mover.</p>}
         {groupRecords(group).map(card)}{!groupRecords(group).length && <p>Sem negociações nesta página.</p>}
       </section>;

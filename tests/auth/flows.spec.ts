@@ -3,9 +3,9 @@ import { test } from "../fixtures/csp";
 import AxeBuilder from "@axe-core/playwright";
 import { addCalendarDays, workspaceDate } from "../../src/features/crm/follow-ups";
 
-const pass = "exemplo-saints-42";
-const newPass = "teste-saints-43";
-const exposedPassword = "SenhaExposta-Saints-42";
+const pass = "Exemplo-42!";
+const newPass = "Teste-43!";
+const exposedPassword = "Vazada-42!";
 
 async function link(request: APIRequestContext, email: string, expected: string) {
   const response = await request.get("http://127.0.0.1:3182/test/latest-email", { params: { address: email } });
@@ -17,7 +17,10 @@ async function link(request: APIRequestContext, email: string, expected: string)
 
 async function register(page: Page, email: string, type: "PF" | "PJ", name: string, immediate = false) {
   await page.goto("/register");
-  await page.getByLabel("Tipo de conta").selectOption(type);
+  if (type === "PJ") {
+    await page.getByText("Tipo de conta e dados da empresa",{exact:true}).click();
+    await page.getByLabel("Tipo de conta").selectOption(type);
+  }
   if (type === "PJ") await page.getByLabel("Nome da empresa").fill("Empresa de laboratório");
   await page.getByLabel(type === "PJ" ? "Nome do responsável" : "Nome completo").fill(name);
   await page.getByLabel("E-mail").fill(email);
@@ -161,11 +164,42 @@ test("permite conferir a senha sem enviar os formulários", async ({ page }) => 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test("cadastro aceita senhas de 6 a 12 caracteres e aguarda confirmação",async ({page,request})=>{
+  for (const [size,password,valid] of [[5,"Ab!45",false],[13,"Ab!4567890123",false],[6,"Ab!456",true],[12,"Ab!456789012",true]] as const) {
+    const email="limite-"+size+"@saints.example";
+    await page.goto("/register");
+    const field=page.getByLabel("Senha",{exact:true});
+    const confirm=page.getByLabel("Confirme sua senha");
+    await expect(field).toHaveAttribute("minlength","6");
+    await expect(field).toHaveAttribute("maxlength","12");
+    await expect(confirm).toHaveAttribute("maxlength","12");
+    await page.getByLabel("Nome completo").fill("Pessoa de teste");
+    await page.getByLabel("E-mail").fill(email);
+    await page.locator("form.sa-form").evaluate(form=>{(form as HTMLFormElement).noValidate=true;});
+    if (!valid) {
+      await field.evaluate(input=>input.removeAttribute("maxlength"));
+      await confirm.evaluate(input=>input.removeAttribute("maxlength"));
+    }
+    await field.fill(password);
+    await confirm.fill(password);
+    await page.getByRole("checkbox",{name:/Aceito os Termos de Uso/}).check();
+    await page.getByRole("button",{name:"Criar conta"}).click();
+    if (valid) {
+      await expect(page).toHaveURL(/\/verify-email$/);
+      expect(await link(request,email,"signup")).toContain("/auth/confirm?");
+    } else {
+      await expect(page.getByRole("status")).toContainText("Use de 6 a 12 caracteres");
+      const messages=await request.get("http://127.0.0.1:3182/test/latest-email",{params:{address:email}});
+      expect(await messages.json()).toBeNull();
+    }
+  }
+});
+
 test("impede cadastro com senha vazada e com verificação indisponível", async ({ page, request }) => {
   const email = "senha-vazada@saints.example";
   await page.goto("/register");
   for (const [password, status] of [[exposedPassword, /senha apareceu em vazamentos/],
-    ["FalhaConsulta-Saints-42", /Não foi possível verificar a segurança da senha/]] as const) {
+    ["Falha-42!", /Não foi possível verificar a segurança da senha/]] as const) {
     await page.getByLabel("Nome completo").fill("Pessoa fictícia");
     await page.getByLabel("E-mail").fill(email);
     await page.getByLabel("Senha", { exact: true }).fill(password);
@@ -419,6 +453,7 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
     await expect(reopened.getByRole("link",{name:"Orçamento de manutenção"})).toBeVisible();
   } finally { await fresh.close(); }
   await late.getByRole("link",{name:"Orçamento de manutenção"}).click();
+  await expect(page).toHaveURL(/\/app\/crm\/[^/?#]+\?/);
   await page.getByRole("button",{name:"Reagendar",exact:true}).click();
   await page.getByLabel("Nova data do retorno").fill("2099-01-01");
   await page.getByLabel("Nota opcional").fill("Cliente pediu novo contato.");

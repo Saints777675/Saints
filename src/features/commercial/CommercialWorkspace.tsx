@@ -23,7 +23,7 @@ export type CommercialData = {
   views:(Item&{settings:ViewSettings})[]; weights:ScoreWeights; deals:Negotiation[]; entries:Activity[];
   relatedDeals:Negotiation[];relatedDocuments:Document[];relatedContacts:Contact[];offer?:Partial<import("./contracts").DocumentSnapshot>;today?:string;
 };
-type Props = {organization:string; role:"owner"|"admin"|"member"|"viewer"; view:CommercialView; record?:string; deal?:string; contact?:string; offer?:boolean};
+type Props = {organization:string; essential:boolean; role:"owner"|"admin"|"member"|"viewer"; view:CommercialView; record?:string; deal?:string; contact?:string; offer?:boolean};
 const activityLabels:Record<string,string>={lead_created:"Lead criado",lead_status:"Status alterado",lead_follow_up:"Retorno atualizado",deal_created:"Negociação criada",stage_changed:"Etapa alterada",deal_archived:"Negociação arquivada",deal_restored:"Negociação restaurada",customer_created:"Cliente cadastrado",contact_updated:"Contato atualizado",note:"Anotação",response:"Resposta registrada",proposal_approved:"Proposta aprovada",proposal_version:"Nova versão de documento",complete:"Retorno concluído",reschedule:"Retorno reagendado",won:"Negociação ganha",lost:"Negociação perdida",reopen:"Negociação reaberta"};
 const initialSettings:ViewSettings = {layout:"board", group:"stage", columns:[...dealColumns],sort:"recent"};
 const filterable = new Set<CommercialView>(["leads","opportunities","contacts","proposals","documents"]);
@@ -79,7 +79,7 @@ function Related({organization,view,id,data,writable,dispatch}:{organization:str
   </>;
 }
 
-export function CommercialWorkspace({organization,role,view,record,deal,contact,offer}:Props) {
+export function CommercialWorkspace({organization,role,view,record,deal,contact,offer,essential}:Props) {
   const [loaded,setLoaded]=useState<{query:string;data:CommercialData}>();
   const [failure,setFailure]=useState("");
   const [writeFailure,setWriteFailure]=useState("");
@@ -142,27 +142,27 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
       setConditions(Object.fromEntries([...input].flatMap(([key,value])=>typeof value==="string"&&value.trim()?[[key,value.trim()]]:[])));setPage(1);
     }}>
       <label>Pesquisar pelo nome<input className="sa-input" name="q" maxLength={80} placeholder="Nome ou título"/></label>
-      {view==="leads"&&<><label>Status<select className="sa-input" name="status"><option value="">Todos</option>{Object.entries(leadStates).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><label>Segmento<input className="sa-input" name="segment" maxLength={80}/></label><label>Lista<input className="sa-input" name="list" maxLength={80}/></label></>}
-      {view==="opportunities"&&<><label>Funil<select className="sa-input" value={settings.funnel??""} onChange={event=>{setSettings({...settings,funnel:event.target.value||undefined,stage:undefined});setPage(1);}}><option value="">Todos</option>{data?.pipelines.map(model=><option value={model.id} key={model.id}>{model.name}</option>)}</select></label>
+      {!essential&&view==="leads"&&<><label>Status<select className="sa-input" name="status"><option value="">Todos</option>{Object.entries(leadStates).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><label>Segmento<input className="sa-input" name="segment" maxLength={80}/></label><label>Lista<input className="sa-input" name="list" maxLength={80}/></label></>}
+      {!essential&&view==="opportunities"&&<><label>Funil<select className="sa-input" value={settings.funnel??""} onChange={event=>{setSettings({...settings,funnel:event.target.value||undefined,stage:undefined});setPage(1);}}><option value="">Todos</option>{data?.pipelines.map(model=><option value={model.id} key={model.id}>{model.name}</option>)}</select></label>
         <label>Etapa<select className="sa-input" value={settings.stage??""} onChange={event=>{setSettings({...settings,stage:event.target.value||undefined});setPage(1);}}><option value="">Todas</option>{[...new Set(data?.pipelines.filter(model=>!settings.funnel||model.id===settings.funnel).flatMap(model=>model.configuration.stages))].map(stage=><option key={stage}>{stage}</option>)}</select></label>
         <label>Situação<select className="sa-input" value={settings.outcome??""} onChange={event=>{const value=event.target.value;setSettings({...settings,outcome:value==="open"||value==="won"||value==="lost"?value:undefined});setPage(1);}}><option value="">Todas</option><option value="open">Em aberto</option><option value="won">Ganha</option><option value="lost">Perdida</option></select></label>
         <label>Responsável<select className="sa-input" value={settings.owner??""} onChange={event=>{setSettings({...settings,owner:event.target.value||undefined});setPage(1);}}><option value="">Todos</option>{data?.members.map(member=><option key={member.id} value={member.id}>{member.label}</option>)}</select></label>
         <label className="checkbox"><input type="checkbox" checked={Boolean(settings.favorite)} onChange={event=>{setSettings({...settings,favorite:event.target.checked});setPage(1);}}/> Favoritos</label>
         <label className="checkbox"><input type="checkbox" checked={Boolean(settings.archive)} onChange={event=>{setSettings({...settings,archive:event.target.checked});setPage(1);}}/> Arquivados</label></>}
-      {(view==="leads"||view==="opportunities")&&<label>Tag<input className="sa-input" name="tag" maxLength={32}/></label>}
+      {!essential&&(view==="leads"||view==="opportunities")&&<label>Tag<input className="sa-input" name="tag" maxLength={32}/></label>}
       {view==="contacts"&&<label>Empresa<select className="sa-input" name="company"><option value="">Todas</option>{data?.companies.map(company=><option key={company.id} value={company.id}>{company.name}</option>)}</select></label>}
-      {(view==="leads"||view==="contacts")&&<><label className="checkbox"><input type="checkbox" name="favorite" value="true"/> Favoritos</label><label className="checkbox"><input type="checkbox" name="archive" value="true"/> Arquivados</label></>}
+      {!essential&&(view==="leads"||view==="contacts")&&<><label className="checkbox"><input type="checkbox" name="favorite" value="true"/> Favoritos</label><label className="checkbox"><input type="checkbox" name="archive" value="true"/> Arquivados</label></>}
       {view==="contacts"&&<label className="checkbox"><input type="checkbox" name="customer" value="true"/> Somente clientes</label>}
       <Button type="submit" variant="secondary">Aplicar filtros</Button>
       <Button type="reset" variant="secondary" onClick={()=>{setConditions({});setSettings(initialSettings);setPage(1);}}>Limpar</Button>
-      {writable&&(["leads","contacts","opportunities"].includes(view))&&<Button variant="secondary" onClick={exportCsv}>Exportar CSV</Button>}
+      {!essential&&writable&&(["leads","contacts","opportunities"].includes(view))&&<Button variant="secondary" onClick={exportCsv}>Exportar CSV</Button>}
     </form>}
     {writeFailure&&<p role="alert" className="commercial-error">{writeFailure}</p>}
     {failure&&<section className="sa-card"><p role="alert">{failure}</p><Button variant="secondary" onClick={refresh}>Tentar novamente</Button></section>}
     {!data&&loading&&<p role="status">Carregando registros…</p>}
     {data&&<>
-      {view==="leads"&&<Leads organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} canSetWeights={role==="owner"||role==="admin"}/>}
-      {view==="opportunities"&&<Deals organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} settings={settings} onSettings={next=>{setSettings(next);setPage(1);}}/>}
+      {view==="leads"&&<Leads essential={essential} organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} canSetWeights={role==="owner"||role==="admin"}/>}
+      {view==="opportunities"&&<Deals essential={essential} organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} settings={settings} onSettings={next=>{setSettings(next);setPage(1);}}/>}
       {view==="contacts"&&<Contacts organization={organization} record={record} data={data} dispatch={dispatch} writable={writable}/>}
       {(view==="documents"||view==="proposals")&&<Documents organization={organization} data={data} record={record} defaultDeal={deal} defaultContact={contact} dispatch={dispatch} refresh={refresh} writable={writable}/>}
       {view==="activities"&&<History organization={organization} values={data.rows as Activity[]} members={data.members}/>}
