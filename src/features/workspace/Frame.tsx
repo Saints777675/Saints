@@ -3,7 +3,7 @@ import "@/styles/workspace.css";
 import { Signature } from "@/components/layout/Signature";
 import { SignOutForm } from "@/features/account/SignOutForm";
 import { WorkspaceNav,WorkspaceBreadcrumbs } from "./WorkspaceNav";
-import { WorkspaceToolbar, WorkspaceTitle, WorkspaceAccountLink, WorkspaceSignOut } from "./WorkspaceTools";
+import { WorkspaceToolbar, WorkspaceTitle, WorkspaceAccountLink, WorkspaceConnection, WorkspaceSignOut } from "./WorkspaceTools";
 import type {ReactNode} from "react";
 
 export function WorkspaceFrame({children,demo,name,displayName}:{children:ReactNode;demo:boolean;name:string;displayName?:string}){
@@ -18,6 +18,7 @@ export function WorkspaceFrame({children,demo,name,displayName}:{children:ReactN
    <header>
    <div className={demo?"workspace-heading":"workspace-heading workspace-heading-private"}><span>{demo?"Workspace":"Seu espaço"}</span><WorkspaceTitle fallback={name}/><WorkspaceBreadcrumbs base={base}/></div>
     {!demo && <div className="workspace-account">
+      <WorkspaceConnection/>
       <WorkspaceToolbar/>
       {displayName && <WorkspaceAccountLink displayName={displayName}/>}
       <WorkspaceSignOut><SignOutForm/></WorkspaceSignOut>

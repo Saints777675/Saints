@@ -8,7 +8,7 @@ if (!Array.isArray(auth.webServer)) throw new Error("Servidores de autenticaçã
 export default defineConfig({
   ...auth,
   testIgnore: [],
-  testMatch: "**/gemini.spec.ts",
+  testMatch: ["**/gemini.spec.ts", "**/connection-monitor-ai.spec.ts"],
   outputDir: "test-results/gemini",
   webServer: [
     ...auth.webServer.map(server => server.url?.endsWith("/login") ? {

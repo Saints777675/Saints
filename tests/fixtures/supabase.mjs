@@ -17,6 +17,7 @@ const notificationReads = new Map();
 const additionalSpaces = new Map();
 const commercialContexts = new Map();
 const businessProfiles = new Map();
+const connectionStates = new Map();
 let signupAutoConfirm = false;
 const key = randomBytes(32);
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -73,6 +74,14 @@ const server = createServer(async (request, response) => {
   if (pathname === "/test/signup-auto-confirm" && method === "POST") {
     signupAutoConfirm = (await read(request)).enabled === true;
     return send(response, 204);
+  }
+  if (pathname === "/test/connection-monitor" && method === "POST") {
+    const { email, status, checkedAt = new Date().toISOString(), simulated = true } = await read(request);
+    const organizationId = workspaces.get(accounts.get(email)?.user.id)?.organizationId;
+    if (!organizationId) return send(response, 404);
+    if (!["connected", "disconnected", "unknown", "missing", "unavailable"].includes(status)) return send(response, 400);
+    connectionStates.set(organizationId, { status, checked_at: checkedAt, simulated });
+    return send(response, 200, { organizationId });
   }
   if (pathname === "/test/revoke-sessions" && method === "POST") {
     const { email } = await read(request);
@@ -202,6 +211,16 @@ const server = createServer(async (request, response) => {
       return send(response,200,memberships.filter(row=>!filter||filter==="eq."+row.organization_id));
     }
     const commercialOrg = workspaces.get(account.user.id)?.organizationId;
+    if (pathname === "/rest/v1/connection_channel_states" && method === "GET") {
+      const organizationId = searchParams.get("organization_id")?.slice(3);
+      if (organizationId !== commercialOrg && !additionalSpaces.get(account.user.id)?.some(space => space.organization_id === organizationId)) {
+        return send(response, 200, []);
+      }
+      const row = connectionStates.get(organizationId);
+      if (row?.status === "unavailable") return send(response, 503, { code: "57014", message: "Test provider timeout" });
+      if (row?.status === "missing") return send(response, 404, { code: "PGRST205", message: "Missing test relation" });
+      return send(response, 200, row ? [row] : []);
+    }
     if (pathname === "/rest/v1/organization_business_profiles") {
       const input=method==="GET"?{}:await read(request);
       const org=input.organization_id??searchParams.get("organization_id")?.slice(3);

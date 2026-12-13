@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-13 · Monitor de conexão do WhatsApp
+
+- Mostra o estado e a última verificação do WhatsApp no cabeçalho autenticado, com indicação de simulação e estado inconclusivo para leituras ausentes, antigas ou com falha.
+- Registra incidentes por organização, reserva um único alerta após dez minutos contínuos de queda e mede a duração até a resposta validada na retomada.
+- Adiciona transportes locais simulados e valida o ciclo da queda à resposta da Saints IA com banco e FastAPI de teste.
+
 ## 2026-12-12 · Saints Essencial
 
 - Valida senhas de 6 a 12 caracteres no cadastro e na redefinição, mantém a verificação de vazamentos e usa a confirmação de e-mail do Supabase.

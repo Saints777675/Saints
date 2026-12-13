@@ -1,5 +1,12 @@
 # Saints · MVP demonstrativo
 
+## Monitor de conexão do WhatsApp
+
+- O PostgreSQL embarcado aplicou as 17 migrations. Os testes verificaram o isolamento entre duas organizações, a reserva de um alerta por incidente e o bloqueio de gravações pelo usuário.
+- A integração de teste aplicou a migration, simulou dez minutos de queda e registrou um único alerta. Uma resposta sem o identificador deixou o incidente aberto. A mensagem sintética autorizada passou pelo Next.js e pelo FastAPI com modelo simulado, encerrou o incidente e gravou o tempo de retomada.
+- Lint, tipagem, build, 24 testes unitários e 5 testes de banco passaram. A versão compilada passou os 8 cenários privados do monitor e dos planos, com teclado, foco, contraste pelo Axe e layout em 390, 768 e 1440 px no Chromium. O workspace público passou 18 cenários em Chrome, Firefox e WebKit.
+- A simulação usou dados fictícios e execução local. A validação por um número real de WhatsApp e a entrega de e-mail dependem dos respectivos provedores. [Operação do monitor](BACKEND_ARCHITECTURE.md#monitor-de-conexão-do-whatsapp)
+
 ## Sincronização entre aparelhos
 
 - No checkout isolado desta entrega, passaram lint, tipagem, build, 11 testes unitários, duas suítes PostgreSQL, 52 testes de navegador, 11 testes de autenticação e dois testes com Gemini simulado. O backend passou sete testes no Python 3.12. Os testes de importação cobriram prévia sem gravação, repetição, conflitos e isolamento. O endpoint de projetos retornou `401` sem sessão e usou `private, no-store`.

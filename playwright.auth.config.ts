@@ -4,7 +4,7 @@ const provider = "http://127.0.0.1:3182";
 const site = "http://127.0.0.1:3183";
 export default defineConfig({
   testDir: "./tests/auth",
-  testIgnore: "**/gemini.spec.ts",
+  testIgnore: ["**/gemini.spec.ts", "**/connection-monitor-ai.spec.ts"],
   outputDir: "test-results/auth",
   workers: 1,
   timeout: 60_000,

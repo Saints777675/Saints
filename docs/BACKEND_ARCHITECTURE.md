@@ -6,6 +6,26 @@ Na 06.1, `/api/v1/organizations/{org}/workspace` usa os mesmos controles de iden
 
 O Next.js continua responsável pelas rotas, pela sessão e pelos módulos do produto. No ambiente local e na prévia HTTPS autorizada, encaminha a sessão autenticada ao FastAPI de loopback por uma rota de mesma origem. O serviço Python valida a sessão novamente e usa o SDK oficial do Gemini para inferência. O ambiente local pode receber streaming. A prévia consulta o progresso e recebe os trechos reais em respostas JSON curtas para funcionar atrás do túnel temporário. A fila do processo limita a quantidade de respostas temporárias, isola por usuário e expira o conteúdo após 90 segundos. As ações do chat usam os serviços do CRM com seleção e confirmação humanas. O [guia da Saints IA](SAINTS_AI.md) descreve os contratos e a privacidade.
 
+## Monitor de conexão do WhatsApp
+
+O cabeçalho privado consulta `GET /api/v1/organizations/{org}/connection-monitor` a cada 30 segundos enquanto a aba está visível. A API valida a associação à organização, lê o estado com RLS e retorna `status`, `checkedAt` e `simulated` com cache privado desabilitado. Falta de registro, falha de leitura ou verificação com pelo menos dois minutos resulta em **Status a confirmar**. Na falha de leitura, o cabeçalho mantém o horário da última verificação conhecida. A consulta é somente leitura.
+
+O processo de verificação roda fora do Next.js e recebe os adaptadores de WhatsApp e de e-mail. A migration `20261212210000_connection_monitor.sql` mantém o estado público com leitura restrita a membros e o histórico na área privada do banco. As RPCs do processo reservam a tentativa de alerta antes do envio. Dez minutos contínuos de desconexão habilitam a reserva. Falha ou intervalo maior que dois minutos reinicia a contagem e preserva o incidente. Resultado incerto ou interrupção após reservar exigem tratamento operacional e dispensam reenvio automático.
+
+A retomada exige confirmar a conexão e receber a resposta correlacionada de uma mensagem sintética. Uma resposta atrasada fica inválida se outra verificação já mudou o estado. O banco registra a duração em segundos entre a primeira queda detectada e a retomada validada.
+
+### Executar a simulação
+
+1. Em um Supabase **local** com a migration aplicada, crie um workspace fictício e obtenha seu ID em `/api/v1/organizations` na sessão desse workspace.
+2. No processo do monitor, configure `SAINTS_CONNECTION_LOCAL_URL` com o endereço HTTP de loopback do Supabase e `SAINTS_CONNECTION_LOCAL_SERVICE_KEY` com a chave de serviço **local**. Guarde a chave fora do histórico do terminal e do código. O processo recusa endereços externos e redirecionamentos.
+3. Execute a simulação como abaixo. Aguarde dez minutos de queda para observar o alerta fictício. Interrompa o processo e reinicie com `--status connected --once` para conferir a reconexão e gravar a duração com uma resposta simulada. Use `--status unknown --once` para validar o estado inconclusivo. Para percorrer a sequência com relógio de teste e resposta do FastAPI local, execute `pnpm test:gemini connection-monitor-ai.spec.ts`.
+
+```text
+pnpm monitor:connection --simulate --organization <UUID_DO_WORKSPACE> --status disconnected
+```
+
+WhatsApp e e-mail reais dependem de autorização e configuração de um provedor. Para o envio real, o responsável é o membro `owner` da organização e o endereço deve ser resolvido apenas no servidor. O fluxo atual orienta a reconexão no painel do provedor. A opção de QR depende de um adaptador com geração do código e confirmação de sessão.
+
 ## CRM piloto
 
 A migration de acompanhamento adiciona o desfecho da negociação, histórico de retornos e oferta vinculada. `record_crm_follow_up` usa um invólucro público invocador e uma função privada com privilégios restritos. A função valida a associação e o papel pelo identificador da sessão, bloqueia a linha para escrita concorrente, confere a revisão e grava o evento junto da atualização. Repetir o mesmo identificador de evento com a mesma ação devolve o resultado já confirmado. A agenda considera negociações abertas, conforme o fuso da organização.

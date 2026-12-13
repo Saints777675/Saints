@@ -10,6 +10,10 @@ from tests.test_brain import GATEWAY, MemoryHistory, settings
 
 class BrowserModel:
     async def stream(self, messages, agenda=None) -> AsyncIterator[Piece]:
+        message = messages[-1]["content"]
+        if message.startswith("Responda somente com SAINTS-OK-"):
+            yield Piece(message.removeprefix("Responda somente com "))
+            return
         yield Piece("**Fases da Lua**")
         await asyncio.sleep(0.7)
         yield Piece("\n\nVemos partes diferentes da metade iluminada da Lua à medida que ela orbita a Terra.")
