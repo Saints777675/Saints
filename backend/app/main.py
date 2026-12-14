@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import aclosing, asynccontextmanager
 from secrets import compare_digest
 from typing import Annotated
+from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 import httpx
@@ -29,7 +30,7 @@ from .contracts import (
 from .crm_builder import generate_crm_plan
 from .progress import ProgressiveTurns
 from .provider import GeminiProvider, Provider
-from .simulator import run_simulator
+from .simulator import classify_business_message, run_simulator
 from .store import Actor, ConversationStore, SupabaseAuth, unauthorized
 
 logger = logging.getLogger("uvicorn.error.saints.ai")
@@ -90,6 +91,7 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
             app.state.auth = SupabaseAuth(http, settings) if settings.supabase_url and settings.supabase_publishable_key else None
             app.state.limits = Limits(settings)
             app.state.simulator_limits = Limits(settings)
+            app.state.support_limits = Limits(settings)
             app.state.progress = ProgressiveTurns()
             try:
                 yield
@@ -264,6 +266,17 @@ def create_app(settings: Settings, provider: Provider | None = None) -> FastAPI:
         state = request.app.state
         answer = await run_simulator(data, actor, settings, state.provider, state.simulator_limits, state.http)
         return {"data": {"answer": answer}}
+
+    @app.post("/api/v1/ai/support")
+    async def support_turn(data: SimulatorInput, request: Request, actor: Authenticated):
+        if not settings.saints_support_simulation or any(
+            urlsplit(origin).scheme != "http" or urlsplit(origin).hostname not in {"127.0.0.1", "localhost", "::1"}
+            for origin in (settings.frontend_origin, settings.supabase_url or "")
+        ):
+            raise ChatError("not_found", "A classificação do atendimento está indisponível neste ambiente.", 404)
+        state = request.app.state
+        result = await classify_business_message(data, actor, settings, state.provider, state.support_limits, state.http)
+        return {"data": result.model_dump()}
 
     @app.post("/api/v1/ai/chat/stream")
     async def chat_stream(data: ChatInput, request: Request, actor: Authenticated, store: Store):

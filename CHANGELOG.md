@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-14 · Lead quente e transbordo humano
+
+- Adiciona a fila persistida de Atendimento com motivo do transbordo, marcação de lead quente, responsável e tempo de espera até a primeira atribuição.
+- Pausa as respostas automáticas quando a equipe precisa assumir, com devolução explícita do controle à IA.
+- Registra o resultado de um aviso por episódio e mantém a pendência acessível quando a tentativa falha.
+
 ## 2026-12-13 · Testar minha IA
 
 - Adiciona um chat de simulação em Minha Empresa para testar preços, horários e regras usando o perfil comercial recém-salvo.

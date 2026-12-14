@@ -12,6 +12,7 @@
     "test": "playwright test",
     "test:auth": "playwright test --config playwright.auth.config.ts",
     "test:gemini": "playwright test --config playwright.gemini.config.ts",
+    "test:support": "playwright test --config playwright.support.config.ts",
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test:db": "node --test supabase/tests/*.test.mjs",
     "monitor:connection": "node scripts/connection-monitor.mjs",

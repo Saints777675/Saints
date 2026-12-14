@@ -1,5 +1,12 @@
 # Saints · MVP demonstrativo
 
+## Lead quente e transbordo humano
+
+- O Atendimento persistiu pedidos de Pix e confirmações de agendamento como intenção de compra. O teste no navegador encaminhou pedidos de ajuda humana com motivo próprio, inclusive após uma frase negativa sobre pagamento. Em todos esses casos, a fila registrou a mensagem do cliente e manteve a IA pausada.
+- O PostgreSQL embarcado aplicou a migration da fila e verificou isolamento entre duas organizações, permissões por papel, atribuição concorrente, alertas deduplicados e descarte de respostas atrasadas. O teste de navegador observou o aviso em **Hoje** e confirmou que a falha de aviso manteve a pendência disponível.
+- O teste assumiu uma conversa, exibiu o responsável e o tempo até a atribuição, reteve novas mensagens durante a pausa e confirmou que a IA respondeu a uma nova mensagem depois da devolução de controle.
+- Passaram lint, tipagem, build, 27 testes unitários, 8 de banco, 28 de Python e 12 cenários de navegador. Playwright verificou teclado, foco, contraste com Axe e rolagem em 390, 768 e 1440 px. A validação usou transporte local e dados fictícios. [Arquitetura do transbordo](BACKEND_ARCHITECTURE.md#atendimento-e-transbordo-humano)
+
 ## Testar minha IA
 
 - Em Minha Empresa, o teste salvou revisão por R$ 150 e atendimento até 11h, alterou os dados para R$ 290 e atendimento até 19h e confirmou que a resposta usou os dois valores novos. A conversa foi limpa na interface.

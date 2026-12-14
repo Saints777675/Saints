@@ -78,10 +78,10 @@ async def load_simulator_profile(
     return {key: mask_private_values(value) for key, value in profile.model_dump(exclude={"organization_id"}).items()}
 
 
-async def run_simulator(
+async def classify_business_message(
     data: SimulatorInput, actor: Actor, settings: Settings, provider: Provider | None,
     limits: Limits, http: httpx.AsyncClient,
-) -> str:
+) -> SimulatorAnswer:
     if not settings.ready or provider is None:
         raise ChatError("unavailable", "O simulador está indisponível neste ambiente.")
     if len(data.message) > settings.ai_max_input_chars:
@@ -99,11 +99,19 @@ async def run_simulator(
         except ValidationError:
             raise ChatError("invalid_answer", "A IA não conseguiu preparar uma resposta de teste.") from None
         if not result.in_scope:
-            return OUT_OF_SCOPE
+            return SimulatorAnswer(in_scope=False, answer="")
         if not result.answer:
             raise ChatError("empty_answer", "A IA não conseguiu responder. Reformule a pergunta.")
-        return mask_private_values(result.answer)
+        return SimulatorAnswer(in_scope=True, answer=mask_private_values(result.answer))
     except TimeoutError:
         raise ChatError("timeout", "A IA demorou demais. Tente novamente.", 504) from None
     finally:
         limits.active.discard(actor.id)
+
+
+async def run_simulator(
+    data: SimulatorInput, actor: Actor, settings: Settings, provider: Provider | None,
+    limits: Limits, http: httpx.AsyncClient,
+) -> str:
+    result = await classify_business_message(data, actor, settings, provider, limits, http)
+    return result.answer if result.in_scope else OUT_OF_SCOPE

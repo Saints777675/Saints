@@ -88,6 +88,20 @@
 .avatar {width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--muted);border-radius:50%;flex:none}
 .workspace-body main {padding:22px clamp(18px,3vw,64px) 56px;max-width:1360px;margin:auto}
 .workspace-state {font-size:13px;margin-bottom:10px}
+.support-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px;align-items:start}
+.support-layout>.sa-card {margin:0}
+.support-queue,.support-messages {list-style:none;padding:0}
+.support-queue .button {width:100%;display:grid;justify-items:start;gap:4px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.support-queue .button[aria-pressed="true"] {outline:1px solid var(--primary)}
+.support-queue time,.support-messages time {font-size:.85rem;color:var(--secondary)}
+.support-facts {display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.support-facts div {min-width:0;overflow-wrap:anywhere}
+.support-facts dt {font-size:.85rem;color:var(--secondary)}
+.support-facts dd {margin:0}
+.support-messages li>div {display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}
+.support-messages li>p {margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.support-composer button {justify-self:start;max-width:100%;white-space:normal}
+@media(max-width:900px){.support-layout{grid-template-columns:1fr}}
 .workspace h1 {margin:12px 0}.workspace h2,.public-frame h2 {font-size:25px;margin:0 0 12px}.workspace h2 svg {display:inline}
 .sa-card {min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:clamp(14px,2.1vw,20px);margin:16px 0}
 .sa-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.sa-grid>.sa-card {margin:0}

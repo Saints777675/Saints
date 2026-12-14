@@ -36,6 +36,7 @@ for (const width of [390,1440]) {
       await expect(nav).toBeHidden();
     }
     const main=page.getByRole("main");
+    await expect(main.getByRole("link",{name:"Atendimento",exact:true})).toHaveAttribute("href", /^\/app\/support\?organization=/);
     for (const name of ["Leads/Pedidos hoje","Retornos pendentes","Propostas na semana"]) {
       await expect(main.getByRole("link",{name:new RegExp(name)})).toContainText("0");
     }
@@ -78,7 +79,8 @@ for (const width of [390,1440]) {
     const nav=page.getByRole("navigation",{name:width===390?"Workspace móvel":"Workspace",exact:true});
     await nav.getByText("Mais ferramentas",{exact:true}).click();
     await expect(nav.getByRole("link",{name:"Planos",exact:true})).toBeVisible();
-    for (const label of ["Automações","Atendimento","Administração"]) await expect(nav.getByRole("link",{name:label,exact:true})).toHaveCount(0);
+    await expect(nav.getByRole("link",{name:"Atendimento",exact:true})).toHaveAttribute("href", /^\/app\/support\?organization=/);
+    for (const label of ["Automações","Administração"]) await expect(nav.getByRole("link",{name:label,exact:true})).toHaveCount(0);
     await nav.getByRole("link",{name:"Vendas",exact:true}).click();
     await expect(page.getByRole("navigation",{name:"Áreas comerciais"}).getByRole("link")).toHaveCount(7);
     await expect(page.getByText("Importar leads por CSV",{exact:true})).toBeVisible();

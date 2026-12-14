@@ -32,7 +32,7 @@ function Menu({base,label,close,pathname}:{base:string;label:string;close?:()=>v
         if (workspace?.preferences.hidden.includes(section as CommandModule)) return null;
         const href=section?base+"/"+section:base;
         const Icon=icons[index], active=pathname===href || (Boolean(section)&&pathname.startsWith(href+"/"));
-        const subsections=childrenBySection[section as keyof typeof childrenBySection];
+        const subsections=demo||section!=="support"?childrenBySection[section as keyof typeof childrenBySection]:undefined;
         return <div key={href} className={active?"workspace-nav-active":undefined}>
           <Link prefetch={false} href={workspacePath(href,workspace?.active.id)} aria-current={pathname===href?"page":undefined} onClick={close}><Icon size={16} aria-hidden="true"/>{text}</Link>
           {active && subsections && <ul className="workspace-subnav">{subsections.filter(([,route])=>base!=="/demo"||!["saved","contacts","follow-ups"].includes(route)).map(([name,route])=>{
@@ -46,7 +46,7 @@ function Menu({base,label,close,pathname}:{base:string;label:string;close?:()=>v
     {demo?groups.map(([title,indexes])=><div className="workspace-nav-group" key={title}>
       <p>{title}</p>{indexes.map(entry)}
     </div>):<>
-      <div className="workspace-nav-group">{[0,2,1,10].map(entry)}</div>
+      <div className="workspace-nav-group">{[0,2,1,4,10].map(entry)}</div>
       <details className="workspace-nav-group workspace-more" open={secondary.some(href=>pathname===href||pathname.startsWith(href+"/"))||undefined}>
         <summary>Mais ferramentas</summary>
         {[5,7,8,9].map(entry)}
@@ -77,7 +77,8 @@ export function WorkspaceBreadcrumbs({base}:{base:string}){
   if (base==="/app" && organizationPlan(workspace?.active.plan)==="essential") {
     const path=base+"/"+[section,view].filter(Boolean).join("/");
     const extra:Record<string,string>={"/app/settings":"Minha Empresa","/app/sales":"Leads","/app/sales/leads":"Leads","/app/sales/contacts":"Contatos","/app/sales/documents":"Documentos","/app/sales/follow-ups":"Retornos","/app/sales/activities":"Histórico"};
-    const label=essentialNavigation.find(([,href])=>href===path)?.[0] ?? extra[path] ?? (section==="crm"?"Orçamentos":undefined);
+    const label=essentialNavigation.find(([,href])=>href===path)?.[0] ?? extra[path]
+      ?? (section==="support"?"Atendimento":section==="crm"?"Orçamentos":undefined);
     return label?<nav aria-label="Caminho" className="workspace-breadcrumb">
       <Link prefetch={false} href={workspacePath(base,workspace?.active.id)}>Hoje</Link><span aria-hidden="true">/</span><span aria-current="page">{label}</span>
     </nav>:null;

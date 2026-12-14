@@ -59,6 +59,33 @@ export async function requestCrmBuilder(access: Awaited<ReturnType<typeof organi
 
 const simulatorInput = z.strictObject({ message: z.string().trim().min(1).max(1000) });
 const simulatorResponse = z.object({ data: z.object({ answer: z.string().trim().min(1).max(2000) }) });
+const supportInference = z.object({
+  data: z.discriminatedUnion("in_scope", [
+    z.object({ in_scope: z.literal(true), answer: z.string().trim().min(1).max(2000) }),
+    z.object({ in_scope: z.literal(false), answer: z.literal("") }),
+  ]),
+});
+
+export async function requestSupportInference(organizationId: string, message: string, signal: AbortSignal) {
+  const config = configuration();
+  if (!config || process.env.SAINTS_SUPPORT_SIMULATION !== "1" || process.env.SITE_ENVIRONMENT !== "local") {
+    throw new ApiError("unavailable");
+  }
+  const identity = await loadIdentity();
+  if (!identity) throw new ApiError("unauthenticated");
+  const { data: { session } } = await identity.client.auth.getSession();
+  if (!session || session.user.id !== identity.user.id) throw new ApiError("unauthenticated");
+  const headers = gatewayHeaders(config, session.access_token);
+  headers.set("Content-Type", "application/json");
+  const response = await fetch(new URL("/api/v1/ai/support", config.origin), {
+    method: "POST", headers, body: JSON.stringify({ organization_id: organizationId, message }),
+    cache: "no-store", redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(40_000)]),
+  });
+  if (!response.ok) throw new ApiError("unavailable");
+  const result = supportInference.safeParse(await response.json());
+  if (!result.success) throw new ApiError("unavailable");
+  return { inScope: result.data.data.in_scope, answer: result.data.data.answer };
+}
 
 export function requestAiSimulator(request: Request, id: string) {
   return respond(async () => {

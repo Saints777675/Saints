@@ -1,5 +1,9 @@
 # Saints IA · Progresso da Etapa 05
 
+## Entrega 3 · Lead quente e transbordo humano
+
+O Atendimento reutiliza a classificação estruturada e o perfil comercial da Entrega 2 em uma rota interna do FastAPI. O banco decide se a resposta pode entrar no histórico pela revisão e pelo estado da conversa. A validação integra o transporte local simulado e a nova fila por organização. [Arquitetura do transbordo](../BACKEND_ARCHITECTURE.md#atendimento-e-transbordo-humano)
+
 ## Entrega 2 · Testar minha IA
 
 O painel de Minha Empresa usa o roteamento autenticado e o adaptador atual da Saints IA com contexto comercial da organização ativa. O modo de simulação mantém o histórico na aba, tem limites próprios e grava somente a adoção em uma tabela privada. [Arquitetura e telemetria](../BACKEND_ARCHITECTURE.md#testar-minha-ia)

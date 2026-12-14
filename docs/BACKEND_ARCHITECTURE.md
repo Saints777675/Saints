@@ -6,6 +6,20 @@ Na 06.1, `/api/v1/organizations/{org}/workspace` usa os mesmos controles de iden
 
 O Next.js continua responsável pelas rotas, pela sessão e pelos módulos do produto. No ambiente local e na prévia HTTPS autorizada, encaminha a sessão autenticada ao FastAPI de loopback por uma rota de mesma origem. O serviço Python valida a sessão novamente e usa o SDK oficial do Gemini para inferência. O ambiente local pode receber streaming. A prévia consulta o progresso e recebe os trechos reais em respostas JSON curtas para funcionar atrás do túnel temporário. A fila do processo limita a quantidade de respostas temporárias, isola por usuário e expira o conteúdo após 90 segundos. As ações do chat usam os serviços do CRM com seleção e confirmação humanas. O [guia da Saints IA](SAINTS_AI.md) descreve os contratos e a privacidade.
 
+## Atendimento e transbordo humano
+
+A fila de `/app/support` é privada e mantém a conversa vinculada à organização. No Essencial, **Hoje** dá acesso a Atendimento. No Pro, o módulo fica no menu. Os exemplos de `/demo/support` continuam na demonstração.
+
+Pedido de chave Pix para pagamento e confirmação de agendamento sinalizam lead quente. O pedido explícito de atendente tem precedência como motivo de transbordo e preserva a marca de lead quente se houver intenção de compra. Dúvidas fora do escopo são classificadas pelo mesmo fluxo FastAPI e Gemini que lê o perfil comercial da empresa. A classificação usa uma resposta estruturada e limites próprios. Indisponibilidade da classificação encaminha a conversa para revisão humana.
+
+A migration incremental mantém conversas, mensagens e episódios de transbordo com RLS. O ingresso tem uma chave idempotente. O banco grava a pausa e a pendência em uma transação, serializa turnos da IA por conversa e valida o controle e a revisão antes de aceitar uma resposta. Mensagens recebidas durante a pausa ficam no histórico. A devolução permite respostas para novas mensagens elegíveis. A primeira atribuição registra o tempo de espera do episódio usando o relógio do banco.
+
+O aviso interno é destinado inicialmente ao proprietário da organização. A reserva persistida limita a tentativa a uma por episódio. Falha ou entrega incerta fica visível na fila, que continua disponível à equipe. Os avisos de Atendimento têm seu próprio registro e não são eventos de retorno do CRM.
+
+Para habilitar o ingresso de teste, configure `SAINTS_SUPPORT_SIMULATION=1` em Next.js e FastAPI, com a aplicação e o Supabase em loopback e `SITE_ENVIRONMENT=local` no Next.js. A chave `SAINTS_SUPPORT_LOCAL_SERVICE_KEY` pertence ao Supabase local e fica restrita ao processo servidor. Use perfis e mensagens fictícios. O painel rotula o transporte simulado. Atendimento de canal externo depende de integração autorizada.
+
+`pnpm test:support` exercita a interface, as RPCs da migration em PostgreSQL embarcado e o gateway local do FastAPI. O teste usa as portas 3282 a 3284, com modelo e autenticação simulados.
+
 ## Testar minha IA
 
 Em **Minha Empresa**, proprietários e administradores podem fazer perguntas de teste sobre o perfil comercial salvo. A conversa fica na memória da aba e é descartada ao limpar o painel ou trocar de organização. Cada pergunta é processada separadamente, com os dados persistidos no momento da consulta.

@@ -1,6 +1,14 @@
 import { createServer } from "node:http";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 
+const fixturePort = Number(process.env.SAINTS_FIXTURE_SUPABASE_PORT ?? 3182);
+const sitePort = Number(process.env.SAINTS_FIXTURE_SITE_PORT ?? 3183);
+const fixtureOrigin = `http://127.0.0.1:${fixturePort}`;
+const siteOrigin = `http://127.0.0.1:${sitePort}`;
+
+const serviceKey = process.env.SAINTS_SUPPORT_FIXTURE_SERVICE_KEY;
+const supportFixture = serviceKey ? await (await import("./support-db.mjs")).createSupportFixture() : null;
+
 const accounts = new Map();
 const emails = new Map();
 const tokens = new Map();
@@ -27,7 +35,7 @@ const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url
 function session(account, expiresIn = 3600) {
   const user = account.user;
   const now = Math.floor(Date.now() / 1000);
-  const claims = { sub: user.id, iss: "http://127.0.0.1:3182/auth/v1", aud: "authenticated", role: "authenticated", iat: now, exp: now + expiresIn, session_id: randomUUID() };
+  const claims = { sub: user.id, iss: fixtureOrigin + "/auth/v1", aud: "authenticated", role: "authenticated", iat: now, exp: now + expiresIn, session_id: randomUUID() };
   const unsigned = encode({ alg: "HS256", typ: "JWT" }) + "." + encode(claims);
   const token = unsigned + "." + createHmac("sha256", key).update(unsigned).digest("base64url");
   const refreshToken = randomUUID();
@@ -95,6 +103,23 @@ const server = createServer(async (request, response) => {
       telemetryOrganizations: Number(simulatedOrganizations.has(organizationId)),
     });
   }
+  if (supportFixture && pathname === "/test/support-audit" && method === "GET") {
+    const ownerId = accounts.get(searchParams.get("email"))?.user.id;
+    const organizationId = workspaces.get(ownerId)?.organizationId;
+    if (!organizationId) return send(response, 404);
+    return send(response, 200, await supportFixture.audit(organizationId));
+  }
+  if (supportFixture && pathname === "/test/support-viewer" && method === "POST") {
+    const { ownerEmail, viewerEmail } = await read(request);
+    const owner = workspaces.get(accounts.get(ownerEmail)?.user.id);
+    const viewerId = accounts.get(viewerEmail)?.user.id;
+    if (!owner || !workspaces.has(viewerId)) return send(response, 404);
+    await supportFixture.addViewer(viewerId, owner.organizationId);
+    additionalSpaces.set(viewerId, [...(additionalSpaces.get(viewerId) ?? []), {
+      organization_id: owner.organizationId, role: "viewer", organizations: { name: owner.name, plan: "essential" },
+    }]);
+    return send(response, 204);
+  }
   if (pathname === "/test/revoke-sessions" && method === "POST") {
     const { email } = await read(request);
     const target = accounts.get(email);
@@ -131,7 +156,7 @@ const server = createServer(async (request, response) => {
       const provider=searchParams.get("provider");
       const challenge=searchParams.get("code_challenge");
       const next=new URL(searchParams.get("redirect_to"));
-      if(!["github","google"].includes(provider)||!challenge||next.origin!=="http://127.0.0.1:3183"||next.pathname!=="/auth/confirm")return send(response,400,{code:"invalid_request"});
+      if(!["github","google"].includes(provider)||!challenge||next.origin!==siteOrigin||next.pathname!=="/auth/confirm")return send(response,400,{code:"invalid_request"});
       const email=provider+"@saints.example";
       const user={id:randomUUID(),email,aud:"authenticated",role:"authenticated",created_at:new Date().toISOString(),user_metadata:{full_name:"Prestador Exemplo"},app_metadata:{provider}};
       const social={user,confirmed:true};
@@ -191,6 +216,28 @@ const server = createServer(async (request, response) => {
       const result = accounts.get(email);
       if (result?.confirmed) deliver(result, "recovery");
       return send(response, 200, {});
+    }
+    if (supportFixture && /^\/rest\/v1\/(?:rpc\/)?support_/.test(pathname)) {
+      const serviceRole = request.headers.apikey === serviceKey && (!token || token === serviceKey);
+      if (!account && !serviceRole) return send(response, 401, { code: "session_not_found" });
+      try {
+        const result = await supportFixture.rest(pathname.slice("/rest/v1/".length), method, searchParams,
+          method === "POST" ? await read(request) : null, account?.user.id, serviceRole);
+        if (!result) return send(response, 404, { code: "PGRST205" });
+        const { payload } = result;
+        if (method === "HEAD") {
+          response.writeHead(200, { "Content-Range": "*/" + payload.length });
+          return response.end();
+        }
+        if (Array.isArray(payload) && request.headers.accept?.includes("application/vnd.pgrst.object+json")) {
+          if (payload.length !== 1) return send(response, 406, { code: "PGRST116" });
+          return send(response, 200, payload[0]);
+        }
+        return send(response, 200, payload);
+      } catch (error) {
+        const status = { "42501":403, "22023":400, "23503":409, "23505":409 }[error.code];
+        return send(response, status ?? 500, { code: error.code ?? "support_fixture_error", message: error.message });
+      }
     }
     if (!account) return send(response, 401, { code: "session_not_found", msg: "Session not found" });
 
@@ -441,7 +488,9 @@ const server = createServer(async (request, response) => {
       }
       if (method === "POST") {
         if (workspace) return send(response, 409, { code: "23505" });
-        workspaces.set(id, { ...await read(request), owner_id: id, organizationId:randomUUID() });
+        const record = await read(request);
+        const organizationId = supportFixture ? await supportFixture.createWorkspace(id, record) : randomUUID();
+        workspaces.set(id, { ...record, owner_id: id, organizationId });
         return send(response, 201);
       }
     }
@@ -450,4 +499,4 @@ const server = createServer(async (request, response) => {
     return send(response, 500, { code: "test_fixture_error", msg: "Invalid test request" });
   }
 });
-server.listen(3182, "127.0.0.1");
+server.listen(fixturePort, "127.0.0.1");
