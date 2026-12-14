@@ -101,6 +101,10 @@
 .support-messages li>div {display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}
 .support-messages li>p {margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .support-composer button {justify-self:start;max-width:100%;white-space:normal}
+.support-quick-replies {display:grid;gap:6px;min-width:0}
+.support-quick-replies button {min-height:44px}
+.support-quick-replies p {margin:0;font-size:13px;color:var(--secondary)}
+.support-quick-replies p:empty {display:none}
 @media(max-width:900px){.support-layout{grid-template-columns:1fr}}
 .workspace h1 {margin:12px 0}.workspace h2,.public-frame h2 {font-size:25px;margin:0 0 12px}.workspace h2 svg {display:inline}
 .sa-card {min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:clamp(14px,2.1vw,20px);margin:16px 0}

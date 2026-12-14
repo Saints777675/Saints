@@ -11,8 +11,13 @@ export type SupportThread = {
   revision: number; hotLead: boolean; updatedAt: string; episode: SupportEpisode | null;
 };
 export type SupportMessage = {id: string; role: "customer" | "assistant" | "human"; body: string; createdAt: string};
+export const supportReplyLimit = 2000;
+export const quickReplyKinds = ["pix", "location", "services", "scheduling"] as const;
+export type QuickReplyKind = typeof quickReplyKinds[number];
+export type QuickReplyAvailability = Record<QuickReplyKind, boolean>;
+export type QuickReplyResult = {status:"ready";text:string} | {status:"missing"|"too_long"|"unavailable"};
 export type SupportInbox = {
   threads: SupportThread[];
-  selected: (SupportThread & {messages: SupportMessage[]}) | null;
+  selected: (SupportThread & {messages: SupportMessage[]; quickReplies: QuickReplyAvailability | null}) | null;
   hasMore: boolean;
 };

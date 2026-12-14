@@ -1,5 +1,9 @@
 # Saints IA · Progresso da Etapa 05
 
+## Entrega 4 · Escopo da conversa geral
+
+O prompt da conversa geral agora explicita que perguntas de qualquer assunto ou nicho são bem-vindas, incluindo temas fora da Saints. O Atendimento e o simulador continuam com as instruções de inferência do perfil comercial. Os atalhos para atendentes consultam o perfil diretamente e geram um rascunho editável. [Guia da Saints IA](../SAINTS_AI.md#escopo-da-conversa-geral)
+
 ## Entrega 3 · Lead quente e transbordo humano
 
 O Atendimento reutiliza a classificação estruturada e o perfil comercial da Entrega 2 em uma rota interna do FastAPI. O banco decide se a resposta pode entrar no histórico pela revisão e pelo estado da conversa. A validação integra o transporte local simulado e a nova fila por organização. [Arquitetura do transbordo](../BACKEND_ARCHITECTURE.md#atendimento-e-transbordo-humano)

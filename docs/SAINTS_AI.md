@@ -1,5 +1,9 @@
 # Saints IA com Gemini
 
+## Escopo da conversa geral
+
+A Saints IA em `/app/assistant` responde sobre diferentes assuntos e nichos, inclusive fora da plataforma, de acordo com seus limites de segurança e conhecimento. **Testar minha IA** e **Atendimento** aplicam as regras do atendimento e o perfil da empresa selecionada.
+
 ## Arquitetura
 
 O FastAPI também limita solicitações nos últimos 30 dias. Os valores padrão são 300 por conta e 1.200 por processo, configuráveis no arquivo de ambiente do backend. As janelas em memória se reiniciam com o processo. A reserva SQL atual cobre minuto e dia por conta quando a persistência está ligada. Uma cota mensal compartilhada entre processos e persistente ainda depende de medição e armazenamento comuns.

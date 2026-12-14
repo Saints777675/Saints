@@ -1,11 +1,8 @@
 import { defineConfig } from "@playwright/test";
+import { supportTestBackend as backend, supportTestPort as sitePort, supportTestProvider as provider, supportTestSite as site } from "./tests/fixtures/support-origin";
 
-const sitePort = 3283;
-const provider = "http://127.0.0.1:3282";
-const site = `http://127.0.0.1:${sitePort}`;
-const backend = "http://127.0.0.1:3284";
 const serviceKey = "fixture-support-service";
-const fixturePorts = { SAINTS_FIXTURE_SUPABASE_PORT: "3282", SAINTS_FIXTURE_SITE_PORT: String(sitePort) };
+const fixturePorts = { SAINTS_FIXTURE_SUPABASE_PORT: String(sitePort - 1), SAINTS_FIXTURE_SITE_PORT: String(sitePort) };
 
 export default defineConfig({
   testDir: "./tests/auth",
@@ -32,7 +29,7 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_saints_test",
     } },
     {
-      command: "uv run --locked --directory backend python -m uvicorn tests.browser_app:app --host 127.0.0.1 --port 3284 --no-access-log",
+      command: `uv run --locked --directory backend python -m uvicorn tests.browser_app:app --host 127.0.0.1 --port ${sitePort + 1} --no-access-log`,
       url: backend + "/health",
       env: { ...fixturePorts, SAINTS_SUPPORT_SIMULATION: "1" },
     },

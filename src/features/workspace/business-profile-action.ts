@@ -1,20 +1,20 @@
 "use server";
 
-import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { currentWorkspace } from "@/server/modules/organizations/experience";
 import { organizationAccess } from "@/server/modules/organizations/access";
-
-const profile = z.object({
-  business_name:z.string().trim().min(2).max(100),
-  hours:z.string().trim().max(300),
-  services:z.string().trim().max(2000),
-  payment:z.string().trim().max(500),
-});
+import { businessProfileInput } from "./business-profile";
 
 export async function saveBusinessProfile(organization:string, _previous:string, form:FormData):Promise<string> {
-  const checked=profile.safeParse(Object.fromEntries(form));
-  if (!checked.success) return "Confira o nome do negócio e o tamanho dos campos.";
+  const checked=businessProfileInput.safeParse(Object.fromEntries(form));
+  if (!checked.success) {
+    switch (checked.error.issues[0]?.path[0]) {
+      case "pix_key": return "Confira o formato da chave Pix. Use CPF, CNPJ, e-mail, telefone com código do país ou chave aleatória.";
+      case "location": return "Informe a localização em uma linha, com até 300 caracteres.";
+      case "scheduling": return "Informe instruções de agendamento ou um link HTTP ou HTTPS válido, com até 400 caracteres.";
+      default: return "Confira o nome do negócio e o tamanho dos campos.";
+    }
+  }
   try {
     const active=await currentWorkspace(organization);
     if (!active || !["owner","admin"].includes(active.role)) return "Você não tem permissão para editar os dados desta empresa.";

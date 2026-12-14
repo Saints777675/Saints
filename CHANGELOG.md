@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-14 · Respostas rápidas no Atendimento
+
+- Adiciona atalhos de Pix, localização, serviços e preços e agendamento em conversas assumidas. Cada atalho lê o perfil salvo e acrescenta texto ao rascunho para revisão.
+- Adiciona chave Pix, endereço e instruções de agendamento em Minha Empresa, com edição reservada a proprietários e administradores. O banco contabiliza o uso por tipo e episódio em uma tabela privada.
+- Explicita no prompt da Saints IA que a conversa geral atende assuntos de qualquer nicho. Os modos de atendimento seguem o perfil comercial da organização.
+
 ## 2026-12-14 · Lead quente e transbordo humano
 
 - Adiciona a fila persistida de Atendimento com motivo do transbordo, marcação de lead quente, responsável e tempo de espera até a primeira atribuição.

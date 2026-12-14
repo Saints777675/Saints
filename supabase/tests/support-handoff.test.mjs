@@ -61,6 +61,56 @@ async function setup(t) {
   return { db, org, other, login, rpc, receive, claim, finish };
 }
 
+test("atalhos usam o perfil isolado e contabilizam o primeiro uso por tipo no atendimento assumido", async t => {
+  const {db, org, other, login, rpc, receive} = await setup(t);
+  const record = (conversation, revision, shortcut, workspace = org) => rpc(
+    "record_support_quick_reply", [workspace, conversation, revision, shortcut],
+  );
+  await login(owner);
+  await db.query(`
+    insert into organization_business_profiles (organization_id,business_name,services,payment,pix_key,location)
+    values ($1,'Oficina Exemplo','Revisão — R$ 200','Cartão','pix@oficina.example','Rua Exemplo, 10')
+  `, [org]);
+  await login("service_role");
+  const {conversation_id:conversation, episode_id:episode} = await receive(org, null, randomUUID(), "Preciso de ajuda humana.", "human_requested");
+  await db.exec("reset role");
+  await db.query("update organization_members set role='admin' where organization_id=$1 and user_id=$2", [org, teammate]);
+  await login(teammate);
+  assert.equal((await db.query("update organization_business_profiles set scheduling='https://agenda.example' where organization_id=$1", [org])).affectedRows, 1);
+
+  await login(member);
+  const {rows:[profile]} = await db.query("select pix_key, location, scheduling, services, payment from organization_business_profiles where organization_id=$1", [org]);
+  assert.deepEqual(profile, {pix_key:"pix@oficina.example", location:"Rua Exemplo, 10", scheduling:"https://agenda.example",
+    services:"Revisão — R$ 200", payment:"Cartão"});
+  assert.equal((await db.query("update organization_business_profiles set pix_key='mudanca@oficina.example' where organization_id=$1", [org])).affectedRows, 0);
+  assert.equal(await record(conversation, 2, "pix"), false);
+  assert.equal(await rpc("support_assume", [org, conversation, 2]), true);
+  assert.equal(await record(conversation, 2, "pix"), false);
+  assert.equal(await record(conversation, 3, "pix"), true);
+  assert.equal(await record(conversation, 3, "pix"), true);
+  assert.equal(await record(conversation, 3, "scheduling"), true);
+  await assert.rejects(db.query("select * from saints_private.support_quick_reply_uses"), {code:"42501"});
+
+  await login(teammate);
+  assert.equal(await record(conversation, 3, "pix"), false);
+  await login(viewer);
+  await assert.rejects(record(conversation, 3, "pix"), {code:"42501"});
+  await login(outsider);
+  assert.deepEqual((await db.query("select pix_key from organization_business_profiles where organization_id=$1", [org])).rows, []);
+  await assert.rejects(record(conversation, 3, "pix"), {code:"42501"});
+  assert.equal(await record(conversation, 3, "pix", other), false);
+  await login("anon");
+  await assert.rejects(record(conversation, 3, "pix"), {code:"42501"});
+  await login("service_role");
+  await assert.rejects(record(conversation, 3, "pix"), {code:"42501"});
+
+  await db.exec("reset role");
+  assert.deepEqual((await db.query(`
+    select handoff_id,shortcut from saints_private.support_quick_reply_uses where organization_id=$1 order by shortcut
+  `, [org])).rows, [{handoff_id:episode,shortcut:"pix"},{handoff_id:episode,shortcut:"scheduling"}]);
+  assert.deepEqual((await db.query("select role from support_messages where organization_id=$1 and conversation_id=$2", [org,conversation])).rows, [{role:"customer"}]);
+});
+
 test("support persists failures, deduplicates events, and scopes queue and actions to the organization", async t => {
   const { db, org, other, login, rpc, receive, claim } = await setup(t);
   const event = randomUUID();

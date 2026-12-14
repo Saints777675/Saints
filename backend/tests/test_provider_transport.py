@@ -36,6 +36,7 @@ def test_secret_normalization_and_model_policy(tmp_path):
 
 def test_official_sdk_streams_to_pinned_host(monkeypatch):
     monkeypatch.setenv("GOOGLE_GENAI_API_VERSION", "preview-fixture")
+    question = [{"role": "user", "content": "Por que vemos diferentes fases da Lua?"}]
 
     def handler(request):
         assert request.url.host == "generativelanguage.googleapis.com"
@@ -44,7 +45,10 @@ def test_official_sdk_streams_to_pinned_host(monkeypatch):
         assert request.headers["x-goog-api-key"] == FIXTURE_CREDENTIAL
         assert FIXTURE_CREDENTIAL not in str(request.url)
         body = json.loads(request.content)
-        assert body["contents"][0]["parts"][0]["text"] == PROMPT[0]["content"]
+        assert body["contents"][0]["parts"][0]["text"] == question[0]["content"]
+        instructions = body["systemInstruction"]["parts"][0]["text"]
+        assert "perguntas de qualquer assunto ou nicho" in instructions
+        assert "Considere somente perguntas sobre a empresa" not in instructions
         assert FIXTURE_CREDENTIAL not in request.content.decode()
         assert body["generationConfig"]["maxOutputTokens"] == 64
         payload = {
@@ -58,7 +62,7 @@ def test_official_sdk_streams_to_pinned_host(monkeypatch):
         settings = Settings(_env_file=None, gemini_api_key=FIXTURE_CREDENTIAL, ai_max_output_tokens=64)
         provider = GeminiProvider(settings, transport=httpx.MockTransport(handler))
         try:
-            return [piece async for piece in provider.stream(PROMPT, GenerationContext())]
+            return [piece async for piece in provider.stream(question, GenerationContext())]
         finally:
             await provider.close()
 
@@ -85,6 +89,7 @@ def test_simulator_sdk_sends_profile_as_data_with_schema_and_without_tools():
         assert json.loads(parts[0]["text"]) == {"perfil_comercial_de_referencia": profile}
         assert parts[1]["text"] == PROMPT[0]["content"]
         assert profile["services"] not in json.dumps(body["systemInstruction"])
+        assert "Considere somente perguntas sobre a empresa" in body["systemInstruction"]["parts"][0]["text"]
         payload = {"candidates": [{"content": {"role": "model", "parts": [{"text": json.dumps(result)}]}}]}
         return httpx.Response(200, headers={"Content-Type": "text/event-stream"},
                               text=f"data: {json.dumps(payload)}\n\n")

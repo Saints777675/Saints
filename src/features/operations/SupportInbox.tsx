@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Checkbox } from "@/components/ui/controls";
-import type { SupportInbox as Inbox, SupportReason, SupportState, AlertStatus } from "./support-contract";
+import type { SupportInbox as Inbox, SupportReason, SupportState, AlertStatus, QuickReplyResult } from "./support-contract";
 import { SupportComposer } from "./SupportComposer";
 
 const modes: Record<SupportState, string> = {ai:"IA ativa", waiting_human:"Aguardando equipe", human:"Em atendimento humano"};
@@ -229,8 +229,14 @@ export function SupportInbox({organizationId, userId, canOperate, canManage, sim
             </li>)}
           </ol>
           {simulated && canOperate && current.state === "human" && current.assigneeId === userId
-            && <SupportComposer value={message} disabled={busy} onChange={text => setComposer({conversationId: current.id, text})}
-              onSubmit={() => transition("reply")}/>}
+            && <SupportComposer key={current.id} value={message} disabled={busy}
+              onChange={text => setComposer({conversationId: current.id, text})} onSubmit={() => transition("reply")}
+              availability={current.quickReplies}
+              profileHref={"/app/settings/workspace?" + new URLSearchParams({organization:organizationId})}
+              prepare={(shortcut, draftLength, signal) => supportRequest<QuickReplyResult>(endpoint + "/quick-reply", {
+                method:"POST", headers:{"Content-Type":"application/json"}, signal,
+                body:JSON.stringify({conversationId:current.id, revision:current.revision, shortcut, draftLength}),
+              })}/>}
         </>}
       </section>
     </div>

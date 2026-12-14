@@ -3,11 +3,13 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { parseSiteOrigin } from "@/config/environment";
 import { siteOrigin } from "@/config/site";
-import type { SupportEpisode, SupportInbox, SupportThread } from "@/features/operations/support-contract";
+import { quickReplyKinds, supportReplyLimit, type QuickReplyResult, type SupportEpisode, type SupportInbox, type SupportThread } from "@/features/operations/support-contract";
 import { ApiError, parse } from "@/server/core/api";
 import { requestSupportInference } from "@/server/modules/assistant/gemini-gateway";
 import { organizationAccess } from "@/server/modules/organizations/access";
+import { readBusinessProfile } from "@/server/modules/organizations/business-profile";
 import { classifySupportMessage } from "./classification";
+import { quickReplyText } from "./quick-reply-text";
 
 const pageSize = 25;
 const messageLimit = 1000;
@@ -41,8 +43,11 @@ const transition = { conversationId: z.uuid(), revision: z.number().int().positi
 const actionSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("assume"), ...transition }),
   z.strictObject({ action: z.literal("release"), ...transition }),
-  z.strictObject({ action: z.literal("reply"), ...transition, eventId: z.uuid(), text }),
+  z.strictObject({ action: z.literal("reply"), ...transition, eventId: z.uuid(), text: z.string().trim().min(1).max(supportReplyLimit) }),
 ]);
+const quickReplyInput = z.strictObject({
+  ...transition, shortcut: z.enum(quickReplyKinds), draftLength: z.number().int().min(0).max(supportReplyLimit),
+});
 const simulatedSchema = z.strictObject({
   conversationId: z.uuid().optional(), eventId: z.uuid(), text, failAlert: z.boolean().optional(),
 });
@@ -97,7 +102,7 @@ function mapEpisode(row: z.infer<typeof episode>): SupportEpisode {
 }
 
 export async function supportInbox(id: string, selection: unknown): Promise<SupportInbox> {
-  const {client, organizationId} = await organizationAccess(id, "read");
+  const {client, organizationId, userId} = await organizationAccess(id, "read");
   const {page, conversationId} = parse(readSelection, selection);
   const start = page * pageSize;
   const listing = client.from("support_threads").select(threadFields).eq("organization_id", organizationId)
@@ -112,13 +117,15 @@ export async function supportInbox(id: string, selection: unknown): Promise<Supp
   const listedThreads = rows.slice(0, pageSize);
   const selected = chosen?.data ? thread.parse(chosen.data) : undefined;
   const conversationIds = [...new Set([...listedThreads.map(row => row.id), ...(selected ? [selected.id] : [])])];
-  const [latest, history] = await Promise.all([
+  const [latest, history, profile] = await Promise.all([
     conversationIds.length ? rpc(client, "support_latest_handoffs", {
       p_org: organizationId, p_conversation_ids: conversationIds,
     }, episode.array()) : [],
     selected ? client.from("support_messages").select("id,role,body,created_at")
       .eq("organization_id", organizationId).eq("conversation_id", selected.id)
       .order("created_at", {ascending: false}).order("id", {ascending: false}).limit(50) : null,
+    selected?.state === "human" && selected.assignee_id === userId && supportSimulationEnabled()
+      ? readBusinessProfile(client, organizationId) : null,
   ]);
   if (history?.error) throw new ApiError("unavailable");
   const episodes = new Map(latest.map(row => [row.conversation_id, mapEpisode(row)]));
@@ -128,6 +135,10 @@ export async function supportInbox(id: string, selection: unknown): Promise<Supp
   });
   const selectedThread = selected && history ? {
     ...enrich(selected),
+    quickReplies: profile?.shortcutsAvailable ? {
+      pix: Boolean(quickReplyText(profile.profile, "pix")), location: Boolean(quickReplyText(profile.profile, "location")),
+      services: Boolean(quickReplyText(profile.profile, "services")), scheduling: Boolean(quickReplyText(profile.profile, "scheduling")),
+    } : null,
     messages: message.array().parse(history.data).reverse().map(row => ({
       id: row.id, role: row.role, body: row.body, createdAt: row.created_at,
     })),
@@ -153,6 +164,29 @@ export async function changeSupport(id: string, input: unknown) {
     ? {...args, p_event_id: action.eventId, p_text: action.text} : args, z.boolean());
   if (!updated) throw new ApiError("conflict");
   return { updated };
+}
+
+export async function prepareSupportQuickReply(id: string, input: unknown): Promise<QuickReplyResult> {
+  if (!supportSimulationEnabled()) throw new ApiError("not_found");
+  const {client, organizationId, userId} = await organizationAccess(id, "write");
+  const {conversationId, revision, shortcut, draftLength} = parse(quickReplyInput, input);
+  const current = await client.from("support_threads").select("state,assignee_id,revision")
+    .eq("organization_id", organizationId).eq("id", conversationId).maybeSingle();
+  if (current.error) throw databaseFailure(current.error);
+  if (!current.data) throw new ApiError("not_found");
+  if (current.data.assignee_id !== userId) throw new ApiError("forbidden");
+  if (current.data.state !== "human" || current.data.revision !== revision) throw new ApiError("conflict");
+
+  const profile = await readBusinessProfile(client, organizationId);
+  if (!profile.shortcutsAvailable) return {status:"unavailable"};
+  const suggestion = quickReplyText(profile.profile, shortcut);
+  if (!suggestion) return {status:"missing"};
+  if (draftLength + (draftLength ? 2 : 0) + suggestion.length > supportReplyLimit) return {status:"too_long"};
+  const recorded = await rpc(client, "record_support_quick_reply", {
+    p_org: organizationId, p_conversation_id: conversationId, p_expected_revision: revision, p_shortcut: shortcut,
+  }, z.boolean());
+  if (!recorded) throw new ApiError("conflict");
+  return {status:"ready",text:suggestion};
 }
 
 export async function simulateSupportMessage(id: string, input: unknown) {

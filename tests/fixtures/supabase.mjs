@@ -109,6 +109,12 @@ const server = createServer(async (request, response) => {
     if (!organizationId) return send(response, 404);
     return send(response, 200, await supportFixture.audit(organizationId));
   }
+  if (supportFixture && pathname === "/test/support-quick-reply-audit" && method === "GET") {
+    const userId = accounts.get(searchParams.get("email"))?.user.id;
+    const organizationId = workspaces.get(userId)?.organizationId;
+    if (!organizationId) return send(response, 404);
+    return send(response, 200, await supportFixture.auditQuickReplies(organizationId));
+  }
   if (supportFixture && pathname === "/test/support-viewer" && method === "POST") {
     const { ownerEmail, viewerEmail } = await read(request);
     const owner = workspaces.get(accounts.get(ownerEmail)?.user.id);
@@ -217,12 +223,14 @@ const server = createServer(async (request, response) => {
       if (result?.confirmed) deliver(result, "recovery");
       return send(response, 200, {});
     }
-    if (supportFixture && /^\/rest\/v1\/(?:rpc\/)?support_/.test(pathname)) {
+    if (supportFixture && (/^\/rest\/v1\/(?:rpc\/)?support_/.test(pathname)
+      || pathname === "/rest/v1/rpc/record_support_quick_reply"
+      || pathname === "/rest/v1/organization_business_profiles")) {
       const serviceRole = request.headers.apikey === serviceKey && (!token || token === serviceKey);
       if (!account && !serviceRole) return send(response, 401, { code: "session_not_found" });
       try {
         const result = await supportFixture.rest(pathname.slice("/rest/v1/".length), method, searchParams,
-          method === "POST" ? await read(request) : null, account?.user.id, serviceRole);
+          ["POST", "PATCH"].includes(method) ? await read(request) : null, account?.user.id, serviceRole);
         if (!result) return send(response, 404, { code: "PGRST205" });
         const { payload } = result;
         if (method === "HEAD") {
@@ -297,12 +305,14 @@ const server = createServer(async (request, response) => {
       const org=input.organization_id??searchParams.get("organization_id")?.slice(3);
       if (org!==commercialOrg) return send(response,403,{code:"42501",message:"Forbidden"});
       const existing=businessProfiles.get(org);
-      if (method==="GET") return send(response,200,existing?[existing]:[]);
+      const columns=searchParams.get("select");
+      const project=row=>columns&&columns!=="*" ? Object.fromEntries(columns.split(",").map(key=>[key,row[key]])) : row;
+      if (method==="GET") return send(response,200,existing?[project(existing)]:[]);
       if (method==="PATCH"&&!existing) return send(response,200,[]);
       if (method==="POST"&&existing) return send(response,409,{code:"23505"});
-      const row={...input,organization_id:org};
+      const row={pix_key:"",location:"",scheduling:"",...existing,...input,organization_id:org};
       businessProfiles.set(org,row);
-      return send(response,method==="POST"?201:200,[row]);
+      return send(response,method==="POST"?201:200,[project(row)]);
     }
     const commercialContext = commercialContexts.get(commercialOrg);
     if (account.user.email.startsWith("essential-") && !commercialContext) {

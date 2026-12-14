@@ -2,9 +2,8 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { SupportInbox } from "../../src/features/operations/support-contract";
+import { supportTestProvider as provider, supportTestSite as site } from "../fixtures/support-origin";
 
-const provider = "http://127.0.0.1:3282";
-const site = "http://127.0.0.1:3283";
 const pix = "Pode me enviar a chave Pix para pagar?";
 const service = "Revisão de bicicleta — R$ 185";
 const path = (organization: string) => "/api/v1/organizations/" + organization + "/support";
@@ -105,7 +104,7 @@ test("Pix coloca lead quente na fila, deduplica alerta falho e mantém atendimen
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await draft.focus();
-    await page.keyboard.press("Tab");
+    for (let step = 0; step < 6; step++) await page.keyboard.press("Tab");
     await expect(send).toBeFocused();
     expect(await send.evaluate(element => element.matches(":focus-visible"))).toBeTruthy();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -198,4 +197,96 @@ test("encaminha pedidos de ajuda humana e confirmações de agenda em linguagem 
     await expect(detail.getByText(label, { exact: true })).toBeVisible();
     await expect(detail.getByText("A IA está pausada nesta conversa.")).toBeVisible();
   }
+});
+
+test("respostas rápidas consultam o perfil atual, preservam o rascunho e exigem envio explícito", async ({ page, request }, info) => {
+  const organization = await company(page, request, "Oficina Exemplo", "Lia Exemplo");
+  await saveProfile(page, organization.id);
+  const id = await simulate(page, organization.id, pix);
+  await openConversation(page, organization.id, id);
+  const shortcuts = page.getByRole("group", {name:"Respostas rápidas"});
+  const assume = page.getByRole("button", {name:"Assumir conversa"});
+  await expect(assume).toBeVisible();
+  await expect(shortcuts).toHaveCount(0);
+  const pending = await conversation(page, organization.id, id);
+  expect((await page.request.post(path(organization.id) + "/quick-reply", {
+    headers, data:{conversationId:id, revision:pending.revision, shortcut:"pix", draftLength:0},
+  })).status()).toBe(403);
+  await assume.click();
+
+  const editor = page.getByRole("textbox", {name:"Mensagem para o cliente"});
+  const pixShortcut = shortcuts.getByRole("button", {name:"Pix",exact:true});
+  const audit = async () => {
+    const response = await request.get(provider + "/test/support-quick-reply-audit", {params:{email:organization.email}});
+    expect(response.ok()).toBeTruthy();
+    return await response.json();
+  };
+  const before = await audit();
+  await pixShortcut.click();
+  await expect(page.getByText("Preencha Pix em Minha Empresa para usar este atalho.")).toBeVisible();
+  await expect(editor).toHaveValue("");
+  expect(await audit()).toEqual(before);
+
+  const settings = await page.context().newPage();
+  try {
+    await settings.goto("/app/settings/workspace?" + new URLSearchParams({organization:organization.id}));
+    const form = settings.getByRole("region", {name:"Dados do negócio"});
+    await form.getByLabel("Chave Pix").fill("chave inválida");
+    await form.getByLabel("Localização ou endereço").fill("Rua Exemplo, 321");
+    await form.getByLabel("Serviços e preços").fill("Revisão completa — R$ 290");
+    await form.getByLabel("Instruções ou link de agendamento").fill("https://agenda.oficina.example/");
+    await form.getByRole("button", {name:"Salvar dados da empresa"}).click();
+    await expect(form.getByRole("status")).toContainText("Confira o formato da chave Pix");
+    await expect(form.getByLabel("Localização ou endereço")).toHaveValue("Rua Exemplo, 321");
+    await form.getByLabel("Chave Pix").fill("pagamentos@oficina.example");
+    await form.getByRole("button", {name:"Salvar dados da empresa"}).click();
+    await expect(form.getByRole("status")).toContainText("Dados da empresa salvos.");
+  } finally {
+    await settings.close();
+  }
+
+  await editor.fill("x".repeat(2000));
+  await pixShortcut.click();
+  await expect(page.getByText(/ultrapassa o limite do rascunho/u)).toBeVisible();
+  await expect(editor).toHaveValue("x".repeat(2000));
+  expect(await audit()).toEqual(before);
+
+  const cases = [
+    ["Pix", "Chave Pix: pagamentos@oficina.example"],
+    ["Localização", "Localização: Rua Exemplo, 321"],
+    ["Serviços e preços", "Revisão completa — R$ 290"],
+    ["Agendamento", "Agendamento: https://agenda.oficina.example/"],
+  ] as const;
+  for (const [name, suggestion] of cases) {
+    await editor.fill("Olá!");
+    await shortcuts.getByRole("button", {name,exact:true}).click();
+    await expect(editor).toHaveValue("Olá!\n\n" + suggestion);
+    await expect(editor).toBeFocused();
+    expect((await audit()).messages).toBe(before.messages);
+  }
+  expect((await audit()).uses).toBe(4);
+
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({width, height:900});
+    await editor.focus();
+    await page.keyboard.press("Tab");
+    await expect(pixShortcut).toBeFocused();
+    expect(await pixShortcut.evaluate(element=>element.matches(":focus-visible"))).toBe(true);
+    const sizes = await shortcuts.getByRole("button").evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().height));
+    expect(sizes.every(height=>height>=44)).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    expect((await new AxeBuilder({page}).include(".support-quick-replies").analyze()).violations).toEqual([]);
+    await shortcuts.screenshot({path:info.outputPath(`atalhos-${width}.png`)});
+  }
+  await page.keyboard.press("Enter");
+  await expect(editor).toHaveValue(/pagamentos@oficina\.example/u);
+  expect((await audit()).uses).toBe(4);
+  expect((await audit()).messages).toBe(before.messages);
+  const edited = "Pode agendar pelo link https://agenda.oficina.example/. Se precisar, me avise.";
+  await editor.fill(edited);
+  await page.getByRole("button", {name:"Enviar mensagem simulada"}).click();
+  await expect(page.getByRole("list",{name:"Mensagens da conversa"}).getByText(edited,{exact:true})).toBeVisible();
+  expect(await audit()).toEqual({messages:before.messages+1,uses:4});
+  await page.getByRole("button", {name:"Devolver à IA"}).click();
+  await expect(shortcuts).toHaveCount(0);
 });

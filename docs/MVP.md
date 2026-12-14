@@ -1,5 +1,11 @@
 # Saints · MVP demonstrativo
 
+## Respostas rápidas no Atendimento
+
+- O teste de navegador salvou uma chave Pix fictícia, endereço, preço e link de agendamento em Minha Empresa. Uma conversa já aberta consultou os dados novos e inseriu cada atalho no rascunho, preservando o texto anterior. Sem envio confirmado, o banco manteve a mesma contagem de mensagens.
+- A validação cobriu um campo vazio, chave Pix inválida com preservação do formulário, limite do rascunho, envio explícito do texto revisado e desaparecimento dos atalhos ao devolver a conversa à IA. O PostgreSQL embarcado verificou permissões, isolamento entre duas organizações e deduplicação do uso.
+- Playwright e Axe verificaram teclado, foco, áreas de toque de 44 px, contraste e ausência de rolagem horizontal em 390, 768 e 1440 px. Passaram lint, tipagem, build, 30 testes unitários, 9 de banco, 28 de Python e 13 cenários de navegador, incluindo Atendimento, chat geral, simulador e navegação por plano. Foram usados navegador emulado, modelo e transporte de teste. [Arquitetura e medição](BACKEND_ARCHITECTURE.md#respostas-rápidas)
+
 ## Lead quente e transbordo humano
 
 - O Atendimento persistiu pedidos de Pix e confirmações de agendamento como intenção de compra. O teste no navegador encaminhou pedidos de ajuda humana com motivo próprio, inclusive após uma frase negativa sobre pagamento. Em todos esses casos, a fila registrou a mensagem do cliente e manteve a IA pausada.

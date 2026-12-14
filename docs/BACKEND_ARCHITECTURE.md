@@ -20,6 +20,14 @@ Para habilitar o ingresso de teste, configure `SAINTS_SUPPORT_SIMULATION=1` em N
 
 `pnpm test:support` exercita a interface, as RPCs da migration em PostgreSQL embarcado e o gateway local do FastAPI. O teste usa as portas 3282 a 3284, com modelo e autenticação simulados.
 
+### Respostas rápidas
+
+A migration `20261214180000_support_quick_replies.sql` adiciona chave Pix, localização e agendamento ao perfil comercial. O formulário e o servidor validam limites e formatos. As políticas existentes dão leitura a membros e edição a proprietários e administradores. Enquanto o ambiente tiver o esquema anterior, Minha Empresa mantém a edição dos campos existentes e sinaliza que os novos campos aguardam a atualização do banco. [Especificação das chaves Pix](https://www.bcb.gov.br/content/estabilidadefinanceira/pix/API-DICT.html)
+
+Ao selecionar um atalho, `POST /api/v1/organizations/{org}/support/quick-reply` valida a origem, a sessão, a organização, o responsável e a revisão da conversa. O servidor consulta de novo o perfil salvo e devolve o texto ao campo editável. A interface conserva o rascunho anterior e exige a confirmação pelo botão de envio existente. A entrega usa o transporte de Atendimento simulado.
+
+A RPC de uso revalida a atribuição no banco e grava a primeira seleção de cada tipo por episódio. O indicador divide o número de episódios assumidos com pelo menos um uso pelo total de episódios assumidos da organização no período. O registro guarda apenas os identificadores, o tipo e a data. A gravação da mensagem tem um fluxo próprio.
+
 ## Testar minha IA
 
 Em **Minha Empresa**, proprietários e administradores podem fazer perguntas de teste sobre o perfil comercial salvo. A conversa fica na memória da aba e é descartada ao limpar o painel ou trocar de organização. Cada pergunta é processada separadamente, com os dados persistidos no momento da consulta.

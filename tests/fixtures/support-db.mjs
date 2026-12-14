@@ -12,8 +12,11 @@ const rpc = new Map([
   ["support_assume", ["p_org", "p_conversation_id", "p_expected_revision"]],
   ["support_release", ["p_org", "p_conversation_id", "p_expected_revision"]],
   ["support_reply", ["p_org", "p_conversation_id", "p_expected_revision", "p_event_id", "p_text"]],
+  ["record_support_quick_reply", ["p_org", "p_conversation_id", "p_expected_revision", "p_shortcut"]],
 ]);
-const relations = new Set(["support_threads", "support_messages", "support_handoffs"]);
+const businessProfile = "organization_business_profiles";
+const relations = new Set(["support_threads", "support_messages", "support_handoffs", businessProfile]);
+const profileFields = new Set(["organization_id", "business_name", "hours", "services", "payment", "pix_key", "location", "scheduling"]);
 
 function identifier(input) {
   if (!/^[a-z_]\w*$/.test(input)) throw new Error("Identificador inválido no fixture");
@@ -69,7 +72,9 @@ export async function createSupportFixture() {
   for (const filename of [
     "20261128015738_personal_workspaces.sql",
     "20261128144510_organization_core.sql",
+    "20261212161853_organization_essential_plan.sql",
     "20261214120000_support_handoff.sql",
+    "20261214180000_support_quick_replies.sql",
   ]) {
     await db.exec(await readFile(new URL(filename, migrationDirectory), "utf8"));
   }
@@ -94,10 +99,19 @@ export async function createSupportFixture() {
       `, [organizationId]);
       return row;
     },
+    async auditQuickReplies(organizationId) {
+      const { rows: [row] } = await db.query(`
+        select
+          (select count(*)::int from support_messages where organization_id = $1) as messages,
+          (select count(*)::int from saints_private.support_quick_reply_uses where organization_id = $1) as uses
+      `, [organizationId]);
+      return row;
+    },
     async rest(path, method, params, body, userId, serviceRole) {
       const action = path.startsWith("rpc/") ? path.slice(4) : null;
       const columns = action && rpc.get(action);
-      if ((!columns || method !== "POST") && (!relations.has(path) || !["GET", "HEAD"].includes(method))) return null;
+      const writeProfile = path === businessProfile && ["PATCH", "POST"].includes(method);
+      if ((!columns || method !== "POST") && !writeProfile && (!relations.has(path) || !["GET", "HEAD"].includes(method))) return null;
       const payload = await db.transaction(async tx => {
         if (serviceRole) await tx.exec("set local role service_role");
         else if (userId) {
@@ -109,6 +123,29 @@ export async function createSupportFixture() {
           const placeholders = args.map((_, index) => "$" + (index + 1));
           const { rows: [row] } = await tx.query("select public." + identifier(action) + "(" + placeholders.join(", ") + ") as result", args);
           return row.result;
+        }
+        if (writeProfile) {
+          const fields = Object.keys(body);
+          if (!fields.length || fields.some(field => !profileFields.has(field))) {
+            throw new Error("Campos inválidos no fixture do perfil");
+          }
+          const values = fields.map(field => body[field]);
+          const placeholders = fields.map((_, index) => "$" + (index + 1));
+          if (method === "POST") {
+            return (await tx.query(
+              `insert into public.${businessProfile} (${fields.map(identifier).join(",")})
+                 values (${placeholders.join(",")}) returning organization_id`,
+              values,
+            )).rows;
+          }
+          const org = params.get("organization_id");
+          if (!org?.startsWith("eq.") || fields.includes("organization_id")) throw new Error("Perfil sem escopo no fixture");
+          const assignments = fields.map((field, index) => identifier(field) + "=" + placeholders[index]);
+          return (await tx.query(
+            `update public.${businessProfile} set ${assignments.join(",")}
+              where organization_id=$${values.length + 1} returning organization_id`,
+            [...values, org.slice(3)],
+          )).rows;
         }
         const query = selectSql(path, params);
         return (await tx.query(query.sql, query.values)).rows;

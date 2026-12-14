@@ -15,6 +15,6 @@ export async function POST(request: Request, {params}: Context) {
   return respond(async () => {
     checkOrigin(request);
     const {organizationId} = await params;
-    return changeSupport(organizationId, await readJson(request, 7200));
+    return changeSupport(organizationId, await readJson(request, 13000));
   });
 }

@@ -6,7 +6,9 @@ import { CookieControls } from "@/features/public/CookieControls";
 import { notFound } from "next/navigation";
 import { currentWorkspace } from "@/server/modules/organizations/experience";
 import { organizationAccess } from "@/server/modules/organizations/access";
-import { BusinessProfileForm, type BusinessProfile } from "./BusinessProfileForm";
+import { readBusinessProfile } from "@/server/modules/organizations/business-profile";
+import { BusinessProfileForm } from "./BusinessProfileForm";
+import { emptyBusinessProfile } from "./business-profile";
 import { AiSimulator } from "./AiSimulator";
 
 const settingsTitles:Record<string,string>={profile:"Perfil",workspace:"Seu espaço",security:"Segurança",privacy:"Privacidade",appearance:"Aparência"};
@@ -42,16 +44,14 @@ export async function Settings({demo,view,organization}:{demo:boolean;view?:stri
 async function BusinessSettings({workspace}:{workspace?:Awaited<ReturnType<typeof currentWorkspace>>}) {
  if (!workspace) return <section className="sa-card" aria-label="Dados do negócio"><p>Escolha uma empresa à qual você tem acesso.</p></section>;
  const {id,name,role}=workspace;
- const fallback:BusinessProfile={business_name:name,hours:"",services:"",payment:""};
- const result=await organizationAccess(id,"read").then(({client})=>
-   client.from("organization_business_profiles").select("business_name,hours,services,payment").eq("organization_id",id).maybeSingle()
- ).catch(()=>null);
- const available=Boolean(result&&!result.error);
+ const result=await organizationAccess(id,"read").then(({client})=>readBusinessProfile(client,id)).catch(()=>null);
+ const available=Boolean(result?.available);
  const editable=available&&(role==="owner"||role==="admin");
  return <div className={editable?"business-settings-grid":undefined}>
    <section className="sa-card" aria-label="Dados do negócio">
-     <BusinessProfileForm key={id} organization={id} profile={result?.data??fallback} available={available} editable={editable}/>
+     <BusinessProfileForm key={id} organization={id} profile={result?.profile??{...emptyBusinessProfile,business_name:name}}
+       available={available} editable={editable} shortcutsAvailable={Boolean(result?.shortcutsAvailable)}/>
    </section>
-   {editable&&<AiSimulator key={id} organization={id} configured={Boolean(result?.data)}/>}
+   {editable&&<AiSimulator key={id} organization={id} configured={Boolean(result?.profile)}/>}
  </div>;
 }
