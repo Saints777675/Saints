@@ -68,6 +68,12 @@ A leitura exige associação à organização. A gravação exige papel owner, a
 
 O atalho de cadastro seleciona um espaço editável e reutiliza um modelo existente, com preferência pelo segmento Serviços. Na ausência de modelos, usa o template de serviços e o nome inicial **Meus orçamentos**. A restrição de nome do banco resolve a concorrência. Ao receber conflito, o serviço relê e reutiliza o modelo já gravado. Nenhuma migration adicional é necessária para esse percurso.
 
+### Totais no Kanban
+
+O valor editado pela equipe usa `amount_cents`. A migration `20261214193000_commercial_deal_totals.sql` adiciona `amount_confirmed_cents` como o valor confirmado manualmente. Os registros existentes começam sem confirmação. Alterar o valor por outro fluxo, mover a negociação para fora de uma etapa fechada ou reabrir uma negociação ganha invalida a confirmação quando aplicável. Zero é um valor válido e pode ser confirmado.
+
+O comando `set_deal_amount` reutiliza a verificação de associação, a RLS e a gravação com revisão. A função invocadora `commercial_deal_totals` agrupa por etapa e desfecho e aplica os filtros da listagem antes da paginação. No quadro, o total estimado soma as negociações em orçamento e o total confirmado soma os fechamentos com confirmação manual. O indicador divide os fechamentos confirmados por todos os fechamentos dos filtros atuais. Essas informações servem ao acompanhamento comercial.
+
 ## Decisões arquiteturais
 
 | ADR | Decisão | Consequência |

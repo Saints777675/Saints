@@ -25,6 +25,14 @@
 .commercial-overview {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
 .commercial-board {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;max-width:100%;overflow:auto;padding:3px 3px 12px;overscroll-behavior-inline:contain}
 .commercial-board section {min-width:0;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--subtle)}
+.commercial-column-values p {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;margin:5px 0;color:var(--secondary);font-size:.875rem}
+.commercial-column-values strong,.commercial-deal-value dd {color:var(--primary);font-variant-numeric:tabular-nums}
+.commercial-value-coverage {margin:8px 0;color:var(--secondary);font-size:.875rem}
+.commercial-deal-value dl {margin:4px 0}
+.commercial-deal-value dd {margin:0}
+.commercial-deal-value form {margin-top:8px}
+.commercial-deal-value .field {min-width:0}
+.commercial-value-pending {margin:5px 0 8px;color:var(--primary);font-size:.875rem;font-weight:600}
 .commercial-table {max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
 .commercial-table table {width:100%;border-collapse:collapse}
 .commercial-table :is(th,td) {text-align:start;padding:10px;border-bottom:1px solid var(--border)}

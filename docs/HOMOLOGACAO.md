@@ -58,6 +58,10 @@ Na compilação local de produção, a landing abriu com 412, 810 e 1440 px sem 
 
 ## Verificação com um projeto Supabase de homologação
 
+Em 14 de dezembro de 2026, as migrations `20261214120000_support_handoff.sql` e `20261214180000_support_quick_replies.sql` foram aplicadas, nessa ordem, apenas no **Saints — Homologação**. O histórico ficou com 18 entradas e os dois identificadores originais do Git. As migrations de monitor de conexão, adoção do simulador e totais do Kanban não foram aplicadas nesse projeto.
+
+O catálogo confirmou as colunas `pix_key`, `location` e `scheduling`, com valor padrão vazio, e a RLS nas tabelas de Atendimento e no perfil comercial. Membros leem o próprio workspace. Proprietários e administradores editam o perfil. A tabela privada de uso dos atalhos está sem concessões de acesso direto às contas da aplicação. A RPC valida a organização e o responsável pela conversa. A conferência foi feita no banco, sem criar conversas de teste no ambiente hospedado.
+
 1. Use um projeto da Saints destinado à homologação. Configure sua origem em `SITE_URL` e o par de credenciais publicáveis do projeto.
 2. Configure confirmação por e-mail, provedor de envio, `Site URL` e os redirecionamentos exatos para `/auth/confirm` e `/auth/confirm?flow=recovery` na origem de homologação. Use destinatários de teste. O fluxo PKCE troca um código no mesmo navegador em que o pedido começou. Um template personalizado pode encaminhar `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` na confirmação e usar `type=recovery` na recuperação. [Templates de e-mail](https://supabase.com/docs/guides/auth/auth-email-templates) · [Fluxo PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow)
 3. Aplique as migrations em ordem cronológica no projeto de homologação. [Migrations](../supabase/migrations/)

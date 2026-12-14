@@ -24,6 +24,7 @@ const workspacePreferences = new Map();
 const notificationReads = new Map();
 const additionalSpaces = new Map();
 const commercialContexts = new Map();
+const kanbanOrganizations = new Set();
 const businessProfiles = new Map();
 const connectionStates = new Map();
 const simulatorAudits = new Map();
@@ -155,6 +156,27 @@ const server = createServer(async (request, response) => {
       commercial_document_templates:[],commercial_document_versions:[],commercial_activities:[],commercial_views:[],
     });
     return send(response,200,{org,company,person,archived,deal,dealWithArchivedContact,document});
+  }
+
+  if (pathname === "/test/seed-kanban" && method === "POST") {
+    const { email } = await read(request);
+    const org = workspaces.get(accounts.get(email)?.user.id)?.organizationId;
+    if (!org) return send(response,404);
+    const pipeline = randomUUID();
+    const configuration = {name:"Oficina",segment:"Serviços",goal:"Reparos",fields:["Canal"],
+      stages:["Novo","Orçamento","Agendado","Retornar"],entities:["Leads"],views:["Kanban"],tasks:[],metrics:[]};
+    configurations.set(pipeline,{id:pipeline,organization_id:org,configuration,revision:1,name:configuration.name});
+    const item = {organization_id:org,crm_id:pipeline,revision:1,stage:"Novo",outcome:"open",contact:"Cliente fictício",
+      contact_id:null,owner_id:null,amount_cents:null,amount_confirmed_cents:null,expected_close:null,next_contact:null,
+      next_action:"",loss_reason:"",notes:"",tags:[],custom_fields:{},favorite:false,archived_at:null,updated_at:new Date().toISOString()};
+    const deal={...item,id:randomUUID(),title:"Revisão principal"};
+    opportunities.set(deal.id,deal);
+    for (let i=1;i<=26;i++) {
+      const id=randomUUID();
+      opportunities.set(id,{...item,id,title:"Revisão adicional "+i,stage:"Orçamento",amount_cents:1000});
+    }
+    kanbanOrganizations.add(org);
+    return send(response,200,{org,deal:deal.id});
   }
 
   try {
@@ -315,7 +337,28 @@ const server = createServer(async (request, response) => {
       return send(response,method==="POST"?201:200,[project(row)]);
     }
     const commercialContext = commercialContexts.get(commercialOrg);
-    if (account.user.email.startsWith("essential-") && !commercialContext) {
+    const kanbanFixture=kanbanOrganizations.has(commercialOrg);
+    if (kanbanFixture && pathname==="/rest/v1/rpc/commercial_deal_totals" && method==="POST") {
+      const {org,funnel,selected_stage,status,owner,tag,favorites,archived,search_term}=await read(request);
+      const groups=new Map();
+      for (const item of opportunities.values()) {
+        if (org!==commercialOrg || item.organization_id!==org || (item.archived_at!==null)!==archived
+          || (funnel && item.crm_id!==funnel) || (selected_stage && item.stage!==selected_stage) || (status && item.outcome!==status)
+          || (owner && item.owner_id!==owner) || (tag&&!item.tags.includes(tag)) || (favorites&&!item.favorite)
+          || (search_term&&!item.title.toLowerCase().includes(search_term.toLowerCase()))) continue;
+        const key=item.stage+":"+item.outcome;
+        const group=groups.get(key)??{stage:item.stage,outcome:item.outcome,deals:0,amount_cents:0,confirmed_deals:0,confirmed_cents:0};
+        group.deals++;
+        group.amount_cents+=item.amount_cents??0;
+        if (item.amount_confirmed_cents!==null) {
+          group.confirmed_deals++;
+          group.confirmed_cents+=item.amount_confirmed_cents;
+        }
+        groups.set(key,group);
+      }
+      return send(response,200,[...groups.values()]);
+    }
+    if ((account.user.email.startsWith("essential-") || kanbanFixture) && !commercialContext) {
       if (pathname==="/rest/v1/rpc/commercial_members" && method==="POST") return send(response,200,[]);
       const emptyCommercial=/^\/rest\/v1\/commercial_(leads|documents|contacts|views|document_templates|score_settings)$/u.test(pathname);
       if ((emptyCommercial && ["GET","HEAD"].includes(method)) || (pathname==="/rest/v1/crm_opportunities" && method==="HEAD")) {
@@ -441,7 +484,15 @@ const server = createServer(async (request, response) => {
           if(operator==="gt")return item.next_contact>target;
           return operator==="eq"&&item.next_contact===target;
         }));
-      if(method==="GET")return send(response,200,items);
+      if(method==="GET") {
+        if (!kanbanFixture) return send(response,200,items);
+        const stage=searchParams.get("stage")?.slice(3);
+        const term=searchParams.get("title")?.slice(7,-1).toLowerCase();
+        const offset=Number(searchParams.get("offset")??0);
+        const limit=Number(searchParams.get("limit")??items.length);
+        return send(response,200,items.filter(item=>(!stage||item.stage===stage)
+          && (!term||item.title.toLowerCase().includes(term))).slice(offset,offset+limit));
+      }
       if(method==="PATCH"){
         const item=items.find(value=>searchParams.get("revision")==="eq."+value.revision);
         if(!item)return send(response,200,[]);

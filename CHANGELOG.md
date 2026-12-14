@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-14 · Totais no Kanban
+
+- Permite editar valores nos cards do Essencial e do Pro. Exibe o total estimado e o confirmado das colunas correspondentes, considerando os filtros em todas as páginas.
+- Mantém valores antigos como estimativas até confirmação manual. Sinaliza cards fechados pendentes e mostra a proporção de confirmações.
+
 ## 2026-12-14 · Respostas rápidas no Atendimento
 
 - Adiciona atalhos de Pix, localização, serviços e preços e agendamento em conversas assumidas. Cada atalho lê o perfil salvo e acrescenta texto ao rascunho para revisão.

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/controls";
 import { CommercialAssistantTools } from "@/features/assistant/CommercialAssistantTools";
 import { displayDate } from "@/features/crm/follow-ups";
 import type { Configuration } from "@/features/crm/templates";
-import { commercialUrl, dealColumns, leadStates, type CommercialCommand, type CommercialView, type ScoreWeights, type ViewSettings } from "./contracts";
+import { commercialUrl, dealColumns, leadStates, type CommercialCommand, type CommercialView, type DealAmountTotals, type ScoreWeights, type ViewSettings } from "./contracts";
 import { Contacts } from "./Contacts";
 import { Deals } from "./Deals";
 import { Leads } from "./Leads";
@@ -19,6 +19,7 @@ type Contact = Item & {company_id?:string|null;customer_at?:string|null};
 type Activity = {id:string;kind:string;detail:string;created_at:string;actor_id:string|null;opportunity_id:string|null;lead_id:string|null;contact_id:string|null};
 export type CommercialData = {
   rows:unknown[]; more:boolean; pipelines:(Item&{configuration:Configuration;revision:number})[];
+  dealTotals?:DealAmountTotals|null;
   contacts:Contact[]; companies:(Item&{website:string})[]; members:{id:string;label:string}[]; templates:{id:string;name:string;kind:"proposal"|"quote"|"report"|"contract"|"document";scope:string;items:string;terms:string}[];
   views:(Item&{settings:ViewSettings})[]; weights:ScoreWeights; deals:Negotiation[]; entries:Activity[];
   relatedDeals:Negotiation[];relatedDocuments:Document[];relatedContacts:Contact[];offer?:Partial<import("./contracts").DocumentSnapshot>;today?:string;

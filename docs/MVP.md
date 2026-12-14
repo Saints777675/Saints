@@ -1,5 +1,11 @@
 # Saints · MVP demonstrativo
 
+## Totais no Kanban
+
+- No Essencial, o teste editou uma negociação para R$ 1.490,25, moveu o card por teclado para orçamento e por arraste para fechamento. O total confirmado ficou em zero enquanto a pendência estava aberta. Após confirmação manual, o total passou a R$ 1.490,25 e o indicador passou de 0 de 1 para 1 de 1.
+- No Pro, o teste verificou as colunas equivalentes e a mudança dos totais ao filtrar por título. A soma incluiu 26 negociações de orçamento, mesmo com a página limitada a 25 registros. O banco local verificou isolamento entre organizações, leitura por viewer, bloqueio da escrita por viewer, conflitos de revisão e invalidação da confirmação.
+- Lint, tipagem, build, 32 testes unitários, 10 verificações de banco e 7 cenários do Playwright passaram. A inspeção em 390, 768 e 1440 px cobriu foco, contraste, toque e rolagem. Foram usados dados fictícios e navegador emulado. A migration desta entrega aguarda aplicação autorizada no Supabase hospedado. [Arquitetura e cálculo](BACKEND_ARCHITECTURE.md#totais-no-kanban)
+
 ## Respostas rápidas no Atendimento
 
 - O teste de navegador salvou uma chave Pix fictícia, endereço, preço e link de agendamento em Minha Empresa. Uma conversa já aberta consultou os dados novos e inseriu cada atalho no rascunho, preservando o texto anterior. Sem envio confirmado, o banco manteve a mesma contagem de mensagens.
