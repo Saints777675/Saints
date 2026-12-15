@@ -37,19 +37,22 @@ for (const width of [390,1440]) {
     }
     const main=page.getByRole("main");
     await expect(main.getByRole("link",{name:"Atendimento",exact:true})).toHaveAttribute("href", /^\/app\/support\?organization=/);
-    for (const name of ["Leads/Pedidos hoje","Retornos pendentes","Propostas na semana"]) {
+    for (const name of ["Retornos de hoje e atrasados","Orçamentos em aberto"]) {
       await expect(main.getByRole("link",{name:new RegExp(name)})).toContainText("0");
     }
-    await main.getByRole("link",{name:/Retornos pendentes/}).click();
+    await main.getByRole("link",{name:/Retornos de hoje e atrasados/}).click();
     await expect(page).toHaveURL(/#agenda$/);
     await expect(main.getByRole("heading",{name:"Retornos de hoje"})).toBeVisible();
+    await main.getByRole("link",{name:/Orçamentos em aberto/}).click();
+    await expect(main.getByRole("heading",{name:"Orçamentos em aberto",exact:true})).toBeVisible();
     await main.getByRole("link",{name:"Novo lead",exact:true}).click();
     await expect(main.getByRole("heading",{name:"Leads",exact:true})).toBeVisible();
     await expect(page.getByRole("navigation",{name:"Caminho"})).toContainText("Leads");
     await expect(main.getByLabel("Nome do lead")).toBeVisible();
     await expect(main.getByText("Importar leads por CSV")).toHaveCount(0);
     await page.goBack();
-    await main.getByRole("link",{name:/Propostas na semana/}).click();
+    await page.goBack();
+    await main.getByRole("link",{name:/Salvar a primeira proposta revisada/}).click();
     await expect(main.getByRole("heading",{name:"Propostas",exact:true})).toBeVisible();
     if (width===390) await page.getByText("Menu do seu espaço",{exact:true}).filter({visible:true}).click();
     await nav.getByRole("link",{name:"Funil",exact:true}).click();

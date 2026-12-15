@@ -24,6 +24,9 @@ const workspacePreferences = new Map();
 const notificationReads = new Map();
 const additionalSpaces = new Map();
 const commercialContexts = new Map();
+const savedDocuments = new Map();
+const dashboardLeads = new Map();
+const dashboardFailures = new Set();
 const kanbanOrganizations = new Set();
 const businessProfiles = new Map();
 const connectionStates = new Map();
@@ -48,6 +51,15 @@ function session(account, expiresIn = 3600) {
 function send(response, status, payload) {
   response.writeHead(status, { "Content-Type": "application/json" });
   response.end(payload === undefined ? undefined : JSON.stringify(payload));
+}
+
+function sendRows(response,method,params,rows) {
+  const offset=Number(params.get("offset")??0);
+  const limit=Number(params.get("limit")??rows.length);
+  const subset=rows.slice(offset,offset+limit);
+  const range=subset.length ? offset+"-"+(offset+subset.length-1) : "*";
+  response.writeHead(200,{"Content-Type":"application/json","Content-Range":range+"/"+rows.length});
+  response.end(method==="HEAD"?undefined:JSON.stringify(subset));
 }
 
 async function read(request) {
@@ -126,6 +138,32 @@ const server = createServer(async (request, response) => {
       organization_id: owner.organizationId, role: "viewer", organizations: { name: owner.name, plan: "essential" },
     }]);
     return send(response, 204);
+  }
+  if (pathname==="/test/dashboard" && method==="POST") {
+    const {email,viewerEmail,opportunityId,date,failure}=await read(request);
+    const space=workspaces.get(accounts.get(email)?.user.id);
+    if (!space) return send(response,404);
+    const org=space.organizationId;
+    if (failure) dashboardFailures.add(org);
+    if (viewerEmail) {
+      const viewer=accounts.get(viewerEmail)?.user.id;
+      if (!viewer) return send(response,404);
+      additionalSpaces.set(viewer,[...(additionalSpaces.get(viewer)??[]),{
+        organization_id:org,role:"viewer",organizations:{name:space.name,plan:"essential"},
+      }]);
+    }
+    if (opportunityId) {
+      const deal=opportunities.get(opportunityId);
+      if (deal?.organization_id!==org) return send(response,404);
+      const lead=randomUUID();
+      const standalone=randomUUID();
+      dashboardLeads.set(org,[
+        {id:lead,name:"Lead convertido",next_contact:date},
+        {id:standalone,name:"Lead sem orçamento",next_contact:date},
+      ]);
+      opportunities.set(deal.id,{...deal,lead_id:lead});
+    }
+    return send(response,200,{org});
   }
   if (pathname === "/test/revoke-sessions" && method === "POST") {
     const { email } = await read(request);
@@ -306,6 +344,8 @@ const server = createServer(async (request, response) => {
       return send(response,200,memberships.filter(row=>!filter||filter==="eq."+row.organization_id));
     }
     const commercialOrg = workspaces.get(account.user.id)?.organizationId;
+    const scopedOrg=searchParams.get("organization_id")?.slice(3);
+    const canReadOrg=scopedOrg && (scopedOrg===commercialOrg || additionalSpaces.get(account.user.id)?.some(space=>space.organization_id===scopedOrg));
     if (pathname === "/rest/v1/rpc/record_ai_simulator_use" && method === "POST") {
       const { p_organization_id: organizationId } = await read(request);
       if (organizationId !== commercialOrg) return send(response, 403, { code: "42501", message: "Forbidden" });
@@ -338,6 +378,33 @@ const server = createServer(async (request, response) => {
     }
     const commercialContext = commercialContexts.get(commercialOrg);
     const kanbanFixture=kanbanOrganizations.has(commercialOrg);
+    if (pathname==="/rest/v1/commercial_leads" && searchParams.has("converted") && method==="GET") {
+      if (canReadOrg&&dashboardFailures.has(scopedOrg)) return send(response,503,{code:"57014"});
+      const date=searchParams.get("next_contact")?.slice(4);
+      const rows=canReadOrg?(dashboardLeads.get(scopedOrg)??[]).filter(lead=>lead.next_contact<=date &&
+        ![...opportunities.values()].some(item=>item.organization_id===scopedOrg&&item.lead_id===lead.id)):[];
+      return sendRows(response,method,searchParams,rows);
+    }
+    if (pathname==="/rest/v1/rpc/save_commercial_document" && method==="POST") {
+      const {org,deal,document_kind,content}=await read(request);
+      if (org!==commercialOrg || (deal && opportunities.get(deal)?.organization_id!==org)) return send(response,403,{code:"42501"});
+      if (["proposal","quote"].includes(document_kind) && !["scope","items","terms","expires_on"].every(key=>content?.[key]?.trim())) {
+        return send(response,400,{code:"23514"});
+      }
+      const id=randomUUID();
+      savedDocuments.set(id,{id,title:content.title,kind:document_kind,organization_id:org,opportunity_id:deal,
+        contact_id:null,current_version:1,approved_version:null,version:1,snapshot:content,created_at:new Date().toISOString()});
+      return send(response,200,id);
+    }
+    if (!commercialContext && method==="GET" && /\/rest\/v1\/commercial_document(s|_versions)$/u.test(pathname)) {
+      const docId=(searchParams.get("document_id")??searchParams.get("id"))?.slice(3);
+      let docs=canReadOrg?[...savedDocuments.values()].filter(doc=>doc.organization_id===scopedOrg&&(!docId||doc.id===docId)):[];
+      if (searchParams.has("commercial_documents.kind")) {
+        docs=docs.filter(doc=>["proposal","quote"].includes(doc.kind)&&["scope","items","terms","expires_on"].every(key=>doc.snapshot[key]?.trim()));
+      }
+      const rows=pathname.endsWith("_versions") ? docs.map(doc=>({...doc,document_id:doc.id})) : docs;
+      return sendRows(response,method,searchParams,rows);
+    }
     if (kanbanFixture && pathname==="/rest/v1/rpc/commercial_deal_totals" && method==="POST") {
       const {org,funnel,selected_stage,status,owner,tag,favorites,archived,search_term}=await read(request);
       const groups=new Map();
@@ -358,10 +425,10 @@ const server = createServer(async (request, response) => {
       }
       return send(response,200,[...groups.values()]);
     }
-    if ((account.user.email.startsWith("essential-") || kanbanFixture) && !commercialContext) {
+    if ((account.user.email.startsWith("essential-") || kanbanFixture || account.user.email.includes("-day1-")) && !commercialContext) {
       if (pathname==="/rest/v1/rpc/commercial_members" && method==="POST") return send(response,200,[]);
       const emptyCommercial=/^\/rest\/v1\/commercial_(leads|documents|contacts|views|document_templates|score_settings)$/u.test(pathname);
-      if ((emptyCommercial && ["GET","HEAD"].includes(method)) || (pathname==="/rest/v1/crm_opportunities" && method==="HEAD")) {
+      if (emptyCommercial && ["GET","HEAD"].includes(method)) {
         const isOwn=searchParams.get("organization_id")==="eq."+commercialOrg;
         if (!isOwn) return send(response,200,[]);
         response.writeHead(200,{"Content-Type":"application/json","Content-Range":"*/0"});
@@ -461,21 +528,26 @@ const server = createServer(async (request, response) => {
         if(!organization || values.organization_id!==organization || model?.organization_id!==organization) return send(response,403,{code:"42501"});
         if(!model.configuration.stages.includes(values.stage))return send(response,400,{code:"23514"});
         if(values.creation_request&&[...opportunities.values()].some(item=>item.organization_id===organization&&item.crm_id===values.crm_id&&item.creation_request===values.creation_request))return send(response,409,{code:"23505"});
-        const item={...values,id:randomUUID(),revision:1,outcome:"open"};
+        const item={contact_id:null,amount_cents:null,owner_id:null,expected_close:null,next_action:"",loss_reason:"",
+          notes:"",tags:[],custom_fields:{},favorite:false,archived_at:null,lead_id:null,updated_at:new Date().toISOString(),
+          ...values,id:randomUUID(),revision:1,outcome:"open"};
         opportunities.set(item.id,item);
         return send(response,201,item);
       }
-      if(!organization||searchParams.get("organization_id")!=="eq."+organization)return send(response,200,[]);
+      if (!canReadOrg) return sendRows(response,method,searchParams,[]);
       const crm=searchParams.get("crm_id");
       const id=searchParams.get("id");
       const creation=searchParams.get("creation_request");
       const dates=searchParams.getAll("next_contact");
       const outcome=searchParams.get("outcome");
-      const items=[...opportunities.values()].filter(item=>item.organization_id===organization&&
+      const archive=searchParams.get("archived_at");
+      const items=[...opportunities.values()].filter(item=>item.organization_id===scopedOrg&&
         (!outcome||outcome==="eq."+item.outcome)&&
+        (archive!=="is.null"||!item.archived_at)&&(archive!=="not.is.null"||Boolean(item.archived_at))&&
         (!crm||crm==="eq."+item.crm_id)&&(!id||id==="eq."+item.id)&&(!creation||creation==="eq."+item.creation_request)&&
         dates.every(date=>{
           if(date==="is.null")return item.next_contact===null;
+          if(date==="not.is.null")return item.next_contact!=null;
           if(!item.next_contact)return false;
           const [operator,...value]=date.split(".");
           const target=value.join(".");
@@ -485,7 +557,7 @@ const server = createServer(async (request, response) => {
           return operator==="eq"&&item.next_contact===target;
         }));
       if(method==="GET") {
-        if (!kanbanFixture) return send(response,200,items);
+        if (!kanbanFixture) return sendRows(response,method,searchParams,items);
         const stage=searchParams.get("stage")?.slice(3);
         const term=searchParams.get("title")?.slice(7,-1).toLowerCase();
         const offset=Number(searchParams.get("offset")??0);
@@ -493,7 +565,9 @@ const server = createServer(async (request, response) => {
         return send(response,200,items.filter(item=>(!stage||item.stage===stage)
           && (!term||item.title.toLowerCase().includes(term))).slice(offset,offset+limit));
       }
+      if (method==="HEAD") return sendRows(response,method,searchParams,items);
       if(method==="PATCH"){
+        if (organization!==scopedOrg) return send(response,403,{code:"42501"});
         const item=items.find(value=>searchParams.get("revision")==="eq."+value.revision);
         if(!item)return send(response,200,[]);
         const values=await read(request);

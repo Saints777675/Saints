@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-15 · Painel Hoje e primeiros passos
+
+- Mostra os retornos de hoje e atrasados, os orçamentos em aberto e a ação de registrar um orçamento no Essencial e no Pro.
+- Acompanha a criação do primeiro orçamento, o agendamento do retorno e a primeira proposta revisada com base nos registros salvos no workspace.
+- Remove duas cópias idênticas da documentação arquivada. As referências principais permanecem disponíveis.
+
 ## 2026-12-14 · Totais no Kanban
 
 - Permite editar valores nos cards do Essencial e do Pro. Exibe o total estimado e o confirmado das colunas correspondentes, considerando os filtros em todas as páginas.

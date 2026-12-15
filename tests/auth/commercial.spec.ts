@@ -40,7 +40,7 @@ test("agência cadastra lead, move negociação por teclado e aprova proposta no
   const memberships = await spaces.json() as {data:{id:string;role:string}[]};
   const organization = memberships.data.find(item=>item.role==="owner")!.id;
   const commands:CommercialCommand[] = [];
-  const pipelines = [{id:pipelineId,name:"Vendas de sites",configuration:{...initial,stages:["Novo lead","Qualificação","Fechado"]},revision:1}];
+  const pipelines = [{id:pipelineId,name:"Vendas de sites",configuration:{...initial,stages:["Novo lead","Vistoria técnica","Fechado"]},revision:1}];
   let lead:Extract<CommercialCommand,{action:"save_lead"}>["lead"]|undefined;
   let deal = false;
   let stage = "Novo lead";
@@ -119,11 +119,11 @@ test("agência cadastra lead, move negociação por teclado e aprova proposta no
   await page.getByRole("combobox", { name: "Ação", exact: true }).selectOption("restore");
   await expect(bulkConfirmation).not.toBeChecked();
 
-  const selector = page.getByLabel(`Etapa de ${leadName}`);
+  const selector = page.getByLabel(`Etapa da negociação ${leadName}`);
   await expect(selector).toHaveValue("Novo lead");
   await selector.focus();
   await selector.press("ArrowDown");
-  await expect(selector).toHaveValue("Qualificação");
+  await expect(selector).toHaveValue("Vistoria técnica");
   await expect(page.getByText("Etapa atualizada.")).toBeVisible();
   await page.getByRole("link",{name:leadName,exact:true}).click();
 
@@ -165,7 +165,7 @@ test("agência cadastra lead, move negociação por teclado e aprova proposta no
   expect(commands).toMatchObject([
     {action:"save_lead",lead:{name:leadName,email:"beatriz@floricultura.example"}},
     {action:"convert_lead",id:leadId,funnel:pipelineId,stage:"Novo lead"},
-    {action:"move_deal",id:dealId,revision:1,stage:"Qualificação"},
+    {action:"move_deal",id:dealId,revision:1,stage:"Vistoria técnica"},
     {action:"save_document",deal:dealId,kind:"proposal",content:{title:documentTitle,amount_cents:149000}},
     {action:"approve_document",document:documentId,expected:1},
   ]);

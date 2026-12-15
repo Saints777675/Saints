@@ -1,5 +1,13 @@
 # Saints · MVP demonstrativo
 
+## Dia 1 · Painel Hoje e primeiros passos
+
+- O Essencial e o Pro compartilham o resumo do workspace ativo. Retornos vencidos ou de hoje usam o fuso da empresa. O orçamento assume a contagem do lead convertido. A lista de orçamentos em aberto exclui arquivados.
+- O checklist lê oportunidades e versões gravadas no banco. Uma proposta ou orçamento conta após salvar uma versão comercial completa, com escopo, itens, condições e validade. A primeira versão pode concluir o passo. A prévia do editor e a aprovação do cliente são eventos distintos.
+- A seção recolhe quando os três passos estão completos. O servidor recalcula o progresso em cada sessão. Perfis de consulta veem o progresso e os destinos de leitura.
+- Mudanças em Hoje, agenda e primeiros passos, links e rótulos dos módulos de CRM e comercial, com cobertura nas suítes de autenticação e workspace. Passaram `pnpm lint`, `pnpm build`, `pnpm typecheck`, 32 testes de `pnpm test:unit` e 10 verificações de `pnpm test:db`.
+- Os 21 cenários de autenticação e vendas tiveram resultado aprovado entre a rodada inicial e a reexecução das regressões. Passaram seis cenários de `workspace.spec.ts` no Chromium. O percurso verificou foco, contraste e áreas de toque em 390, 768 e 1440 px, com navegador emulado e dados fictícios. A homologação do fluxo em ambiente hospedado segue pendente.
+
 ## Totais no Kanban
 
 - No Essencial, o teste editou uma negociação para R$ 1.490,25, moveu o card por teclado para orçamento e por arraste para fechamento. O total confirmado ficou em zero enquanto a pendência estava aberta. Após confirmação manual, o total passou a R$ 1.490,25 e o indicador passou de 0 de 1 para 1 de 1.

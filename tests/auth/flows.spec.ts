@@ -47,6 +47,123 @@ async function login(page: Page, email: string, password: string, remember = fal
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
 }
 
+test("Hoje guia do primeiro orçamento à proposta revisada com progresso por organização",async({page,browser,request,baseURL},info)=>{
+  test.setTimeout(100_000);
+  const owner="essential-day1-owner@saints.example";
+  const viewer="essential-day1-viewer@saints.example";
+  const title="Reparo de exemplo";
+  const day=workspaceDate();
+  const fixture="http://127.0.0.1:3182/test/dashboard";
+  await page.setViewportSize({width:390,height:844});
+  await register(page,owner,"PF","Lia Exemplo");
+  await page.goto(await link(request,owner,"signup"));
+  await createWorkspace(page,"Oficina Exemplo");
+  const scope=await request.post(fixture,{data:{email:owner}});
+  expect(scope.ok()).toBeTruthy();
+  const {org}=await scope.json();
+  const todayPath="/app?"+new URLSearchParams({organization:org});
+  const steps=page.locator("details.workspace-first-steps");
+  const metric=page.getByRole("link",{name:/Retornos de hoje e atrasados/});
+  await expect(steps.getByRole("link",{name:/Pendente/})).toHaveCount(3);
+  await page.getByRole("button",{name:"Novo orçamento",exact:true}).click();
+  const form=page.getByRole("group",{name:"Novo pedido de orçamento"});
+  await form.getByLabel("Serviço solicitado").fill(title);
+  await form.getByLabel("Contato do orçamento").fill("Lia Fictícia");
+  await form.getByLabel("Etapa da negociação").selectOption("Em conversa");
+  await form.getByRole("button",{name:"Salvar orçamento"}).click();
+  const saved=page.getByRole("link",{name:"Abrir orçamento"});
+  await expect(saved).toBeVisible();
+  const opportunityId=new URL(await saved.getAttribute("href")??"",baseURL).searchParams.get("opportunity");
+
+  await page.goto(todayPath);
+  await expect(steps.getByRole("link",{name:"Criar um orçamento. Concluído"})).toBeVisible();
+  await expect(steps.getByRole("link",{name:/Pendente/})).toHaveCount(2);
+  await page.getByRole("link",{name:/Orçamentos em aberto/}).click();
+  await expect(page).toHaveURL(/status=open/u);
+  await expect(page.getByRole("heading",{name:"Orçamentos em aberto",exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:title})).toBeVisible();
+  await page.goto(todayPath);
+  await steps.getByRole("link",{name:"Agendar o próximo retorno. Pendente"}).click();
+  const order=page.getByRole("article").filter({has:page.getByRole("heading",{name:title})});
+  await expect(order.getByText(/Em conversa/u).first()).toBeVisible();
+  await order.getByRole("button",{name:"Reagendar",exact:true}).click();
+  await order.getByLabel("Nova data do retorno").fill(day);
+  await order.getByRole("button",{name:"Confirmar nova data"}).click();
+  await expect(order.getByText("Histórico e próximo retorno atualizados.")).toBeVisible();
+
+  const seeded=await request.post(fixture,{data:{email:owner,opportunityId,date:day}});
+  expect(seeded.ok()).toBeTruthy();
+  await page.goto(todayPath);
+  await expect(steps.getByRole("link",{name:"Agendar o próximo retorno. Concluído"})).toBeVisible();
+  await expect(metric).toHaveText(/Retornos de hoje e atrasados\s*2/u);
+  await metric.click();
+  expect(new URL(page.url()).searchParams.get("organization")).toBe(org);
+  await expect(page.getByRole("link",{name:"Lead sem orçamento",exact:true})).toHaveAttribute("href",/\/app\/sales\/leads\?/u);
+  await expect(page.getByRole("link",{name:"Lead convertido",exact:true})).toHaveCount(0);
+  await page.getByRole("link",{name:/Salvar a primeira proposta revisada/}).click();
+  await expect(page.getByRole("combobox",{name:"Negociação",exact:true})).toHaveValue(opportunityId??"");
+  await page.getByLabel("Título",{exact:true}).fill("Proposta de reparo");
+  await page.getByLabel("Escopo",{exact:true}).fill("Reparar o equipamento.");
+  await page.getByLabel("Itens",{exact:true}).fill("Inspeção e serviço.");
+  await page.getByLabel("Condições",{exact:true}).fill("Pagamento após conclusão.");
+  await page.getByLabel("Validade",{exact:true}).fill(addCalendarDays(day,10));
+  await page.getByLabel("Valor em reais",{exact:true}).fill("185,00");
+  await page.getByRole("button",{name:"Revisar documento"}).click();
+  const preview=page.getByRole("region",{name:"Prévia do documento"});
+  await expect(preview).toBeVisible();
+  const look=await page.context().newPage();
+  try {
+    await look.goto(todayPath);
+    await expect(look.getByRole("link",{name:"Salvar a primeira proposta revisada. Pendente"})).toBeVisible();
+  } finally {await look.close();}
+  await preview.getByRole("button",{name:"Salvar documento",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Proposta de reparo",exact:true})).toBeVisible();
+
+  await page.goto(todayPath);
+  await expect(steps).not.toHaveAttribute("open","");
+  const summary=steps.getByText("Primeiros passos concluídos",{exact:true});
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(steps.getByRole("link",{name:/Concluído/})).toHaveCount(3);
+  await expect(steps.getByRole("link",{name:"Salvar a primeira proposta revisada. Concluído"})).toHaveAttribute("href",/\/app\/sales\/proposals\?.*id=/u);
+  for (const width of [390,768,1440]) {
+    await page.setViewportSize({width,height:850});
+    await summary.focus();
+    await page.keyboard.press("Tab");
+    const first=steps.getByRole("link",{name:"Criar um orçamento. Concluído"});
+    await expect(first).toBeFocused();
+    expect(await first.evaluate(node=>node.matches(":focus-visible")&&node.getBoundingClientRect().height>=44)).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    expect((await new AxeBuilder({page}).include("#workspace-content").analyze()).violations).toEqual([]);
+    await steps.screenshot({path:info.outputPath("primeiros-passos-"+width+".png")});
+  }
+
+  const next=await browser.newContext({baseURL});
+  try {
+    const returning=await next.newPage();
+    await login(returning,owner,pass);
+    await expect(returning).toHaveURL(/\/app(?:#primeiro-orcamento)?$/u);
+    await expect(returning.getByText("Primeiros passos concluídos",{exact:true})).toBeVisible();
+    await returning.getByRole("button",{name:"Sair da conta",exact:true}).click();
+    await expect(returning).toHaveURL(/\/login$/u);
+    await register(returning,viewer,"PF","Conta de consulta");
+    await returning.goto(await link(request,viewer,"signup"));
+    await createWorkspace(returning,"Empresa Separada");
+    const own=await request.post(fixture,{data:{email:viewer,failure:true}});
+    const second=await own.json();
+    const access=await request.post(fixture,{data:{email:owner,viewerEmail:viewer}});
+    expect(access.ok()).toBeTruthy();
+    await returning.goto("/app?"+new URLSearchParams({organization:second.org}));
+    await expect(returning.getByRole("link",{name:/Retornos de hoje e atrasados Indisponível/u})).toBeVisible();
+    await expect(returning.getByRole("link",{name:/Orçamentos em aberto 0/u})).toBeVisible();
+    await returning.goto(todayPath);
+    await expect(returning.getByRole("button",{name:"Novo orçamento",exact:true})).toHaveCount(0);
+    await expect(returning.getByRole("link",{name:/Orçamentos em aberto 1/u})).toBeVisible();
+    await returning.getByText("Primeiros passos concluídos",{exact:true}).click();
+    await expect(returning.getByRole("link",{name:"Ver propostas. Concluído"})).toBeVisible();
+  } finally {await next.close();}
+});
+
 test("Command, criação rápida, notificações e preferências respeitam o workspace ativo", async ({page,request,browser,baseURL},info)=>{
   test.setTimeout(90_000);
   const email="fundacao@saints.example";
@@ -71,7 +188,7 @@ test("Command, criação rápida, notificações e preferências respeitam o wor
   await expect(page).toHaveURL(/novo=1#novo-orcamento$/);
   const form=page.getByRole("group",{name:"Novo pedido de orçamento"});
   await form.getByLabel("Serviço solicitado").fill("Instalação elétrica");
-  await form.getByLabel("Cliente ou contato").fill("João Exemplo");
+  await form.getByLabel("Contato do orçamento").fill("João Exemplo");
   await form.getByRole("button",{name:"Salvar orçamento"}).click();
   await expect(page.getByText("Orçamento salvo no seu espaço.")).toBeVisible();
   await page.getByRole("button",{name:"Buscar no espaço"}).click();
@@ -273,7 +390,7 @@ test("cadastro PF/PJ, confirmação e sessões de workspaces independentes", asy
   await page.goto("/app/feedback");
   await page.getByRole("textbox",{ name: "Comentário", exact: true }).fill("Feedback fictício para o teste de integração.");
   await page.getByRole("button", { name: "Enviar feedback" }).click();
-  await expect(page.getByRole("status")).toHaveText("Feedback registrado no seu workspace.");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("Feedback registrado no seu workspace.");
 
   const other = await browser.newContext({ baseURL });
   try {
@@ -423,7 +540,7 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
   await page.getByLabel("Nome do CRM").fill("CRM de implementação");
   await page.getByRole("button", { name: "Gerar prévia" }).click();
   await page.getByRole("button", { name: "Confirmar CRM" }).click();
-  await expect(page.getByRole("status")).toHaveText(/Modelo salvo no seu espaço/);
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(/Modelo salvo no seu espaço/);
   const { data: { models: [model], hasMore } } = await (await page.request.get(endpoint)).json();
   expect(model.revision).toBe(1);
   expect(hasMore).toBe(false);
@@ -434,7 +551,7 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
   await expect(page.getByRole("heading", { name: model.name })).toBeVisible();
   await expect(page.getByRole("button",{name:"Nova oportunidade",exact:true})).toHaveCount(0);
   await page.getByLabel("Serviço solicitado", {exact:true}).fill("Orçamento de manutenção");
-  await page.getByLabel("Cliente ou contato", {exact:true}).fill("Rafa Exemplo");
+  await page.getByLabel("Contato do orçamento", {exact:true}).fill("Rafa Exemplo");
   await page.getByRole("button", {name:"Salvar orçamento"}).click();
   await expect(page.getByRole("heading", {name:"Orçamento de manutenção"})).toBeVisible();
   await page.goto("/app");
@@ -466,7 +583,7 @@ test("salva, abre, atualiza e exclui CRM no workspace autenticado", async ({ pag
   await page.getByText("Cadastrar orçamento",{exact:true}).click();
   const secondOrder=page.getByRole("group",{name:"Novo pedido de orçamento"});
   await secondOrder.getByLabel("Serviço solicitado").fill("Pedido de pintura");
-  await secondOrder.getByLabel("Cliente ou contato").fill("Cliente de exemplo");
+  await secondOrder.getByLabel("Contato do orçamento").fill("Cliente de exemplo");
   await secondOrder.getByRole("button",{name:"Salvar orçamento"}).click();
   await expect(page.getByRole("heading",{name:"Pedido de pintura"})).toBeVisible();
   await page.goto(assistantUrl!);
@@ -558,14 +675,14 @@ test("encaminha ao primeiro orçamento e sincroniza a agenda após reagendar", a
   const today=workspaceDate();
   const tomorrow=addCalendarDays(today,1);
   await form.getByLabel("Serviço solicitado").fill("   ");
-  await form.getByLabel("Cliente ou contato").fill("Beatriz Exemplo");
+  await form.getByLabel("Contato do orçamento").fill("Beatriz Exemplo");
   await form.getByLabel("Próximo retorno").fill(today);
   await form.getByRole("button",{name:"Salvar orçamento"}).click();
   await expect(page.getByText("Confira o serviço, o contato, a etapa e a data.")).toBeVisible();
-  await expect(form.getByLabel("Cliente ou contato")).toHaveValue("Beatriz Exemplo");
+  await expect(form.getByLabel("Contato do orçamento")).toHaveValue("Beatriz Exemplo");
   await expect(form.getByLabel("Próximo retorno")).toHaveValue(today);
   await form.getByLabel("Serviço solicitado").fill("Instalar ventilador");
-  await form.getByLabel("Etapa do pedido").selectOption("Em conversa");
+  await form.getByLabel("Etapa da negociação").selectOption("Em conversa");
   await form.getByRole("button",{name:"Salvar orçamento"}).click();
   await expect(page.getByText("Orçamento salvo no seu espaço.")).toBeVisible();
   await page.getByText("Cadastrar orçamento",{exact:true}).click();
@@ -585,7 +702,7 @@ test("encaminha ao primeiro orçamento e sincroniza a agenda após reagendar", a
     await agenda.getByRole("heading",{name:"Próximos 7 dias"}).locator("..").getByRole("link",{name:"Instalar ventilador"}).click();
     const edit=session.getByRole("group",{name:"Editar orçamento"});
     await expect(edit.getByLabel("Próximo retorno")).toHaveValue(tomorrow);
-    await edit.getByLabel("Etapa do pedido").selectOption("Proposta");
+    await edit.getByLabel("Etapa da negociação").selectOption("Proposta");
     await edit.getByRole("button",{name:"Salvar alterações",exact:true}).click();
     await expect(edit.getByLabel("Próximo retorno")).toHaveValue(tomorrow);
     await session.getByText("Histórico de retornos",{exact:true}).click();

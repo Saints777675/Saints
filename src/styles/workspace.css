@@ -138,6 +138,12 @@
 
 .essential-metric {color:inherit;text-decoration:none}
 .essential-metric:hover {border-color:var(--muted)}
+.workspace-metric-unavailable {display:block;margin-top:6px;font-weight:600}
+.workspace-budget-start h2 {font-size:1rem;margin:0 0 8px}
+.workspace-budget-start form p:empty {margin:0}
+.workspace-first-steps .sa-list li {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.workspace-first-steps .sa-list li>span {color:var(--secondary)}
+.workspace-first-steps :is(summary,.button),.workspace-budget-start .button {min-height:44px}
 .essential-business-footer {display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-3,12px)}
 .essential-business-footer button {background:transparent;border-color:transparent;text-decoration:underline;text-underline-offset:3px}
 .business-settings-grid {display:grid;align-items:start;gap:16px;margin-block:16px}

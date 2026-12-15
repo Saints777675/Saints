@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { checkOrigin, readJson, respond } from "@/server/core/api";
 import { commercialListing, executeCommercial } from "@/server/modules/crm/commercial";
 
@@ -8,7 +9,9 @@ export async function POST(request:NextRequest, context:Context) {
   const {organizationId}=await context.params;
   return respond(async()=>{
     checkOrigin(request);
-    return executeCommercial(organizationId,await readJson(request,225280));
+    const result=await executeCommercial(organizationId,await readJson(request,225280));
+    revalidatePath("/app");
+    return result;
   });
 }
 

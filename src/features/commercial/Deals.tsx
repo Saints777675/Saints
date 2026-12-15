@@ -131,7 +131,7 @@ function DealEditor({ organization, item, data, defaultFunnel, dispatch }: { org
       {data.members.map(member => <option key={member.id} value={member.id}>{member.label}</option>)}
     </select></label>
     <Field name="expected_close" label="Previsão de fechamento" type="date" min="1900-01-01" max="9999-12-31" help="" defaultValue={item?.expected_close ?? ""}/>
-    <Field name="next_contact" label="Data do próximo retorno" type="date" min="1900-01-01" max="9999-12-31" help="" defaultValue={item?.next_contact ?? ""}/>
+    <Field name="next_contact" label="Próximo retorno" type="date" min="1900-01-01" max="9999-12-31" help="" defaultValue={item?.next_contact ?? ""}/>
     <Field name="next_action" label="Próxima ação" help="" maxLength={140} defaultValue={item?.next_action}/>
     <details><summary>Tags, notas e campos do funil</summary>
       <Field name="tags" label="Tags" help="Separe por vírgula." maxLength={263} defaultValue={item?.tags.join(", ")}/>
@@ -366,7 +366,7 @@ export function Deals({ organization, data, record, writable, dispatch, settings
       return value ? [[value,group] as const] : [];
     }):stages.map(stage=>[stage,stage] as const);
     const missing=!options.some(([stage])=>stage===item.stage);
-    return writable && (!essential||item.outcome==="open") && <label>Etapa de {item.title}<select className="sa-input" value={item.stage} disabled={pending}
+    return writable && (!essential||item.outcome==="open") && <label>Etapa da negociação<select aria-label={"Etapa da negociação "+item.title} className="sa-input" value={item.stage} disabled={pending}
     onChange={event => move(item, event.target.value)}>
     {missing && <option value={item.stage}>{item.stage}</option>}
     {options.map(([stage,label]) => <option key={stage} value={stage}>{label}</option>)}

@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { Activity } from "lucide-react";
 import type {ReactNode} from "react";
-export function Overview({base,displayName,children,indicators,support}:{base:string;displayName?:string;children?:ReactNode;indicators?:readonly {label:string;value:number|null;href:string}[];support?:{href:string;alerts:number}}){
+export function Overview({base,displayName,children,indicators,primaryAction,support}:{base:string;displayName?:string;children?:ReactNode;indicators?:readonly {label:string;value:number|null;href:string}[];primaryAction?:ReactNode;support?:{href:string;alerts:number}}){
  return <><h1>{displayName?`Olá, ${displayName.split(" ")[0]}.`:"Visão geral"}</h1>
  <p>{base==="/demo"?"Acompanhe o trabalho da sua equipe e explore os módulos da Saints.":"Acompanhe seus pedidos de orçamento e veja com quem falar hoje."}</p>
- {indicators&&<div className="sa-grid sa-metrics" aria-label="Indicadores de hoje">
-  {indicators.map(({label,value,href})=><Link className="sa-card essential-metric" href={href} prefetch={false} key={label}><span>{label}</span><strong>{value??"—"}</strong>{value===null&&<span className="sr-only">Indicador indisponível</span>}</Link>)}
+ {indicators&&<div className="sa-grid sa-metrics" role="group" aria-label="Resumo de hoje">
+  {indicators.map(({label,value,href})=><Link className="sa-card essential-metric" href={href} prefetch={false} key={label}>
+    <span>{label}</span>{value===null?<span className="workspace-metric-unavailable">Indisponível</span>:<strong>{value}</strong>}
+  </Link>)}
+  {primaryAction}
  </div>}
  {support && <div className="sa-actions">
   <Link className="button secondary sa-compact-action" href={support.href} prefetch={false}>Atendimento

@@ -45,7 +45,7 @@ test("Essencial edita, move e confirma valores no Kanban paginado",async({page,r
   await expect(card.getByText(/R\$\s1\.490,25/u)).toBeVisible();
   await expect(edit).toBeFocused();
 
-  const position=card.getByRole("combobox",{name:"Etapa de "+title});
+  const position=card.getByRole("combobox",{name:"Etapa da negociação "+title});
   await position.focus();
   await position.press("ArrowDown");
   await expect(quote.getByText(title,{exact:true})).toBeVisible();
