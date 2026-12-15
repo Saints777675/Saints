@@ -8,7 +8,7 @@ import { workspacePath } from "@/features/workspace/command-catalog";
 import { ApiError } from "@/server/core/api";
 import { SavedModel } from "./SavedModel";
 import type { CrmPart } from "./saved-navigation";
-import { listOpportunities } from "@/server/modules/crm/opportunities";
+import { listBudgetProposals,listOpportunities } from "@/server/modules/crm/opportunities";
 import { OpportunityBoard } from "./OpportunityBoard";
 import { modelWorkflow,openOffer } from "@/server/modules/crm/workflow";
 import { BudgetStart } from "./BudgetStart";
@@ -41,8 +41,11 @@ export async function SavedCrm({organization,record,part,page,opportunity,start,
       board&&context.role!=="viewer"?workspaceExperience(context.id,new URLSearchParams()).then(()=>crypto.randomUUID()).catch(()=>undefined):undefined,
     ]);
     const contacts=opportunities?.map(item=>item.contact);
+    const proposals=board&&selected&&opportunities?.some(item=>item.id===selected)
+      ? await listBudgetProposals(context.id,selected).catch(()=>null)
+      : undefined;
     return <SavedModel organization={context} model={model} part={part} contacts={part==="contacts"?contacts:undefined}>
-      {opportunities===null?unavailable:board&&opportunities&&<OpportunityBoard organization={context.id} crm={record} stages={model.configuration.stages} items={opportunities.map(item=>({...item,request:crypto.randomUUID()}))} selected={selected} writable={context.role!=="viewer"} history={history??null} savedOffer={saved?.offer} timeZone={context.timeZone} start={start} creationRequest={creationRequest}/>}
+      {opportunities===null?unavailable:board&&opportunities&&<OpportunityBoard organization={context.id} crm={record} stages={model.configuration.stages} items={opportunities.map(item=>({...item,request:crypto.randomUUID()}))} selected={selected} writable={context.role!=="viewer"} history={history??null} savedOffer={saved?.offer} proposals={proposals} timeZone={context.timeZone} start={start} creationRequest={creationRequest}/>}
     </SavedModel>;
   }
   const current=crmPage.safeParse(page);

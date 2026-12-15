@@ -8,6 +8,7 @@ import { submitOpportunity } from "./opportunity-actions";
 import type { FollowUpEvent, Offer } from "@/server/modules/crm/workflow";
 import { FollowUpControls } from "./FollowUpControls";
 import { workspacePath } from "@/features/workspace/command-catalog";
+import { commercialUrl } from "@/features/commercial/contracts";
 
 const outcomes={open:"Aberta",won:"Ganha",lost:"Perdida"};
 const eventNames={complete:"Retorno concluído",reschedule:"Retorno reagendado",won:"Negociação ganha",lost:"Negociação perdida",reopen:"Negociação reaberta"};
@@ -21,7 +22,7 @@ function OpportunityFields({stages,item,pending,request}:{stages:string[];item?:
   return <fieldset disabled={pending} className="sa-form">
     <legend>{item?"Editar orçamento":"Novo pedido de orçamento"}</legend>
     {creationRequest&&<input type="hidden" name="creation_request" value={creationRequest}/>}
-    <Field name="title" label="Serviço solicitado" help="Ex.: instalar um ventilador." required maxLength={90} value={title} onChange={event=>setTitle(event.target.value)}/>
+    <Field name="title" label="Serviço solicitado" help="Ex.: Instalação de ventilador." required maxLength={90} value={title} onChange={event=>setTitle(event.target.value)}/>
     <Field name="contact" label="Contato do orçamento" help="Ex.: Beatriz Silva." required maxLength={90} value={contact} onChange={event=>setContact(event.target.value)}/>
     <label>Etapa da negociação<select name="stage" required value={stage} onChange={event=>setStage(event.target.value)}><option value="" disabled>Selecione uma etapa</option>{stages.map(option=><option key={option}>{option}</option>)}</select></label>
     <Field name="next_contact" label="Próximo retorno" help="Se deixar em branco, o pedido aparece em Sem data na agenda." type="date" min="1900-01-01" max="9999-12-31" value={next} onChange={event=>setNext(event.target.value)}/>
@@ -48,17 +49,19 @@ function OpportunityForm({organization,crm,stages,item,open,request}:{organizati
   </>;
 }
 
-export function OpportunityBoard({organization,crm,stages,items,writable,selected,history,savedOffer,timeZone,start,creationRequest}:{organization:string;crm:string;stages:string[];items:(Opportunity&{request:string})[];writable:boolean;selected?:string;history:(Omit<FollowUpEvent,"actor_id"|"actor_name">&{actor:string})[]|null;savedOffer?:Offer|null;timeZone:string;start?:boolean;creationRequest?:string}){
+export function OpportunityBoard({organization,crm,stages,items,writable,selected,history,savedOffer,proposals,timeZone,start,creationRequest}:{organization:string;crm:string;stages:string[];items:(Opportunity&{request:string})[];writable:boolean;selected?:string;history:(Omit<FollowUpEvent,"actor_id"|"actor_name">&{actor:string})[]|null;savedOffer?:Offer|null;proposals?:{id:string;title:string}[]|null;timeZone:string;start?:boolean;creationRequest?:string}){
   const heading = useId();
   const timestamp=new Intl.DateTimeFormat("pt-BR",{timeZone,dateStyle:"short",timeStyle:"short"});
   const price=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
   return <section className="sa-card" aria-labelledby={heading} id="oportunidades">
     <h2 id={heading}>Pedidos de orçamento</h2>
     {selected&&!items.some(item=>item.id===selected)&&<p>O pedido solicitado está indisponível neste modelo.</p>}
-    {items.length===0&&<p>Registre um pedido de orçamento para começar a acompanhar os retornos.</p>}
+    {items.length===0&&<p>Ainda não há orçamentos neste modelo. Ex.: Instalação de ventilador.</p>}
     {writable&&<OpportunityForm organization={organization} crm={crm} stages={stages} open={start||items.length===0} request={creationRequest}/>}
     {items.map(item=><article className="sa-deal" tabIndex={-1} id={"oportunidade-"+item.id} key={item.id}>
       <h3>{item.title}</h3><p>{item.contact} · {item.stage} · {outcomes[item.outcome]} · {displayDate(item.next_contact)}</p>
+      {writable&&<Link className="button sa-compact-action" prefetch={false}
+        href={commercialUrl(organization,"proposals",{new:true,deal:item.id})}>Preparar proposta</Link>}
       {writable&&<FollowUpControls org={organization} model={crm} id={item.id} revision={item.revision} request={item.request} closed={item.outcome!=="open"}/>}
       {writable&&<OpportunityForm organization={organization} crm={crm} stages={stages} item={item} open={item.id===selected}/>}
       <details><summary>Histórico de retornos</summary>
@@ -75,9 +78,13 @@ export function OpportunityBoard({organization,crm,stages,items,writable,selecte
         {item.id!==selected&&<Link prefetch={false} href={`/app/crm/${crm}?organization=${organization}&opportunity=${item.id}#oferta-${item.id}`}>Consultar proposta</Link>}
       </div>
       {item.id===selected&&<section className="sa-card" tabIndex={-1} id={"oferta-"+item.id}><h4>Proposta do orçamento</h4>
+        {proposals===null&&<p>As propostas salvas estão temporariamente indisponíveis.</p>}
+        {Boolean(proposals?.length)&&<ul className="sa-list">{proposals?.map(proposal=><li key={proposal.id}>
+          <Link prefetch={false} href={commercialUrl(organization,"proposals",{id:proposal.id})}>{proposal.title}</Link>
+        </li>)}</ul>}
         {savedOffer?<><strong>{savedOffer.title}</strong><p className="sa-pre">{savedOffer.scope}</p><p className="sa-pre">{savedOffer.items}</p>
           <p>{price.format(savedOffer.amount_cents/100)} · Válida até {displayDate(savedOffer.expires_on)}</p><p className="sa-pre">{savedOffer.terms}</p></>
-          :<p>{savedOffer===null?"Ainda não há uma proposta para este pedido.":"A proposta está indisponível neste momento."}</p>}
+          :!proposals?.length&&proposals!==null&&<p>{savedOffer===null?"Ainda não há uma proposta para este pedido.":"A proposta está indisponível neste momento."}</p>}
       </section>}
     </article>)}
   </section>;

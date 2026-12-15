@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button, Checkbox, Field } from "@/components/ui/controls";
 import { configuration, initial, type Configuration } from "@/features/crm/templates";
 import { displayDate } from "@/features/crm/follow-ups";
+import { BudgetStart } from "@/features/crm/BudgetStart";
 import { z } from "@/lib/validation.mjs";
 import { dealAmountInput, formatDealAmount, parseDealAmount } from "./deal-money";
 import { essentialStage, essentialStages } from "./essential-stages";
@@ -15,7 +16,8 @@ type Choice = { id: string; name: string };
 type DealData = { rows: unknown[]; dealTotals?:DealAmountTotals|null; pipelines: Pipeline[]; contacts: Choice[]; members: { id: string; label: string }[]; views: { id: string; name: string; settings: unknown }[] };
 type Dispatch = (payload: CommercialCommand) => Promise<unknown>;
 type Save = (payload: CommercialCommand, success: string) => Promise<boolean>;
-type Props = { essential:boolean; organization: string; data: DealData; record?: string; writable: boolean; dispatch: Dispatch; settings: ViewSettings; onSettings: (settings: ViewSettings) => void };
+type Props = { essential:boolean; organization: string; data: DealData; record?: string; writable: boolean; dispatch: Dispatch;
+  settings: ViewSettings; onSettings: (settings: ViewSettings) => void; filtered:boolean; onClearFilters:()=>void; page:number; openOnly?:boolean };
 
 const outcomeText = { open: "Aberta", won: "Ganha", lost: "Perdida" };
 const followAction = { complete: "Concluir retorno", reschedule: "Reagendar retorno", won: "Marcar como ganha", lost: "Marcar como perdida", reopen: "Reabrir negociação" } as const;
@@ -273,14 +275,22 @@ function DealValue({item,editable,available,pending,save}:{
   </div>;
 }
 
-export function Deals({ organization, data, record, writable, dispatch, settings, onSettings, essential }: Props) {
+export function Deals({ organization, data, record, writable, dispatch, settings, onSettings, essential, filtered, onClearFilters, page, openOnly }: Props) {
   const heading = useId();
+  const dealHeading=useRef<HTMLHeadingElement>(null);
+  const movedControl=useRef<string>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmationRevision, resetConfirmation] = useState(0);
   const [dragging, setDragging] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
+  useEffect(()=>{
+    if (!movedControl.current) return;
+    const control=document.getElementById(movedControl.current) ?? dealHeading.current;
+    if (document.activeElement===document.body) control?.focus();
+    movedControl.current=null;
+  },[data]);
   const items = data.rows.flatMap(value => { const result = dealRow.safeParse(value); return result.success ? [result.data] : []; });
   const current = record ? items.find(item => item.id === record) : undefined;
   const selected = items.filter(item => selectedIds.includes(item.id));
@@ -332,7 +342,8 @@ export function Deals({ organization, data, record, writable, dispatch, settings
   function cell(item: DealRow, column: Column) {
     if (column === "owner_id") return memberLabel(item.owner_id);
     if (column === "amount_cents") return item.amount_cents === null ? "—" : formatDealAmount(item.amount_cents);
-    if (column === "expected_close" || column === "next_contact") return item[column] ? displayDate(item[column]) : "—";
+    if (column === "next_contact") return item.next_contact ? displayDate(item.next_contact) : "Sem data";
+    if (column === "expected_close") return item.expected_close ? displayDate(item.expected_close) : "—";
     if (column === "outcome") return outcomeText[item.outcome];
     return item.contact || "—";
   }
@@ -350,9 +361,10 @@ export function Deals({ organization, data, record, writable, dispatch, settings
     finally { setPending(false); }
   }
 
-  function move(item: DealRow, stage: string) {
-    if (!writable || item.stage === stage || !modelFor(item)?.configuration.stages.includes(stage)) return;
-    void save({ action: "move_deal", id: item.id, revision: item.revision, stage }, "Etapa atualizada.");
+  async function move(item: DealRow, stage: string, control?:HTMLSelectElement) {
+    if (pending || !writable || item.stage === stage || !modelFor(item)?.configuration.stages.includes(stage)) return;
+    if (control && document.activeElement===control) movedControl.current=control.id;
+    if (!await save({ action: "move_deal", id: item.id, revision: item.revision, stage }, "Etapa atualizada.")) movedControl.current=null;
   }
 
   const selection = (item: DealRow) => <Checkbox checked={selectedIds.includes(item.id)} disabled={pending}
@@ -366,8 +378,10 @@ export function Deals({ organization, data, record, writable, dispatch, settings
       return value ? [[value,group] as const] : [];
     }):stages.map(stage=>[stage,stage] as const);
     const missing=!options.some(([stage])=>stage===item.stage);
-    return writable && (!essential||item.outcome==="open") && <label>Etapa da negociação<select aria-label={"Etapa da negociação "+item.title} className="sa-input" value={item.stage} disabled={pending}
-    onChange={event => move(item, event.target.value)}>
+    return writable && !item.archived_at && (!essential||item.outcome==="open") && <label>Etapa<select
+      id={`deal-stage-${item.id}`} aria-label={"Etapa de "+item.title} className="sa-input commercial-stage-control"
+      value={item.stage} aria-disabled={pending || undefined}
+      onChange={event => void move(item, event.target.value, event.currentTarget)}>
     {missing && <option value={item.stage}>{item.stage}</option>}
     {options.map(([stage,label]) => <option key={stage} value={stage}>{label}</option>)}
   </select></label>;
@@ -376,9 +390,18 @@ export function Deals({ organization, data, record, writable, dispatch, settings
     onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.id); setDragging(item.id); }}
     onDragEnd={() => { setDragging(undefined); setHovered(undefined); }}>
     <h4>{titleLink(item)}</h4>
-    <dl>{(essential?["contact","next_contact"] as const:settings.columns.filter(column=>!board||column!=="amount_cents")).map(column => <div key={column} className="sa-row"><dt>{columns[column]}</dt><dd>{cell(item, column)}</dd></div>)}</dl>
+    <dl>
+      <div className="sa-row"><dt>Contato</dt><dd>{cell(item,"contact")}</dd></div>
+      <div className="sa-row"><dt>Etapa</dt><dd>{essential?essentialStage(item.stage,item.outcome):item.stage}</dd></div>
+      <div className="sa-row"><dt>Próximo retorno</dt><dd>{cell(item,"next_contact")}</dd></div>
+      {!essential&&settings.columns.filter(column=>column!=="contact"&&column!=="next_contact"&&(!board||column!=="amount_cents"))
+        .map(column => <div key={column} className="sa-row"><dt>{columns[column]}</dt><dd>{cell(item, column)}</dd></div>)}
+    </dl>
     {board&&<DealValue item={item} available={Boolean(totals)} editable={writable&&!item.archived_at} pending={pending} save={save}/>}
     {position(item)}{!essential&&writable && selection(item)}
+    {writable&&!item.archived_at&&<Link className="button secondary commercial-mobile-proposal" prefetch={false}
+      aria-label={"Preparar proposta de "+item.title}
+      href={commercialUrl(organization,"proposals",{new:true,deal:item.id})}>Preparar proposta</Link>}
   </article>;
 
   if (record) {
@@ -393,8 +416,8 @@ export function Deals({ organization, data, record, writable, dispatch, settings
       {current.notes && <p>{current.notes}</p>}
       {current.tags.length > 0 && <p>Tags · {current.tags.join(", ")}</p>}
       {Object.keys(current.custom_fields).length > 0 && <dl>{Object.entries(current.custom_fields).map(([key, value]) => <div key={key} className="sa-row"><dt>{key}</dt><dd>{value}</dd></div>)}</dl>}
-      {writable && <><div className="sa-actions"><Link className="button secondary" prefetch={false}
-        href={commercialUrl(organization, "proposals", { new: true, deal: current.id })}>Preparar proposta</Link>
+      {writable && <><div className="sa-actions">{!current.archived_at&&<Link className="button" prefetch={false}
+        href={commercialUrl(organization, "proposals", { new: true, deal: current.id })}>Preparar proposta</Link>}
         <Button variant="secondary" disabled={pending} onClick={() => void save({ action: "set_flag", flag: "favorite", enabled: !current.favorite,
           id: current.id, revision: current.revision, resource: "deal" }, current.favorite ? "Favorito removido." : "Negociação favoritada.")}>
           {current.favorite ? "Remover favorito" : "Favoritar"}</Button>
@@ -408,8 +431,9 @@ export function Deals({ organization, data, record, writable, dispatch, settings
     </section>;
   }
 
-  return <section aria-labelledby={heading}>
-    <h2 id={heading}>Negociações</h2>
+  return <section className="commercial-deals" aria-labelledby={heading}>
+    <h2 id={heading} ref={dealHeading} tabIndex={-1}>Negociações</h2>
+    <div className="commercial-deal-tools">
     {essential&&<div className="sa-actions">
       {writable&&<Link className="button" href={commercialUrl(organization,"leads",{new:true})} prefetch={false}>Novo lead</Link>}
       <Link className="button secondary" href={commercialUrl(organization,"leads")} prefetch={false}>Ver leads</Link>
@@ -443,8 +467,15 @@ export function Deals({ organization, data, record, writable, dispatch, settings
         <Button type="submit" disabled={pending}>Confirmar ação em lote</Button>
       </form>
     </details>}
+    </div>
     {message && <p role="status">{message}</p>}
-    {items.length === 0 && <p>Nenhuma negociação com os filtros atuais.</p>}
+    {items.length===0&&<div className="sa-card">
+      {filtered?<><p>Nenhum orçamento com os filtros atuais.</p><Button variant="secondary" onClick={onClearFilters}>Limpar filtros</Button></>
+        :page>1?<p>Sem orçamentos nesta página. Volte à página anterior.</p>
+        :<><p>{openOnly?"Nenhum orçamento em aberto. Consulte todas as negociações para ver pedidos encerrados."
+          :"Ainda não há orçamentos neste espaço. Ex.: Instalação de ventilador."}</p>
+          {writable&&<BudgetStart organization={organization}/>}</>}
+    </div>}
     {board&&totalClosed>0&&<p role="status" className="commercial-value-coverage">
       {totalConfirmed} de {totalClosed} cards fechados com valor confirmado ({Math.round(totalConfirmed/totalClosed*100)}%) · filtros atuais
     </p>}
@@ -458,16 +489,21 @@ export function Deals({ organization, data, record, writable, dispatch, settings
           if (!row || settings.group !== "stage") return;
           const stage=stageForGroup(row,group);
           event.preventDefault(); setDragging(undefined); setHovered(undefined);
-          if (stage) move(row,stage);
+          if (stage) void move(row,stage);
         }}><h3>{label}</h3>{columnAmounts(group)}{hovered === group && <p>Solte para mover.</p>}
         {groupRecords(group).map(card)}{!groupRecords(group).length && <p>Sem negociações nesta página.</p>}
       </section>;
     })}</div> : groups.filter(([group]) => groupRecords(group).length > 0).map(([group, label]) => <section key={group} className="sa-card" aria-label={label}>
       <h3>{label}</h3>{settings.layout === "list" ? groupRecords(group).map(card) : <div className="commercial-table" role="region" aria-label={`Tabela de ${label}`} tabIndex={0}>
-        <table><thead><tr><th scope="col">Negociação</th>{settings.columns.map(column => <th key={column} scope="col">{columns[column]}</th>)}
-          {writable && <th scope="col">Editar etapa</th>}</tr></thead><tbody>{groupRecords(group).map(item => <tr key={item.id}>
-          <th scope="row">{titleLink(item)}{writable && selection(item)}</th>{settings.columns.map(column => <td key={column}>{cell(item, column)}</td>)}
-          {writable && <td>{position(item)}</td>}
+        <table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Negociação</th>
+          {settings.columns.map(column => <th key={column} role="columnheader" scope="col">{columns[column]}</th>)}
+          {writable && <th role="columnheader" scope="col">Editar etapa</th>}</tr></thead>
+          <tbody role="rowgroup">{groupRecords(group).map(item => <tr role="row" key={item.id}>
+          <th role="rowheader" scope="row">{titleLink(item)}{writable && selection(item)}</th>
+          {settings.columns.map(column => <td key={column} role="cell">
+            <span className="commercial-table-label" aria-hidden="true">{columns[column]}</span>{cell(item, column)}
+          </td>)}
+          {writable && <td role="cell">{position(item)}</td>}
         </tr>)}</tbody></table>
       </div>}
     </section>)}

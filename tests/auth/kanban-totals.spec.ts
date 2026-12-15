@@ -5,7 +5,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 const fixture="http://127.0.0.1:3182";
 const title="Revisão principal";
 
-async function openKanban(page:Page,request:APIRequestContext,plan:"essential"|"pro") {
+async function openKanban(page:Page,request:APIRequestContext,plan:"essential"|"pro",secondFunnel=false) {
   const email=plan+"-kanban-"+randomUUID()+"@saints.example";
   const signup=await request.post(fixture+"/auth/v1/signup",{
     data:{email,password:randomUUID()+"-Aa1!",data:{full_name:"Pessoa de teste"}},
@@ -17,7 +17,7 @@ async function openKanban(page:Page,request:APIRequestContext,plan:"essential"|"
   await page.getByLabel("Nome do seu espaço").fill("Oficina de exemplo");
   await page.getByRole("button",{name:"Criar meu espaço"}).click();
   await expect(page).toHaveURL(/\/app(?:#primeiro-orcamento)?$/u);
-  const seed=await request.post(fixture+"/test/seed-kanban",{data:{email}});
+  const seed=await request.post(fixture+"/test/seed-kanban",{data:{email,secondFunnel}});
   expect(seed.ok()).toBeTruthy();
   const {org}=await seed.json();
   await page.goto("/app/sales/opportunities?"+new URLSearchParams({organization:org}));
@@ -45,7 +45,7 @@ test("Essencial edita, move e confirma valores no Kanban paginado",async({page,r
   await expect(card.getByText(/R\$\s1\.490,25/u)).toBeVisible();
   await expect(edit).toBeFocused();
 
-  const position=card.getByRole("combobox",{name:"Etapa da negociação "+title});
+  const position=card.getByRole("combobox",{name:"Etapa de "+title});
   await position.focus();
   await position.press("ArrowDown");
   await expect(quote.getByText(title,{exact:true})).toBeVisible();
@@ -77,6 +77,10 @@ test("Essencial edita, move e confirma valores no Kanban paginado",async({page,r
   }
   await page.reload();
   await expect(closed.getByText(/Total confirmado/u)).toContainText(/R\$\s1\.490,25/u);
+  await page.getByRole("combobox",{name:"Etapa",exact:true}).selectOption({label:"Fechado / Agendado"});
+  await expect(board.getByRole("article")).toHaveCount(1);
+  await expect(closed.getByRole("link",{name:title,exact:true})).toBeVisible();
+  await expect(closed.getByText(/Total confirmado/u)).toContainText(/R\$\s1\.490,25/u);
 });
 
 test("Pro mostra os valores nas colunas equivalentes com os filtros atuais",async({page,request})=>{
@@ -93,3 +97,49 @@ test("Pro mostra os valores nas colunas equivalentes com os filtros atuais",asyn
   await expect(board.getByRole("article")).toHaveCount(1);
   await expect(board.getByRole("region",{name:"Orçamento",exact:true}).getByText(/Total estimado/u)).toContainText(/R\$\s0,00/u);
 });
+
+for (const plan of ["essential","pro"] as const) {
+  test(`filtros do ${plan} acompanham o funil selecionado e limpam o resultado vazio`,async({page,request})=>{
+    await page.setViewportSize({width:768,height:900});
+    const board=await openKanban(page,request,plan,true);
+    const funnel=page.getByRole("combobox",{name:"Funil",exact:true});
+    const stage=page.getByRole("combobox",{name:"Etapa",exact:true});
+    const inspection=board.getByRole("link",{name:"Vistoria em andamento",exact:true});
+    await funnel.selectOption({label:"Vistorias"});
+    await expect(inspection).toBeVisible();
+    const options=plan==="essential"?["Todas","Novo Contato","Em Orçamento","Fechado / Agendado","Retornar Depois"]
+      :["Todas","Vistoria técnica","Proposta, revisão"];
+    await expect(stage.getByRole("option")).toHaveText(options);
+    await stage.selectOption({label:options[2]});
+    await expect(board.getByRole("article")).toHaveCount(1);
+    await expect(inspection).toBeVisible();
+    await stage.selectOption({label:options[1]});
+    await expect(page.getByText("Nenhum orçamento com os filtros atuais.")).toBeVisible();
+    await expect(page.getByRole("button",{name:"Novo orçamento",exact:true})).toHaveCount(0);
+    await page.getByRole("button",{name:"Limpar filtros",exact:true}).click();
+    await expect(page.getByRole("textbox",{name:"Pesquisar pelo nome"})).toBeFocused();
+    await expect(board.getByRole("link",{name:title,exact:true})).toBeVisible();
+    await funnel.selectOption({label:"Vistorias"});
+    await stage.selectOption({label:options[2]});
+    await funnel.selectOption({label:"Oficina"});
+    await expect(stage).toHaveValue("");
+    await expect(inspection).toHaveCount(0);
+    await expect(board.getByRole("link",{name:title,exact:true})).toBeVisible();
+    if (plan==="pro") {
+      await expect(stage.getByRole("option")).toHaveText(["Todas","Novo","Orçamento","Agendado","Retornar"]);
+      const tools=page.getByText("Configurar funis",{exact:true});
+      const boardBox=await board.boundingBox();
+      const toolsBox=await tools.boundingBox();
+      expect(boardBox!.y).toBeLessThan(toolsBox!.y);
+      for (const width of [390,768]) {
+        await page.setViewportSize({width,height:900});
+        await page.getByRole("button",{name:"Tabela",exact:true}).click();
+        const table=page.getByRole("region",{name:"Tabela de Novo",exact:true});
+        await expect(table.getByRole("rowheader",{name:/Revisão principal/u})).toBeVisible();
+        await expect(table.getByRole("columnheader",{name:"Próximo retorno"})).toBeAttached();
+        expect(await table.evaluate(node=>node.scrollWidth<=node.clientWidth&&document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+        expect((await new AxeBuilder({page}).include(".commercial-table").analyze()).violations).toEqual([]);
+      }
+    }
+  });
+}

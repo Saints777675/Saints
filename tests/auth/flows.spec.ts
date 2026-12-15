@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { test } from "../fixtures/csp";
 import AxeBuilder from "@axe-core/playwright";
 import { addCalendarDays, workspaceDate } from "../../src/features/crm/follow-ups";
@@ -47,6 +48,125 @@ async function login(page: Page, email: string, password: string, remember = fal
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
 }
 
+for (const width of [390,768,1440]) {
+  test(`orçamento, retornos e proposta sobrevivem ao login em ${width} px`,async({page,browser,request,baseURL},info)=>{
+    const email=`essential-dia2-${width}@saints.example`;
+    const title="Instalação de ventilador";
+    const contact="Lia Fictícia";
+    const proposal="Proposta de instalação";
+    const today=workspaceDate();
+    const viewport={width,height:900};
+    const fits=async(target:Page)=>expect.poll(()=>target.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await page.setViewportSize(viewport);
+    await register(page,email,"PF","Lia Exemplo");
+    await page.goto(await link(request,email,"signup"));
+    await createWorkspace(page,"Empresa Fictícia");
+    const {org}=await (await request.post("http://127.0.0.1:3182/test/dashboard",{data:{email}})).json();
+    const funnel="/app/sales/opportunities?"+new URLSearchParams({organization:org});
+
+    await page.goto(funnel);
+    await expect(page.getByText("Ainda não há orçamentos neste espaço. Ex.: Instalação de ventilador.")).toBeVisible();
+    const start=page.getByRole("button",{name:"Novo orçamento",exact:true});
+    await start.focus();
+    await page.keyboard.press("Enter");
+    const form=page.getByRole("group",{name:"Novo pedido de orçamento"});
+    await expect(form.getByText("Ex.: Instalação de ventilador.")).toBeVisible();
+    await form.getByLabel("Serviço solicitado").fill(title);
+    await form.getByLabel("Contato do orçamento").fill(contact);
+    await form.getByRole("button",{name:"Salvar orçamento"}).click();
+    const saved=page.getByRole("link",{name:"Abrir orçamento",exact:true});
+    await expect(saved).toBeVisible();
+    const detail=await saved.getAttribute("href");
+    expect(detail).toBeTruthy();
+    await fits(page);
+
+    await saved.click();
+    const order=page.getByRole("article").filter({has:page.getByRole("heading",{name:title,exact:true})});
+    for (const date of [today,addCalendarDays(today,1)]) {
+      await order.getByRole("button",{name:"Reagendar",exact:true}).click();
+      await order.getByLabel("Nova data do retorno").fill(date);
+      await order.getByRole("button",{name:"Confirmar nova data"}).click();
+      await expect(order.getByText("Histórico e próximo retorno atualizados.")).toBeVisible();
+    }
+    await fits(page);
+
+    await page.goto(funnel);
+    const board=page.getByRole("region",{name:"Quadro de negociações"});
+    const card=board.getByRole("article").filter({has:page.getByRole("link",{name:title,exact:true})});
+    await expect(card).toContainText(contact);
+    await expect(card).toContainText(addCalendarDays(today,1).split("-").reverse().join("/"));
+    const position=card.getByRole("combobox",{name:"Etapa de "+title,exact:true});
+    await position.focus();
+    expect(await position.evaluate(control=>control.matches(":focus-visible")&&control.getBoundingClientRect().height>=44)).toBe(true);
+    if (width===390) {
+      const endpoint=`/api/v1/organizations/${org}/commercial`;
+      const headers={Origin:baseURL??""};
+      const id=new URL(detail!,baseURL).searchParams.get("opportunity");
+      const current=await page.request.put(endpoint,{headers,data:{view:"opportunities",id}});
+      expect(current.ok()).toBe(true);
+      const {data:{rows:[{revision}]}}=await current.json();
+      const concurrent=await page.request.post(endpoint,{headers,data:{action:"move_deal",id,revision,stage:"Em conversa"}});
+      expect(concurrent.ok()).toBe(true);
+      const rejected=page.waitForResponse(response=>response.url().endsWith(endpoint)&&response.request().method()==="POST");
+      await position.press("ArrowDown");
+      expect((await rejected).status()).toBe(409);
+      await expect(page.getByRole("alert").filter({hasText:"foi alterado"})).toBeVisible();
+      await expect(position).toHaveValue("Novo");
+      await page.reload();
+      await expect(position).toHaveValue("Em conversa");
+      await position.focus();
+    }
+    await position.press("ArrowDown");
+    const quote=board.getByRole("region",{name:"Em Orçamento",exact:true});
+    await expect(quote.getByRole("link",{name:title,exact:true})).toBeVisible();
+    await expect(position).toBeFocused();
+    await fits(page);
+    expect((await new AxeBuilder({page}).include(".commercial-content").analyze()).violations).toEqual([]);
+    await card.screenshot({path:info.outputPath(`orcamento-${width}.png`)});
+
+    if (width<1000) await card.getByRole("link",{name:"Preparar proposta de "+title}).click();
+    else {
+      await card.getByRole("link",{name:title,exact:true}).click();
+      await page.getByRole("link",{name:"Preparar proposta",exact:true}).click();
+    }
+    await expect(page.getByLabel("Nome do destinatário")).toHaveValue(contact);
+    await page.getByLabel("Título",{exact:true}).fill(proposal);
+    await page.getByLabel("Escopo",{exact:true}).fill("Instalar e testar o equipamento.");
+    await page.getByLabel("Itens",{exact:true}).fill("Instalação e teste.");
+    await page.getByLabel("Condições",{exact:true}).fill("Pagamento após a instalação.");
+    await page.getByLabel("Validade",{exact:true}).fill(addCalendarDays(today,10));
+    await page.getByLabel("Valor em reais",{exact:true}).fill("185,50");
+    await page.getByRole("button",{name:"Revisar documento"}).click();
+    const preview=page.getByRole("region",{name:"Prévia do documento"});
+    await expect(preview).toContainText("185,50");
+    await fits(page);
+    await preview.getByRole("button",{name:"Salvar documento",exact:true}).click();
+    await expect(page.getByRole("heading",{name:proposal,exact:true,level:2})).toBeVisible();
+
+    const next=await browser.newContext({baseURL,viewport,hasTouch:width===390});
+    try {
+      const returning=await next.newPage();
+      await login(returning,email,pass);
+      await expect(returning).toHaveURL(/\/app(?:#primeiro-orcamento)?$/u);
+      await returning.goto(detail!);
+      const linked=returning.getByRole("link",{name:proposal,exact:true});
+      await expect(linked).toHaveAttribute("href",/\/app\/sales\/proposals\?/u);
+      if (width===390) await linked.tap();
+      else await linked.click();
+      await expect(returning.getByRole("heading",{name:proposal,exact:true,level:2})).toBeVisible();
+      const download=returning.waitForEvent("download");
+      await returning.getByRole("button",{name:"Baixar PDF"}).click();
+      const pdf=await readFile((await (await download).path())!,"ascii");
+      expect(pdf.startsWith("%PDF-")).toBe(true);
+      expect(pdf).toMatch(/\(Proposta de instala[^\r\n]*\) Tj/u);
+      expect(pdf).toMatch(/185,50[^\r\n]*\) Tj/u);
+      await fits(returning);
+    } finally {
+      await next.close();
+    }
+  });
+}
+
 test("Hoje guia do primeiro orçamento à proposta revisada com progresso por organização",async({page,browser,request,baseURL},info)=>{
   test.setTimeout(100_000);
   const owner="essential-day1-owner@saints.example";
@@ -81,7 +201,7 @@ test("Hoje guia do primeiro orçamento à proposta revisada com progresso por or
   await page.getByRole("link",{name:/Orçamentos em aberto/}).click();
   await expect(page).toHaveURL(/status=open/u);
   await expect(page.getByRole("heading",{name:"Orçamentos em aberto",exact:true})).toBeVisible();
-  await expect(page.getByRole("link",{name:title})).toBeVisible();
+  await expect(page.getByRole("link",{name:title,exact:true})).toBeVisible();
   await page.goto(todayPath);
   await steps.getByRole("link",{name:"Agendar o próximo retorno. Pendente"}).click();
   const order=page.getByRole("article").filter({has:page.getByRole("heading",{name:title})});
@@ -117,7 +237,10 @@ test("Hoje guia do primeiro orçamento à proposta revisada com progresso por or
     await expect(look.getByRole("link",{name:"Salvar a primeira proposta revisada. Pendente"})).toBeVisible();
   } finally {await look.close();}
   await preview.getByRole("button",{name:"Salvar documento",exact:true}).click();
-  await expect(page.getByRole("heading",{name:"Proposta de reparo",exact:true})).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/sales\/proposals\?.*\bid=/u);
+  await expect(page.getByRole("heading",{name:"Proposta de reparo",exact:true,level:2})).toBeVisible();
+  const proposalId=new URL(page.url()).searchParams.get("id");
+  expect(proposalId).toBeTruthy();
 
   await page.goto(todayPath);
   await expect(steps).not.toHaveAttribute("open","");
@@ -156,11 +279,26 @@ test("Hoje guia do primeiro orçamento à proposta revisada com progresso por or
     await returning.goto("/app?"+new URLSearchParams({organization:second.org}));
     await expect(returning.getByRole("link",{name:/Retornos de hoje e atrasados Indisponível/u})).toBeVisible();
     await expect(returning.getByRole("link",{name:/Orçamentos em aberto 0/u})).toBeVisible();
+    const ownFunnel="/app/sales/opportunities?"+new URLSearchParams({organization:second.org});
+    await returning.goto(ownFunnel);
+    await expect(returning.getByText(/Ainda não há orçamentos neste espaço/u)).toBeVisible();
+    await expect(returning.getByRole("link",{name:title,exact:true})).toHaveCount(0);
+    const otherData=await returning.request.put(`/api/v1/organizations/${second.org}/commercial`,{
+      headers:{Origin:baseURL??""},data:{view:"opportunities",id:opportunityId},
+    });
+    expect(otherData.status()).toBe(404);
+    const otherProposal=await returning.request.put(`/api/v1/organizations/${second.org}/commercial?deal=${opportunityId}`,{
+      headers:{Origin:baseURL??""},data:{view:"proposals",id:proposalId},
+    });
+    expect(otherProposal.status()).toBe(404);
     await returning.goto(todayPath);
     await expect(returning.getByRole("button",{name:"Novo orçamento",exact:true})).toHaveCount(0);
     await expect(returning.getByRole("link",{name:/Orçamentos em aberto 1/u})).toBeVisible();
     await returning.getByText("Primeiros passos concluídos",{exact:true}).click();
     await expect(returning.getByRole("link",{name:"Ver propostas. Concluído"})).toBeVisible();
+    await returning.goto("/app/sales/opportunities?"+new URLSearchParams({organization:org}));
+    await expect(returning.getByRole("link",{name:title,exact:true})).toBeVisible();
+    await expect(returning.getByRole("combobox",{name:"Etapa de "+title,exact:true})).toHaveCount(0);
   } finally {await next.close();}
 });
 

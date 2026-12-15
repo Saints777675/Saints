@@ -13,6 +13,10 @@
 .commercial-content :is(summary, .button) {min-height:44px}
 .commercial-content summary {cursor:pointer;padding-block:8px}
 .commercial-content .sa-input {max-width:100%}
+.commercial-stage-control,.commercial-filters select {min-height:44px}
+.commercial-stage-control:focus-visible {outline:2px solid var(--primary);outline-offset:2px}
+.commercial-content .commercial-mobile-proposal {display:none}
+.commercial-deal-tools:not(:empty) {display:grid;gap:12px}
 .commercial-filters select {min-width:0}
 .commercial-content :is(.commercial-rows,.commercial-data) {list-style:none;display:grid;gap:8px;margin:12px 0;padding:0}
 .commercial-rows li,.commercial-data div {display:grid;gap:3px;padding:10px 0;border-top:1px solid var(--border);justify-items:start}
@@ -36,13 +40,27 @@
 .commercial-table {max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
 .commercial-table table {width:100%;border-collapse:collapse}
 .commercial-table :is(th,td) {text-align:start;padding:10px;border-bottom:1px solid var(--border)}
+.commercial-table-label {display:none}
 .commercial-error {padding:10px 12px;border:1px solid var(--strong);border-radius:8px}
 @media (max-width:560px) {
   .commercial-nav {gap:5px}
   .commercial-nav .button {padding-inline:9px;font-size:12px}
   .commercial-filters label:not(.checkbox) {flex-basis:42%}
-  .commercial-board {grid-auto-columns:minmax(200px,85%)}
 }
 
 .commercial-board-essential {grid-template-columns:repeat(4,minmax(14rem,1fr))}
 .commercial-board-essential .sa-card {min-width:0;overflow-wrap:anywhere}
+@media (max-width:1000px) {
+  .commercial-deals {display:flex;flex-direction:column;gap:12px;reading-flow:flex-visual}
+  .commercial-deals h2 {margin-block:0}
+  .commercial-deal-tools {order:1}
+  .commercial-board {grid-auto-flow:row;grid-template-columns:minmax(0,1fr);grid-auto-columns:auto;overflow:visible}
+  .commercial-content .commercial-mobile-proposal {display:inline-flex}
+  .commercial-deals .commercial-table {overflow:visible}
+  .commercial-deals .commercial-table table,
+  .commercial-deals .commercial-table :is(tbody,tbody tr,tbody th,td) {display:block;min-width:0}
+  .commercial-deals .commercial-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .commercial-deals .commercial-table tbody tr {margin-block:8px;border:1px solid var(--border);border-radius:8px}
+  .commercial-deals .commercial-table td:last-child {border-bottom:0}
+  .commercial-deals .commercial-table-label {display:block;color:var(--secondary);font-size:.875rem}
+}

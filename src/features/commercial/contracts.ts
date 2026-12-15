@@ -1,6 +1,7 @@
 import { z } from "@/lib/validation.mjs";
 import { configuration } from "@/features/crm/templates";
 import { maximumDealCents } from "./deal-money";
+import { essentialStages } from "./essential-stages";
 
 const text = (max: number) => z.string().trim().max(max);
 const name = (max: number) => text(max).min(1);
@@ -67,7 +68,8 @@ export const commercialDocument = z.strictObject({
 export type DocumentSnapshot = z.infer<typeof commercialDocument>;
 export const commercialQuery = z.strictObject({
   view:z.enum(commercialViews), id:id.optional(), page:z.coerce.number().int().min(1).max(500).default(1), q:text(80).optional(),
-  funnel:id.optional(), stage:text(40).optional(), status:text(32).optional(), sort:z.enum(["recent","name","close","value"]).default("recent"),
+  funnel:id.optional(), stage:text(40).optional(), essentialStage:z.enum(essentialStages).optional(),
+  status:text(32).optional(), sort:z.enum(["recent","name","close","value"]).default("recent"),
   tag:text(32).optional(), segment:text(80).optional(), list:text(80).optional(), owner:id.optional(), company:id.optional(),
   favorite:z.enum(["true"]).optional(), archive:z.enum(["true"]).optional(), customer:z.enum(["true"]).optional(),
 });

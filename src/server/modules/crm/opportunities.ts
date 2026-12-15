@@ -27,6 +27,15 @@ export async function listOpportunities(organizationId:string, crmId?:string, se
   return target.data?[row.parse(target.data),...items]:items;
 }
 
+export async function listBudgetProposals(organizationId:string,opportunityId:string) {
+  const {client}=await organizationAccess(organizationId,"read");
+  const {data,error}=await client.from("commercial_documents").select("id,title")
+    .eq("organization_id",organizationId).eq("opportunity_id",opportunityId).in("kind",["proposal","quote"])
+    .order("created_at",{ascending:false}).limit(40);
+  if (error) throw new ApiError("unavailable");
+  return data;
+}
+
 export async function saveOpportunity(organizationId:string, crmId:string, input:unknown, version?:{id:string;revision:number}, request?:string) {
   const {client} = await organizationAccess(organizationId,"write");
   const crm = parse(z.uuid(),crmId);

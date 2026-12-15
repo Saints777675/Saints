@@ -110,6 +110,19 @@ A configuração de contas e e-mails exige um projeto Saints. As políticas são
 
 ## Verificação local
 
+### Dia 2 · Orçamentos no celular
+
+O Funil comercial (`/app/sales/opportunities`) é a lista principal de orçamentos. Ele reúne os pedidos e seus retornos no mesmo fluxo da proposta e do PDF. O CRM salvo (`/app/crm`) continua servindo ao formulário existente e aos links dos modelos e da agenda.
+
+- `Deals.tsx`, `CommercialWorkspace.tsx` e `commercial.css` organizam o quadro e a tabela do Pro em uma coluna até 1000 px, mostram contato, etapa e retorno, e oferecem mudança de etapa com foco visível e seletor de 44 px. O quadro largo mantém arraste e teclado.
+- `contracts.ts` e `commercial.ts` filtram o Essencial pelas categorias fixas e o Pro pelas etapas do funil escolhido. O filtro é aplicado no servidor antes da paginação e respeita a organização ativa. Ao trocar de funil ou organização, a seleção anterior é descartada. [Gramática de filtros do PostgREST](https://docs.postgrest.org/en/stable/references/api/url_grammar.html)
+- `SavedCrm.tsx`, `OpportunityBoard.tsx`, `opportunities.ts` e `Documents.tsx` reutilizam o editor, preservam o vínculo com o orçamento e permitem localizar a proposta salva pelo pedido.
+- `pnpm lint`, `pnpm typecheck` e `pnpm build` passaram. `pnpm test:unit` passou com 32 testes e `pnpm test:db` com 10, incluindo isolamento por RLS no PostgreSQL local.
+- `pnpm test:auth commercial.spec.ts essential.spec.ts flows.spec.ts kanban-totals.spec.ts` passou com 26 testes e um Supabase simulado em loopback. Os testes conferem cadastro, retornos, mudança de etapa, nova sessão, proposta vinculada e conteúdo textual e valor no PDF em 390, 768 e 1440 px. A análise com axe cobre o quadro e a tabela responsiva. `pnpm exec playwright test tests/workspace.spec.ts --project Chrome` passou com seis testes.
+- A validação com clientes dos Dias 3 a 7, a homologação hospedada, o teste em aparelho físico e a leitura manual com leitor de tela ficam pendentes.
+
+### Verificações anteriores
+
 - O cabeçalho da página inicial passou nos 12 testes da landing após a troca para o símbolo cromado sem texto. [Validação da página inicial](LANDING_PAGE.md)
 - Em 1º de dezembro de 2026, a revisão da página inicial com o S cromado passou em lint, tipagem, build e 12 testes de navegador no Windows. O cenário visual foi inspecionado no Chromium em 390 e 1440 px. [Verificação da landing](LANDING_PAGE.md)
 - `pnpm lint`, `pnpm typecheck` e `pnpm build` passaram.

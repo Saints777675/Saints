@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/controls";
 import { CommercialAssistantTools } from "@/features/assistant/CommercialAssistantTools";
 import { displayDate } from "@/features/crm/follow-ups";
@@ -11,10 +11,11 @@ import { Contacts } from "./Contacts";
 import { Deals } from "./Deals";
 import { Leads } from "./Leads";
 import { Documents } from "./Documents";
+import { essentialStages, type EssentialStage } from "./essential-stages";
 
 type Item = {id:string;name:string};
-type Negotiation = {id:string;title:string;crm_id:string;contact_id?:string|null;next_contact?:string|null;next_action?:string};
-type Document = {id:string;title:string};
+type Negotiation = {id:string;title:string;crm_id:string;contact?:string;contact_id?:string|null;next_contact?:string|null;next_action?:string};
+type Document = {id:string;title:string;kind:string};
 type Contact = Item & {company_id?:string|null;customer_at?:string|null};
 type Activity = {id:string;kind:string;detail:string;created_at:string;actor_id:string|null;opportunity_id:string|null;lead_id:string|null;contact_id:string|null};
 export type CommercialData = {
@@ -59,7 +60,8 @@ function Related({organization,view,id,data,writable,dispatch}:{organization:str
   return <>
     {Boolean(data.relatedDeals.length||data.relatedDocuments.length||data.relatedContacts.length)&&<section className="sa-card" aria-label="Registros relacionados"><h2>Registros relacionados</h2>
       <ul className="commercial-rows">{data.relatedDeals.map(item=><li key={item.id}><Link href={commercialUrl(organization,"opportunities",{id:item.id})} prefetch={false}>{item.title}</Link>{item.next_contact&&<span>Próximo retorno · {displayDate(item.next_contact)}</span>}{item.next_action&&<p>{item.next_action}</p>}</li>)}
-      {data.relatedDocuments.map(item=><li key={item.id}><Link href={commercialUrl(organization,"documents",{id:item.id})} prefetch={false}>{item.title}</Link></li>)}
+      {data.relatedDocuments.map(item=><li key={item.id}><Link href={commercialUrl(organization,
+        item.kind==="proposal"||item.kind==="quote"?"proposals":"documents",{id:item.id})} prefetch={false}>{item.title}</Link></li>)}
       {data.relatedContacts.filter(person=>person.id!==id).map(person=><li key={person.id}><Link href={commercialUrl(organization,"contacts",{id:person.id})} prefetch={false}>{person.name}</Link><span>Contato da mesma empresa</span></li>)}</ul>
     </section>}
     <History organization={organization} members={data.members} values={data.entries}/>
@@ -89,11 +91,13 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
   const [page,setPage]=useState(1);
   const [conditions,setConditions]=useState<Record<string,string>>({});
   const [settings,setSettings]=useState<ViewSettings>(openOnly?{...initialSettings,outcome:"open"}:initialSettings);
+  const [essentialFilter,setEssentialFilter]=useState<EssentialStage>();
+  const filterForm=useRef<HTMLFormElement>(null);
   const writable=role!=="viewer";
   const path=`/api/v1/organizations/${organization}/commercial`;
   const refresh=useCallback(()=>setRevisions(previous=>previous+1),[]);
   const query = JSON.stringify({view,id:record,page,...conditions,...(view==="opportunities"?{
-    funnel:settings.funnel,stage:settings.stage,status:openOnly?"open":settings.outcome,owner:settings.owner,sort:settings.sort,
+    funnel:settings.funnel,stage:settings.stage,essentialStage:essentialFilter,status:openOnly?"open":settings.outcome,owner:settings.owner,sort:settings.sort,
     archive:!openOnly&&settings.archive?"true":undefined,favorite:settings.favorite?"true":undefined,
   }:{})});
   const data=loaded?.query===query?loaded.data:undefined;
@@ -136,19 +140,41 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
   }
 
   const filtered=filterable.has(view)&&!record;
+  const activeFilters=Boolean(Object.keys(conditions).length || settings.funnel || settings.stage || essentialFilter
+    || (!openOnly&&settings.outcome) || settings.owner || settings.favorite || settings.archive);
+  const metadata=loaded?.data;
+  const pipeline=metadata?.pipelines.find(model=>model.id===settings.funnel) ?? metadata?.pipelines[0];
+  function clearFilters() {
+    filterForm.current?.reset();
+    setConditions({});
+    setSettings({...settings,funnel:undefined,stage:undefined,outcome:openOnly?"open":undefined,owner:undefined,favorite:undefined,archive:undefined});
+    setEssentialFilter(undefined);
+    setPage(1);
+    filterForm.current?.querySelector("input")?.focus();
+  }
   return <div className="commercial-content" aria-busy={loading}>
     {openOnly&&<p><Link prefetch={false} href={commercialUrl(organization,"opportunities")}>Ver todas as negociações</Link></p>}
     {role==="viewer"&&<p role="status">Acesso somente para consulta.</p>}
-    {filtered&&<form className="commercial-filters" onSubmit={event=>{
+    {filtered&&<form ref={filterForm} className="commercial-filters" onSubmit={event=>{
       event.preventDefault();const input=new FormData(event.currentTarget);
       setConditions(Object.fromEntries([...input].flatMap(([key,value])=>typeof value==="string"&&value.trim()?[[key,value.trim()]]:[])));setPage(1);
     }}>
       <label>Pesquisar pelo nome<input className="sa-input" name="q" maxLength={80} placeholder="Nome ou título"/></label>
       {!essential&&view==="leads"&&<><label>Status<select className="sa-input" name="status"><option value="">Todos</option>{Object.entries(leadStates).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><label>Segmento<input className="sa-input" name="segment" maxLength={80}/></label><label>Lista<input className="sa-input" name="list" maxLength={80}/></label></>}
-      {!essential&&view==="opportunities"&&<><label>Funil<select className="sa-input" value={settings.funnel??""} onChange={event=>{setSettings({...settings,funnel:event.target.value||undefined,stage:undefined});setPage(1);}}><option value="">Todos</option>{data?.pipelines.map(model=><option value={model.id} key={model.id}>{model.name}</option>)}</select></label>
-        <label>Etapa<select className="sa-input" value={settings.stage??""} onChange={event=>{setSettings({...settings,stage:event.target.value||undefined});setPage(1);}}><option value="">Todas</option>{[...new Set(data?.pipelines.filter(model=>!settings.funnel||model.id===settings.funnel).flatMap(model=>model.configuration.stages))].map(stage=><option key={stage}>{stage}</option>)}</select></label>
+      {view==="opportunities"&&<>
+        <label>Funil<select className="sa-input" value={settings.funnel??""} onChange={event=>{
+          setSettings({...settings,funnel:event.target.value||undefined,stage:undefined});setEssentialFilter(undefined);setPage(1);
+        }}><option value="">Todos</option>{metadata?.pipelines.map(model=><option value={model.id} key={model.id}>{model.name}</option>)}</select></label>
+        <label>Etapa<select className="sa-input" value={(essential?essentialFilter:settings.stage)??""} disabled={!pipeline} onChange={event=>{
+          const stage=event.target.value||undefined;
+          setSettings({...settings,funnel:settings.funnel??(stage?pipeline?.id:undefined),stage:essential?undefined:stage});
+          setEssentialFilter(essential?essentialStages.find(item=>item===stage):undefined);
+          setPage(1);
+        }}><option value="">Todas</option>{(essential?essentialStages:pipeline?.configuration.stages)?.map(stage=><option key={stage}>{stage}</option>)}</select></label>
+      </>}
+      {!essential&&view==="opportunities"&&<>
         {!openOnly&&<label>Situação<select className="sa-input" value={settings.outcome??""} onChange={event=>{const value=event.target.value;setSettings({...settings,outcome:value==="open"||value==="won"||value==="lost"?value:undefined});setPage(1);}}><option value="">Todas</option><option value="open">Em aberto</option><option value="won">Ganha</option><option value="lost">Perdida</option></select></label>}
-        <label>Responsável<select className="sa-input" value={settings.owner??""} onChange={event=>{setSettings({...settings,owner:event.target.value||undefined});setPage(1);}}><option value="">Todos</option>{data?.members.map(member=><option key={member.id} value={member.id}>{member.label}</option>)}</select></label>
+        <label>Responsável<select className="sa-input" value={settings.owner??""} onChange={event=>{setSettings({...settings,owner:event.target.value||undefined});setPage(1);}}><option value="">Todos</option>{metadata?.members.map(member=><option key={member.id} value={member.id}>{member.label}</option>)}</select></label>
         <label className="checkbox"><input type="checkbox" checked={Boolean(settings.favorite)} onChange={event=>{setSettings({...settings,favorite:event.target.checked});setPage(1);}}/> Favoritos</label>
         {!openOnly&&<label className="checkbox"><input type="checkbox" checked={Boolean(settings.archive)} onChange={event=>{setSettings({...settings,archive:event.target.checked});setPage(1);}}/> Arquivados</label>}</>}
       {!essential&&(view==="leads"||view==="opportunities")&&<label>Tag<input className="sa-input" name="tag" maxLength={32}/></label>}
@@ -156,7 +182,7 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
       {!essential&&(view==="leads"||view==="contacts")&&<><label className="checkbox"><input type="checkbox" name="favorite" value="true"/> Favoritos</label><label className="checkbox"><input type="checkbox" name="archive" value="true"/> Arquivados</label></>}
       {view==="contacts"&&<label className="checkbox"><input type="checkbox" name="customer" value="true"/> Somente clientes</label>}
       <Button type="submit" variant="secondary">Aplicar filtros</Button>
-      <Button type="reset" variant="secondary" onClick={()=>{setConditions({});setSettings(initialSettings);setPage(1);}}>Limpar</Button>
+      <Button type="button" variant="secondary" onClick={clearFilters}>Limpar</Button>
       {!essential&&writable&&(["leads","contacts","opportunities"].includes(view))&&<Button variant="secondary" onClick={exportCsv}>Exportar CSV</Button>}
     </form>}
     {writeFailure&&<p role="alert" className="commercial-error">{writeFailure}</p>}
@@ -164,7 +190,9 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
     {!data&&loading&&<p role="status">Carregando registros…</p>}
     {data&&<>
       {view==="leads"&&<Leads essential={essential} organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} canSetWeights={role==="owner"||role==="admin"}/>}
-      {view==="opportunities"&&<Deals essential={essential} organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} settings={settings} onSettings={next=>{setSettings(next);setPage(1);}}/>}
+      {view==="opportunities"&&<Deals essential={essential} organization={organization} record={record} data={data} dispatch={dispatch}
+        writable={writable} settings={settings} onSettings={next=>{setSettings(next);setPage(1);}}
+        filtered={activeFilters} onClearFilters={clearFilters} page={page} openOnly={openOnly}/>}
       {view==="contacts"&&<Contacts organization={organization} record={record} data={data} dispatch={dispatch} writable={writable}/>}
       {(view==="documents"||view==="proposals")&&<Documents organization={organization} data={data} record={record} defaultDeal={deal} defaultContact={contact} dispatch={dispatch} refresh={refresh} writable={writable}/>}
       {view==="activities"&&<History organization={organization} values={data.rows as Activity[]} members={data.members}/>}

@@ -2,7 +2,9 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { commercialCommand, commercialQuery, dealAmountTotals, defaultWeights, type CommercialQuery } from "@/features/commercial/contracts";
 import { serializeCommercialCsv } from "@/features/commercial/csv";
+import { essentialStage } from "@/features/commercial/essential-stages";
 import { workspaceDate } from "@/features/crm/follow-ups";
+import { configuration } from "@/features/crm/templates";
 import { organizationAccess } from "@/server/modules/organizations/access";
 import { ApiError, parse } from "@/server/core/api";
 import { minuteLimit } from "@/server/core/rate-limit";
@@ -21,7 +23,7 @@ const contactFields = "id,name,email,phone,company_id,customer_at,archived_at,fa
 const docFields = "id,kind,title,current_version,approved_version,opportunity_id,contact_id,created_at";
 const contactOptionFields = "id,name,company_id,customer_at";
 const companyOptionFields = "id,name,website";
-const dealOptionFields = "id,title,contact_id";
+const dealOptionFields = "id,title,contact_id,contact";
 const activityFields = "id,kind,detail,created_at,actor_id,lead_id,contact_id,opportunity_id";
 const fields = {leads:leadFields,opportunities:dealFields,contacts:contactFields,activities:activityFields,documents:docFields,proposals:docFields,"follow-ups":leadFields};
 type DataClient = Awaited<ReturnType<typeof organizationAccess>>["client"];
@@ -40,7 +42,17 @@ function searchTerm(value?:string) {
   return value?.replace(/[\\%_*]/g,"") || null;
 }
 
-function commercialRows(client: DataClient, org: string, options: Query, count?:"exact", withConfirmation = false) {
+function commercialPipelines(client:DataClient,org:string) {
+  return client.from("crm_configurations").select("id,name,configuration,revision").eq("organization_id",org).order("name");
+}
+
+async function matchingStages(client:DataClient,org:string,query:Query) {
+  if (query.view!=="opportunities" || !query.essentialStage || !query.funnel || query.id) return [];
+  const model=verified(await commercialPipelines(client,org).eq("id",query.funnel).maybeSingle());
+  return model ? configuration.parse(model.configuration).stages.filter(stage=>essentialStage(stage)===query.essentialStage) : [];
+}
+
+function commercialRows(client: DataClient, org: string, options: Query, count?:"exact", withConfirmation = false, stages:string[] = []) {
   const {view,id,funnel,stage,status,q,owner,segment,list,tag,sort,archive,favorite,customer,company} = options;
   const selectedFields = withConfirmation ? fields[view] + ",amount_confirmed_cents" : fields[view];
   const query = client.from(tables[view]).select(selectedFields,{count}).eq("organization_id",org);
@@ -59,6 +71,17 @@ function commercialRows(client: DataClient, org: string, options: Query, count?:
     if (funnel) query.eq("crm_id",funnel);
     if (stage) query.eq("stage",stage);
     if (status) query.eq("outcome",status);
+    if (options.essentialStage) {
+      const closed=(["won","lost"] as const).find(outcome=>essentialStage("",outcome)===options.essentialStage);
+      const includesClosed=closed && (!status || status===closed);
+      const includesOpen=stages.length && (!status || status==="open");
+      // PostgREST expects quotes and escaped backslashes inside its in() list.
+      const quoted=stages.map(value=>JSON.stringify(value)).join(",");
+      if (includesOpen && includesClosed) query.or(`and(outcome.eq.open,stage.in.(${quoted})),outcome.eq.${closed}`);
+      else if (includesOpen) query.eq("outcome","open").filter("stage","in",`(${quoted})`);
+      else if (includesClosed) query.eq("outcome",closed);
+      else query.is("id",null);
+    }
   }
   if (lead) {
     if (status) query.eq("status",status);
@@ -82,10 +105,11 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
   limitRead(userId);
   const offset = (options.page-1)*pageSize;
   const view = options.view;
-  const selection = commercialRows(client,org,options);
+  const stages=await matchingStages(client,org,options);
+  const selection = commercialRows(client,org,options,undefined,false,stages);
   const countDealAmounts = view === "opportunities" && !options.id;
   const dealsWithConfirmation = async () => {
-    const response = await commercialRows(client,org,options,undefined,true).range(offset,offset+pageSize);
+    const response = await commercialRows(client,org,options,undefined,true,stages).range(offset,offset+pageSize);
     return ["42703","PGRST204"].includes(response.error?.code??"") ? selection.range(offset,offset+pageSize) : response;
   };
   const documents = view === "documents" || view === "proposals";
@@ -101,7 +125,7 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
   ]) : null;
   const [items, pipelines, members, contacts, companies, saved, templates, weights, deals, variants, amounts] = await Promise.all([
     returns ?? (countDealAmounts ? dealsWithConfirmation() : options.id ? selection : selection.range(offset,offset+pageSize)),
-    ["leads","opportunities"].includes(view) ? client.from("crm_configurations").select("id,name,configuration,revision").eq("organization_id",org).order("name").limit(100) : null,
+    ["leads","opportunities"].includes(view) ? commercialPipelines(client,org).limit(100) : null,
     !documents ? client.rpc("commercial_members",{org}) : null,
     view === "opportunities" || documents ? client.from("commercial_contacts").select(contactOptionFields).eq("organization_id",org).is("archived_at",null).order("name").limit(100) : null,
     view === "contacts" ? client.from("commercial_companies").select(companyOptionFields).eq("organization_id",org).order("name").limit(100) : null,
@@ -128,8 +152,8 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
   const selectedDeal = selectedDealQuery ? verified(await (requestedDeal ? selectedDealQuery.is("archived_at",null) : selectedDealQuery).maybeSingle()) : null;
   if (requestedDeal && (!selectedDeal || (requestedContact && selectedDeal.contact_id!==requestedContact))) throw new ApiError("not_found");
   if (selectedDeal && !dealOptions.some(item=>item.id===selectedDeal.id)) {
-    const {id,title,contact_id}=selectedDeal;
-    dealOptions.unshift({id,title,contact_id});
+    const {id,title,contact_id,contact}=selectedDeal;
+    dealOptions.unshift({id,title,contact_id,contact});
   }
   const contactIds = new Set([requestedContact,selectedDeal?.contact_id,current?.contact_id].filter((id): id is string=>Boolean(id)));
   const missingContacts = [...contactIds].filter(id=>!contactOptions.some(item=>item.id===id));
@@ -180,7 +204,9 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     companies:companyOptions, views:saved ? verified(saved) ?? [] : [], templates:templates ? verified(templates) ?? [] : [],
     weights:weights ? verified(weights) ?? defaultWeights : defaultWeights, deals:dealOptions, entries, relatedDeals, relatedDocuments, relatedContacts, offer,
     today,
-    dealTotals: amounts && !amounts.error && amounts.data!==null ? dealAmountTotals.parse(amounts.data) : null,
+    dealTotals: amounts && !amounts.error && amounts.data!==null
+      ? dealAmountTotals.parse(amounts.data).filter(item=>!options.essentialStage || essentialStage(item.stage,item.outcome)===options.essentialStage)
+      : null,
   };
 }
 
@@ -189,7 +215,8 @@ export async function commercialExport(org:string,raw:unknown) {
   if (query.view !== "leads" && query.view !== "opportunities" && query.view !== "contacts") throw new ApiError("invalid");
   const {client,userId} = await organizationAccess(org,"write");
   limitExport(userId);
-  const result = await commercialRows(client,org,query,"exact").limit(1000);
+  const stages=await matchingStages(client,org,query);
+  const result = await commercialRows(client,org,query,"exact",false,stages).limit(1000);
   const data = verified(result);
   if (result.count===null) throw new ApiError("unavailable");
   if (result.count>1000) throw new ApiError("too_large");

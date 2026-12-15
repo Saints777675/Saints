@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-15 · Orçamentos no celular
+
+- Organiza os orçamentos do Funil em uma coluna nas telas estreitas, com contato, etapa e próximo retorno em cada pedido.
+- Filtra por etapas do funil selecionado, distingue lista vazia de busca sem resultados e permite mudar a etapa por toque ou teclado.
+- Abre o editor de propostas diretamente do orçamento e mostra os documentos vinculados para consulta após um novo login.
+
 ## 2026-12-15 · Painel Hoje e primeiros passos
 
 - Mostra os retornos de hoje e atrasados, os orçamentos em aberto e a ação de registrar um orçamento no Essencial e no Pro.

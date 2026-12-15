@@ -119,7 +119,7 @@ test("agência cadastra lead, move negociação por teclado e aprova proposta no
   await page.getByRole("combobox", { name: "Ação", exact: true }).selectOption("restore");
   await expect(bulkConfirmation).not.toBeChecked();
 
-  const selector = page.getByLabel(`Etapa da negociação ${leadName}`);
+  const selector = page.getByRole("combobox",{name:`Etapa de ${leadName}`,exact:true});
   await expect(selector).toHaveValue("Novo lead");
   await selector.focus();
   await selector.press("ArrowDown");

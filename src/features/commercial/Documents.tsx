@@ -15,7 +15,7 @@ type TemplateContent = Pick<Content,"scope"|"items"|"terms">;
 type Version = {version:number;snapshot:Partial<Content>;created_at:string};
 type DocumentRow = {id:string;kind:Kind;title:string;current_version:number;approved_version:number|null;contact_id?:string|null;opportunity_id?:string|null;commercial_document_versions?:Version[]};
 type ContactOption = {id:string;name:string};
-type DealOption = {id:string;title:string;contact_id?:string|null};
+type DealOption = {id:string;title:string;contact_id?:string|null;contact?:string};
 type TemplateOption = TemplateContent & {id:string;name:string;kind:Kind};
 export type DocumentCommand = Extract<CommercialCommand,{action:"save_document"|"approve_document"|"save_template"}>;
 
@@ -175,7 +175,7 @@ function DocumentEditor({data,document,version,defaultDeal,defaultContact,dispat
       {kind==="contract"&&<p>{legalNotice}</p>}
       <Field name="title" label="Título" help="" maxLength={120} required defaultValue={values?.title ?? (initialDeal ? `${documentKinds[kind]} · ${initialDeal.title}`.slice(0,120) : "")}/>
       <Field name="brand" label="Nome da empresa emissora" help="" maxLength={120} defaultValue={values?.brand}/>
-      {!linkedContact&&<Field name="client_name" label="Nome do destinatário" help="Opcional. Use o contato do CRM para criar o vínculo." maxLength={120} defaultValue={values?.client_name}/>}
+      {!linkedContact&&<Field name="client_name" label="Nome do destinatário" help="Opcional. Use o contato do CRM para criar o vínculo." maxLength={120} defaultValue={values?.client_name ?? initialDeal?.contact}/>}
       <Field name="logo" label="Logotipo da empresa" help="PNG ou JPEG de até 300 KB e 2048 px por lado." type="file" accept="image/png,image/jpeg" onChange={async event=>{
         const file=event.target.files?.[0];
         const operation=++fileVersion.current;
