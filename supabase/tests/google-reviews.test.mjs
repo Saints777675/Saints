@@ -18,7 +18,8 @@ const migrations = [
   "20261212161853_organization_essential_plan",
   "20261214120000_support_handoff",
   "20261214180000_support_quick_replies",
-  "20261216150000_google_reviews_engine",
+  "20261216150000_capture_pages",
+  "20261216160000_google_reviews_engine",
 ];
 
 const officialUrl = "https://g.page/r/OficinaExemplo123/review";

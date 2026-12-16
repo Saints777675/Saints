@@ -1,12 +1,13 @@
 import "server-only";
-import { emptyBusinessProfile } from "@/features/workspace/business-profile";
+import { emptyBusinessProfile, type BusinessProfile } from "@/features/workspace/business-profile";
 import type { organizationAccess } from "./access";
 
 type Database = Awaited<ReturnType<typeof organizationAccess>>["client"];
 const profileFields = "business_name,hours,services,payment";
 const shortcutFields = "business_name,hours,services,payment,pix_key,location,scheduling";
+const captureFields = "whatsapp_number,whatsapp_message,capture_revision";
 const reviewFields =
-  "business_name,hours,services,payment,pix_key,location,scheduling,google_review_url,google_reviews_enabled,google_reviews_min_interval_days,google_reviews_auto_on_won";
+  "google_review_url,google_reviews_enabled,google_reviews_min_interval_days,google_reviews_auto_on_won";
 
 function missingColumn(error: { code?: string } | null) {
   return error?.code === "42703" || error?.code === "PGRST204";
@@ -14,37 +15,31 @@ function missingColumn(error: { code?: string } | null) {
 
 export async function readBusinessProfile(client: Database, organizationId: string) {
   const table = client.from("organization_business_profiles");
-  const full = await table.select(reviewFields).eq("organization_id", organizationId).maybeSingle();
-  if (!full.error) {
-    return {
-      profile: full.data ? { ...emptyBusinessProfile, ...full.data } : null,
-      available: true,
-      shortcutsAvailable: true,
-      reviewsAvailable: true,
-    };
-  }
-  if (!missingColumn(full.error)) {
-    return { profile: null, available: false, shortcutsAvailable: false, reviewsAvailable: false };
+  const candidates = [
+    { select: `${shortcutFields},${captureFields},${reviewFields}`, shortcuts: true, capture: true, reviews: true },
+    { select: `${shortcutFields},${reviewFields}`, shortcuts: true, capture: false, reviews: true },
+    { select: `${shortcutFields},${captureFields}`, shortcuts: true, capture: true, reviews: false },
+    { select: `${profileFields},location,${captureFields}`, shortcuts: false, capture: true, reviews: false },
+    { select: shortcutFields, shortcuts: true, capture: false, reviews: false },
+    { select: profileFields, shortcuts: false, capture: false, reviews: false },
+  ] as const;
+
+  for (const candidate of candidates) {
+    const response = await table.select(candidate.select).eq("organization_id", organizationId).maybeSingle();
+    if (!response.error) {
+      const data = response.data as Partial<BusinessProfile> | null;
+      return {
+        profile: data ? { ...emptyBusinessProfile, ...data } : null,
+        available: true,
+        shortcutsAvailable: candidate.shortcuts,
+        captureAvailable: candidate.capture,
+        reviewsAvailable: candidate.reviews,
+      };
+    }
+    if (!missingColumn(response.error)) {
+      return { profile: null, available: false, shortcutsAvailable: false, captureAvailable: false, reviewsAvailable: false };
+    }
   }
 
-  const withShortcuts = await table.select(shortcutFields).eq("organization_id", organizationId).maybeSingle();
-  if (!withShortcuts.error) {
-    return {
-      profile: withShortcuts.data ? { ...emptyBusinessProfile, ...withShortcuts.data } : null,
-      available: true,
-      shortcutsAvailable: true,
-      reviewsAvailable: false,
-    };
-  }
-  if (!missingColumn(withShortcuts.error)) {
-    return { profile: null, available: false, shortcutsAvailable: false, reviewsAvailable: false };
-  }
-
-  const legacy = await table.select(profileFields).eq("organization_id", organizationId).maybeSingle();
-  return {
-    profile: legacy.data ? { ...emptyBusinessProfile, ...legacy.data } : null,
-    available: !legacy.error,
-    shortcutsAvailable: false,
-    reviewsAvailable: false,
-  };
+  return { profile: null, available: false, shortcutsAvailable: false, captureAvailable: false, reviewsAvailable: false };
 }

@@ -2,6 +2,7 @@
 
 import { useActionState, useState, type ChangeEvent } from "react";
 import { Button, Checkbox, Field } from "@/components/ui/controls";
+import type { ReviewedProspect } from "@/server/modules/organizations/capture";
 import { saveBusinessProfile } from "./business-profile-action";
 import type { BusinessProfile } from "./business-profile";
 
@@ -11,18 +12,44 @@ export function BusinessProfileForm({
   editable,
   available,
   shortcutsAvailable,
+  captureAvailable = false,
   reviewsAvailable = false,
+  prospects = [],
 }: {
   organization: string;
   profile: BusinessProfile;
   editable: boolean;
   available: boolean;
   shortcutsAvailable: boolean;
+  captureAvailable?: boolean;
   reviewsAvailable?: boolean;
+  prospects?: ReviewedProspect[];
 }) {
   const [message, action, pending] = useActionState(saveBusinessProfile.bind(null, organization), "");
   const [draft, setDraft] = useState(profile);
-  function field(name: "business_name" | "hours" | "services" | "payment" | "pix_key" | "location" | "scheduling" | "google_review_url") {
+  const [choice, setChoice] = useState("");
+  const [imported, setImported] = useState(false);
+
+  const fieldsOverLimit = [
+    draft.business_name.length > 100 ? "nome do negócio" : "",
+    draft.hours.length > 300 ? "horário de atendimento" : "",
+    draft.services.length > 2000 ? "serviços e preços" : "",
+    draft.location.length > 300 ? "endereço ou localização" : "",
+  ].filter(Boolean);
+
+  function field(
+    name:
+      | "business_name"
+      | "hours"
+      | "services"
+      | "payment"
+      | "pix_key"
+      | "location"
+      | "scheduling"
+      | "whatsapp_number"
+      | "whatsapp_message"
+      | "google_review_url",
+  ) {
     return {
       name,
       value: draft[name],
@@ -33,8 +60,50 @@ export function BusinessProfileForm({
       },
     };
   }
+
   return (
     <form className="sa-form" action={action}>
+      {editable && prospects.length > 0 && (
+        <fieldset className="reviews-settings-fieldset">
+          <legend>Prévia revisada do prospect</legend>
+          <label>
+            Selecione a prévia
+            <select value={choice} onChange={event => setChoice(event.currentTarget.value)}>
+              <option value="">Selecione</option>
+              {prospects.map((item, index) => (
+                <option value={item.id} key={item.id}>
+                  {item.business_name || "Prévia revisada " + (index + 1)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            variant="secondary"
+            disabled={!choice || pending}
+            onClick={() => {
+              const selected = prospects.find(item => item.id === choice);
+              if (!selected) return;
+              setDraft(values => ({
+                ...values,
+                business_name: selected.business_name || values.business_name,
+                hours: selected.hours || values.hours,
+                services: selected.services || values.services,
+                location: selected.location || values.location,
+              }));
+              setImported(true);
+            }}
+          >
+            Importar da prévia do prospect
+          </Button>
+          {imported && (
+            <p role="status">
+              {fieldsOverLimit.length > 0
+                ? "Antes de salvar, reduza o texto de " + fieldsOverLimit.join(", ") + "."
+                : "Dados copiados para o formulário. Revise e salve para continuar."}
+            </p>
+          )}
+        </fieldset>
+      )}
       <Field {...field("business_name")} label="Nome do negócio" help="" maxLength={100} minLength={2} required />
       <label>
         Horário de atendimento
@@ -44,6 +113,30 @@ export function BusinessProfileForm({
         Serviços e preços
         <textarea {...field("services")} maxLength={2000} rows={3} />
       </label>
+      {(shortcutsAvailable || captureAvailable) && (
+        <Field
+          {...field("location")}
+          label="Endereço ou localização"
+          help={captureAvailable ? "Aparece na página ao publicar." : ""}
+          maxLength={300}
+        />
+      )}
+      {captureAvailable && (
+        <>
+          <Field
+            {...field("whatsapp_number")}
+            type="tel"
+            autoComplete="tel"
+            label="Número de WhatsApp"
+            help="Use + e o código do país. O número ficará disponível no botão público."
+            maxLength={40}
+          />
+          <label>
+            Mensagem inicial do WhatsApp
+            <textarea {...field("whatsapp_message")} maxLength={240} rows={2} />
+          </label>
+        </>
+      )}
       <label>
         Formas de pagamento aceitas
         <textarea {...field("payment")} maxLength={500} rows={2} />
@@ -51,7 +144,6 @@ export function BusinessProfileForm({
       {shortcutsAvailable && (
         <>
           <Field {...field("pix_key")} label="Chave Pix" help="Cadastre a chave que a equipe pode compartilhar com clientes." maxLength={77} />
-          <Field {...field("location")} label="Localização ou endereço" help="" maxLength={300} />
           <label>
             Instruções ou link de agendamento
             <textarea {...field("scheduling")} maxLength={400} rows={2} />

@@ -25,6 +25,10 @@ export async function saveBusinessProfile(organization: string, _previous: strin
         return "Informe a localização em uma linha, com até 300 caracteres.";
       case "scheduling":
         return "Informe instruções de agendamento ou um link HTTP ou HTTPS válido, com até 400 caracteres.";
+      case "whatsapp_number":
+        return "Informe o WhatsApp com +, código do país e número.";
+      case "whatsapp_message":
+        return "A mensagem inicial do WhatsApp aceita até 240 caracteres.";
       case "google_review_url":
         return checked.error.issues[0]?.message ?? "Informe um link oficial de avaliação do Google válido.";
       case "google_reviews_min_interval_days":
@@ -33,6 +37,8 @@ export async function saveBusinessProfile(organization: string, _previous: strin
         return "Confira o nome do negócio e o tamanho dos campos.";
     }
   }
+  const { capture_revision: _, ...values } = checked.data;
+  void _;
   try {
     const active = await currentWorkspace(organization);
     if (!active || !["owner", "admin"].includes(active.role)) {
@@ -40,10 +46,10 @@ export async function saveBusinessProfile(organization: string, _previous: strin
     }
     const { client } = await organizationAccess(organization, "write");
     const table = client.from("organization_business_profiles");
-    const update = await table.update(checked.data).eq("organization_id", organization).select("organization_id").maybeSingle();
+    const update = await table.update(values).eq("organization_id", organization).select("organization_id").maybeSingle();
     if (update.error) throw update.error;
     if (!update.data) {
-      const insert = await table.insert({ organization_id: organization, ...checked.data });
+      const insert = await table.insert({ organization_id: organization, ...values });
       if (insert.error?.code === "23505") {
         return "Os dados foram alterados em outra sessão. Recarregue a página e confira antes de salvar novamente.";
       }
