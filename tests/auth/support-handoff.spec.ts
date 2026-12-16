@@ -232,12 +232,12 @@ test("respostas rápidas consultam o perfil atual, preservam o rascunho e exigem
     await settings.goto("/app/settings/workspace?" + new URLSearchParams({organization:organization.id}));
     const form = settings.getByRole("region", {name:"Dados do negócio"});
     await form.getByLabel("Chave Pix").fill("chave inválida");
-    await form.getByLabel("Localização ou endereço").fill("Rua Exemplo, 321");
+    await form.getByLabel("Endereço ou localização").fill("Rua Exemplo, 321");
     await form.getByLabel("Serviços e preços").fill("Revisão completa — R$ 290");
     await form.getByLabel("Instruções ou link de agendamento").fill("https://agenda.oficina.example/");
     await form.getByRole("button", {name:"Salvar dados da empresa"}).click();
     await expect(form.getByRole("status")).toContainText("Confira o formato da chave Pix");
-    await expect(form.getByLabel("Localização ou endereço")).toHaveValue("Rua Exemplo, 321");
+    await expect(form.getByLabel("Endereço ou localização")).toHaveValue("Rua Exemplo, 321");
     await form.getByLabel("Chave Pix").fill("pagamentos@oficina.example");
     await form.getByRole("button", {name:"Salvar dados da empresa"}).click();
     await expect(form.getByRole("status")).toContainText("Dados da empresa salvos.");

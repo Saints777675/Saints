@@ -104,7 +104,9 @@ export function createSimulatedWhatsApp({check, reply}: {
     },
     async probe(organizationId, incidentId) {
       if (!reply) return false;
-      const expectedReply = `SAINTS-OK-${crypto.randomUUID()}`;
+      // Keep the simulated marker alphabetic so it cannot look like a phone number.
+      const marker = crypto.randomUUID().replace(/[0-9]/g, digit => "ghijklmnop"[Number(digit)]);
+      const expectedReply = `SAINTS-OK-${marker}`;
       const message = `Responda somente com ${expectedReply}`;
       const answer = await reply({organizationId, incidentId, message, expectedReply});
       return answer.trim() === expectedReply;

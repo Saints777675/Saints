@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-16 · Verificação de qualidade
+
+- Corrige a mensagem simulada de retomada do WhatsApp para evitar falsos positivos no filtro de privacidade da Saints IA.
+- Atualiza o teste de respostas rápidas para usar o rótulo de endereço exibido em Minha Empresa.
+
 ## 2026-12-16 · Página Expressa e Motor de Avaliações no Google
 
 - Adiciona configuração do link oficial de avaliação do Google (`g.page` e `search.google.com/local/writereview`) e intervalo mínimo em Minha Empresa, com edição restrita a proprietários e administradores.
