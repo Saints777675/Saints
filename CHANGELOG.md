@@ -1,5 +1,6 @@
 # Histórico de mudanças
 
+<<<<<<< HEAD
 ## 2026-12-16 · Motor de Avaliações no Google
 
 - Adiciona configuração do link oficial de avaliação do Google (`g.page` e `search.google.com/local/writereview`) e intervalo mínimo em Minha Empresa, com edição restrita a proprietários e administradores.
@@ -41,6 +42,8 @@
 - Registra incidentes por organização, reserva um único alerta após dez minutos contínuos de queda e mede a duração até a resposta validada na retomada.
 - Adiciona transportes locais simulados e valida o ciclo da queda à resposta da Saints IA com banco e FastAPI de teste.
 
+=======
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
 ## 2026-12-12 · Saints Essencial
 
 - Valida senhas de 6 a 12 caracteres no cadastro e na redefinição, mantém a verificação de vazamentos e usa a confirmação de e-mail do Supabase.

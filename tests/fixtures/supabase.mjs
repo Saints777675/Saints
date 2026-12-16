@@ -24,6 +24,7 @@ const workspacePreferences = new Map();
 const notificationReads = new Map();
 const additionalSpaces = new Map();
 const commercialContexts = new Map();
+<<<<<<< HEAD
 const savedDocuments = new Map();
 const dashboardLeads = new Map();
 const dashboardFailures = new Set();
@@ -41,6 +42,9 @@ const validGoogleReviewUrl = target => typeof target === "string" && target.leng
   /^https:\/\/g\.page\/r\/[A-Za-z0-9_-]{3,80}\/review$/.test(target)
   || /^https:\/\/search\.google\.com\/local\/writereview\?placeid=[A-Za-z0-9_-]{10,120}$/.test(target)
 );
+=======
+const businessProfiles = new Map();
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
 let signupAutoConfirm = false;
 const key = randomBytes(32);
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -424,6 +428,7 @@ const server = createServer(async (request, response) => {
       return send(response,200,memberships.filter(row=>!filter||filter==="eq."+row.organization_id));
     }
     const commercialOrg = workspaces.get(account.user.id)?.organizationId;
+<<<<<<< HEAD
     const scopedOrg=searchParams.get("organization_id")?.slice(3);
     const canReadOrg=scopedOrg && (scopedOrg===commercialOrg || additionalSpaces.get(account.user.id)?.some(space=>space.organization_id===scopedOrg));
     if (pathname === "/rest/v1/rpc/record_ai_simulator_use" && method === "POST") {
@@ -442,11 +447,14 @@ const server = createServer(async (request, response) => {
       if (row?.status === "missing") return send(response, 404, { code: "PGRST205", message: "Missing test relation" });
       return send(response, 200, row ? [row] : []);
     }
+=======
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
     if (pathname === "/rest/v1/organization_business_profiles") {
       const input=method==="GET"?{}:await read(request);
       const org=input.organization_id??searchParams.get("organization_id")?.slice(3);
       if (org!==commercialOrg) return send(response,403,{code:"42501",message:"Forbidden"});
       const existing=businessProfiles.get(org);
+<<<<<<< HEAD
       const columns=searchParams.get("select");
       const project=row=>columns&&columns!=="*" ? Object.fromEntries(columns.split(",").map(key=>[key,row[key]])) : row;
       if (method==="GET") return send(response,200,existing?[project(existing)]:[]);
@@ -636,6 +644,20 @@ const server = createServer(async (request, response) => {
       }
       const emptyCommercial=/^\/rest\/v1\/commercial_(leads|documents|contacts|companies|activities|views|document_templates|score_settings)$/u.test(pathname);
       if (emptyCommercial && ["GET","HEAD"].includes(method)) {
+=======
+      if (method==="GET") return send(response,200,existing?[existing]:[]);
+      if (method==="PATCH"&&!existing) return send(response,200,[]);
+      if (method==="POST"&&existing) return send(response,409,{code:"23505"});
+      const row={...input,organization_id:org};
+      businessProfiles.set(org,row);
+      return send(response,method==="POST"?201:200,[row]);
+    }
+    const commercialContext = commercialContexts.get(commercialOrg);
+    if (account.user.email.startsWith("essential-") && !commercialContext) {
+      if (pathname==="/rest/v1/rpc/commercial_members" && method==="POST") return send(response,200,[]);
+      const emptyCommercial=/^\/rest\/v1\/commercial_(leads|documents|contacts|views|document_templates|score_settings)$/u.test(pathname);
+      if ((emptyCommercial && ["GET","HEAD"].includes(method)) || (pathname==="/rest/v1/crm_opportunities" && method==="HEAD")) {
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
         const isOwn=searchParams.get("organization_id")==="eq."+commercialOrg;
         if (!isOwn) return send(response,200,[]);
         response.writeHead(200,{"Content-Type":"application/json","Content-Range":"*/0"});

@@ -6,16 +6,24 @@ import { Button, Checkbox, Field } from "@/components/ui/controls";
 import { configuration, initial, type Configuration } from "@/features/crm/templates";
 import { displayDate } from "@/features/crm/follow-ups";
 import { z } from "@/lib/validation.mjs";
+<<<<<<< HEAD
 import { dealAmountInput, formatDealAmount, parseDealAmount } from "./deal-money";
 import { essentialStage, essentialStages } from "./essential-stages";
 import { commercialCommand, commercialUrl, dealColumns, viewSettings, type CommercialCommand, type DealAmountTotals, type ViewSettings } from "./contracts";
 import { DealReviewInvite } from "@/features/reviews/DealReviewInvite";
+=======
+import { essentialStage, essentialStages } from "./essential-stages";
+import { commercialCommand, commercialUrl, dealColumns, viewSettings, type CommercialCommand, type ViewSettings } from "./contracts";
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
 
 type Pipeline = { id: string; name: string; configuration: Configuration; revision: number };
 type Choice = { id: string; name: string };
 type DealData = { rows: unknown[]; dealTotals?:DealAmountTotals|null; pipelines: Pipeline[]; contacts: Choice[]; members: { id: string; label: string }[]; views: { id: string; name: string; settings: unknown }[] };
 type Dispatch = (payload: CommercialCommand) => Promise<unknown>;
+<<<<<<< HEAD
 type Save = (payload: CommercialCommand, success: string) => Promise<boolean>;
+=======
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
 type Props = { essential:boolean; organization: string; data: DealData; record?: string; writable: boolean; dispatch: Dispatch; settings: ViewSettings; onSettings: (settings: ViewSettings) => void };
 
 const outcomeText = { open: "Aberta", won: "Ganha", lost: "Perdida" };
@@ -217,6 +225,7 @@ function DealFollowUp({ item, pending, save }: { item: DealRow; pending: boolean
   </details>;
 }
 
+<<<<<<< HEAD
 function DealValue({item,editable,available,pending,save}:{
   item:DealRow;editable:boolean;available:boolean;pending:boolean;save:Save;
 }) {
@@ -274,6 +283,8 @@ function DealValue({item,editable,available,pending,save}:{
   </div>;
 }
 
+=======
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
 export function Deals({ organization, data, record, writable, dispatch, settings, onSettings, essential }: Props) {
   const heading = useId();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -310,6 +321,7 @@ export function Deals({ organization, data, record, writable, dispatch, settings
     : settings.group === "owner" ? [...grouped.keys()].map(id => [id, memberLabel(id)] as const)
       : Object.entries(outcomeText);
   const groupRecords = (group: string) => grouped.get(group) ?? [];
+<<<<<<< HEAD
   const board = settings.layout === "board";
   function columnAmounts(group:string) {
     if (!totals || (!essential && settings.group==="owner")) return null;
@@ -325,6 +337,8 @@ export function Deals({ organization, data, record, writable, dispatch, settings
       {(category==="Fechado / Agendado"||closed.length>0)&&<p>Total confirmado <strong>{formatDealAmount(closed.reduce((cents,item)=>cents+item.confirmed_cents,0))}</strong></p>}
     </div>;
   }
+=======
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
   const stageForGroup = (item:DealRow, group:string) => {
     const stages=modelFor(item)?.configuration.stages??[];
     return essential?stages.find(stage=>essentialStage(stage)===group):stages.find(stage=>stage===group);
@@ -367,7 +381,11 @@ export function Deals({ organization, data, record, writable, dispatch, settings
       return value ? [[value,group] as const] : [];
     }):stages.map(stage=>[stage,stage] as const);
     const missing=!options.some(([stage])=>stage===item.stage);
+<<<<<<< HEAD
     return writable && (!essential||item.outcome==="open") && <label>Etapa da negociação<select aria-label={"Etapa da negociação "+item.title} className="sa-input" value={item.stage} disabled={pending}
+=======
+    return writable && (!essential||item.outcome==="open") && <label>Etapa de {item.title}<select className="sa-input" value={item.stage} disabled={pending}
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
     onChange={event => move(item, event.target.value)}>
     {missing && <option value={item.stage}>{item.stage}</option>}
     {options.map(([stage,label]) => <option key={stage} value={stage}>{label}</option>)}
@@ -377,8 +395,12 @@ export function Deals({ organization, data, record, writable, dispatch, settings
     onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.id); setDragging(item.id); }}
     onDragEnd={() => { setDragging(undefined); setHovered(undefined); }}>
     <h4>{titleLink(item)}</h4>
+<<<<<<< HEAD
     <dl>{(essential?["contact","next_contact"] as const:settings.columns.filter(column=>!board||column!=="amount_cents")).map(column => <div key={column} className="sa-row"><dt>{columns[column]}</dt><dd>{cell(item, column)}</dd></div>)}</dl>
     {board&&<DealValue item={item} available={Boolean(totals)} editable={writable&&!item.archived_at} pending={pending} save={save}/>}
+=======
+    <dl>{(essential?["contact","next_contact"] as const:settings.columns).map(column => <div key={column} className="sa-row"><dt>{columns[column]}</dt><dd>{cell(item, column)}</dd></div>)}</dl>
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
     {position(item)}{!essential&&writable && selection(item)}
   </article>;
 
@@ -457,10 +479,14 @@ export function Deals({ organization, data, record, writable, dispatch, settings
     </details>}
     {message && <p role="status">{message}</p>}
     {items.length === 0 && <p>Nenhuma negociação com os filtros atuais.</p>}
+<<<<<<< HEAD
     {board&&totalClosed>0&&<p role="status" className="commercial-value-coverage">
       {totalConfirmed} de {totalClosed} cards fechados com valor confirmado ({Math.round(totalConfirmed/totalClosed*100)}%) · filtros atuais
     </p>}
     {board ? <div className={essential?"commercial-board commercial-board-essential":"commercial-board"} role="region" aria-label="Quadro de negociações" tabIndex={0}>{groups.map(([group, label]) => {
+=======
+    {settings.layout === "board" ? <div className={essential?"commercial-board commercial-board-essential":"commercial-board"} role="region" aria-label="Quadro de negociações" tabIndex={0}>{groups.map(([group, label]) => {
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
       const row = items.find(item => item.id === dragging);
       return <section className="sa-card" key={group} aria-label={label} data-drop-target={hovered === group || undefined}
         onDragOver={event => {
@@ -471,7 +497,11 @@ export function Deals({ organization, data, record, writable, dispatch, settings
           const stage=stageForGroup(row,group);
           event.preventDefault(); setDragging(undefined); setHovered(undefined);
           if (stage) move(row,stage);
+<<<<<<< HEAD
         }}><h3>{label}</h3>{columnAmounts(group)}{hovered === group && <p>Solte para mover.</p>}
+=======
+        }}><h3>{label}</h3>{hovered === group && <p>Solte para mover.</p>}
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
         {groupRecords(group).map(card)}{!groupRecords(group).length && <p>Sem negociações nesta página.</p>}
       </section>;
     })}</div> : groups.filter(([group]) => groupRecords(group).length > 0).map(([group, label]) => <section key={group} className="sa-card" aria-label={label}>

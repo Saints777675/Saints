@@ -6,11 +6,15 @@ import { CookieControls } from "@/features/public/CookieControls";
 import { notFound } from "next/navigation";
 import { currentWorkspace } from "@/server/modules/organizations/experience";
 import { organizationAccess } from "@/server/modules/organizations/access";
+<<<<<<< HEAD
 import { readBusinessProfile } from "@/server/modules/organizations/business-profile";
 import { BusinessProfileForm } from "./BusinessProfileForm";
 import { emptyBusinessProfile } from "./business-profile";
 import { AiSimulator } from "./AiSimulator";
 import { GoogleReviewsPanel } from "@/features/reviews/GoogleReviewsPanel";
+=======
+import { BusinessProfileForm, type BusinessProfile } from "./BusinessProfileForm";
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
 
 const settingsTitles:Record<string,string>={profile:"Perfil",workspace:"Seu espaço",security:"Segurança",privacy:"Privacidade",appearance:"Aparência"};
 export async function Settings({demo,view,organization}:{demo:boolean;view?:string;organization?:string}){
@@ -20,6 +24,7 @@ export async function Settings({demo,view,organization}:{demo:boolean;view?:stri
  {view==="appearance"&&<p>A demonstração usa a identidade escura da Saints.</p>}
  <div className="sa-links"><Link prefetch={false} href="/demo">Reiniciar demonstração</Link><Link prefetch={false} href="/login">Entrar em uma conta</Link></div></>;
  const {user,workspace:data}=await loadWorkspace();
+<<<<<<< HEAD
  const businessView=!view||view==="workspace";
  const active=businessView?await currentWorkspace(organization).catch(()=>undefined):undefined;
  if (organization&&businessView&&!active) notFound();
@@ -30,6 +35,20 @@ export async function Settings({demo,view,organization}:{demo:boolean;view?:stri
  if (essentialBusiness) {
    return <><h1>Minha Empresa</h1>
      {business}
+=======
+ const active=(!view||view==="workspace")?await currentWorkspace(organization).catch(()=>undefined):undefined;
+ if (organization&&(!view||view==="workspace")&&!active) notFound();
+ if ((!view||view==="workspace")&&active?.plan!=="pro") {
+   const fallback:BusinessProfile={business_name:active?.name??data?.name??"",hours:"",services:"",payment:""};
+   const result=active?await organizationAccess(active.id,"read").then(({client})=>
+     client.from("organization_business_profiles").select("business_name,hours,services,payment").eq("organization_id",active.id).maybeSingle()
+   ).catch(()=>null):null;
+   const available=Boolean(result&&!result.error);
+   return <><h1>Minha Empresa</h1>
+     <section className="sa-card" aria-label="Dados do negócio">
+       {active?<BusinessProfileForm key={active.id} organization={active.id} profile={result?.data??fallback} available={available} editable={available&&(active.role==="owner"||active.role==="admin")}/>:<p>Escolha uma empresa à qual você tem acesso.</p>}
+     </section>
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
      <footer className="essential-business-footer"><Link prefetch={false} href="/forgot-password">Alterar senha</Link><SignOutForm/></footer>
    </>;
  }

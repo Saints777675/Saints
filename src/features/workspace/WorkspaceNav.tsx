@@ -77,8 +77,12 @@ export function WorkspaceBreadcrumbs({base}:{base:string}){
   if (base==="/app" && organizationPlan(workspace?.active.plan)==="essential") {
     const path=base+"/"+[section,view].filter(Boolean).join("/");
     const extra:Record<string,string>={"/app/settings":"Minha Empresa","/app/sales":"Leads","/app/sales/leads":"Leads","/app/sales/contacts":"Contatos","/app/sales/documents":"Documentos","/app/sales/follow-ups":"Retornos","/app/sales/activities":"Histórico"};
+<<<<<<< HEAD
     const label=essentialNavigation.find(([,href])=>href===path)?.[0] ?? extra[path]
       ?? (section==="support"?"Atendimento":section==="crm"?"Orçamentos":undefined);
+=======
+    const label=essentialNavigation.find(([,href])=>href===path)?.[0] ?? extra[path] ?? (section==="crm"?"Orçamentos":undefined);
+>>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
     return label?<nav aria-label="Caminho" className="workspace-breadcrumb">
       <Link prefetch={false} href={workspacePath(base,workspace?.active.id)}>Hoje</Link><span aria-hidden="true">/</span><span aria-current="page">{label}</span>
     </nav>:null;
