@@ -7,6 +7,17 @@ const pass = "Exemplo-42!";
 const newPass = "Teste-43!";
 const exposedPassword = "Vazada-42!";
 
+async function waitForSettledAnimations(page: Page) {
+  await page.evaluate(async () => {
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await Promise.all(
+      document.getAnimations()
+        .filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map(animation => animation.finished.catch(() => undefined)),
+    );
+  });
+}
+
 async function link(request: APIRequestContext, email: string, expected: string) {
   const response = await request.get("http://127.0.0.1:3182/test/latest-email", { params: { address: email } });
   expect(response.ok()).toBeTruthy();
@@ -134,6 +145,7 @@ test("Hoje guia do primeiro orçamento à proposta revisada com progresso por or
     await expect(first).toBeFocused();
     expect(await first.evaluate(node=>node.matches(":focus-visible")&&node.getBoundingClientRect().height>=44)).toBe(true);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    await waitForSettledAnimations(page);
     expect((await new AxeBuilder({page}).include("#workspace-content").analyze()).violations).toEqual([]);
     await steps.screenshot({path:info.outputPath("primeiros-passos-"+width+".png")});
   }
@@ -223,6 +235,7 @@ test("Command, criação rápida, notificações e preferências respeitam o wor
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
     if(width!==768)await page.screenshot({path:info.outputPath(`command-${width}.png`)});
   }
+  await waitForSettledAnimations(page);
   expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   await page.keyboard.press("Escape");
 
@@ -715,6 +728,7 @@ test("encaminha ao primeiro orçamento e sincroniza a agenda após reagendar", a
       expect(await session.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
       if(width!==768) await session.screenshot({path:info.outputPath(`primeiro-orcamento-${width}.png`)});
     }
+    await waitForSettledAnimations(session);
     expect((await new AxeBuilder({page:session}).analyze()).violations).toEqual([]);
     await session.getByRole("link",{name:"Ver orçamentos",exact:true}).click();
     await expect(session.getByRole("region",{name:"Pedidos recentes"}).getByRole("link",{name:"Instalar ventilador"})).toBeVisible();
