@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { buildNeutralReviewInviteText } from "../../src/features/reviews/validation.ts";
 
 const fixturePort = Number(process.env.SAINTS_FIXTURE_SUPABASE_PORT ?? 3182);
 const sitePort = Number(process.env.SAINTS_FIXTURE_SITE_PORT ?? 3183);
@@ -37,6 +38,7 @@ const reviewFeedbacks = new Map();
 const reviewSnapshots = new Map();
 const reviewOptOuts = new Map();
 const reviewContacts = new Map();
+const retiredReviewDeals = new Set();
 const capturePages = new Map();
 const captureTotals = new Map();
 const captureProspects = new Map();
@@ -46,6 +48,11 @@ const validGoogleReviewUrl = target => typeof target === "string" && target.leng
   /^https:\/\/g\.page\/r\/[A-Za-z0-9_-]{3,80}\/review$/.test(target)
   || /^https:\/\/search\.google\.com\/local\/writereview\?placeid=[A-Za-z0-9_-]{10,120}$/.test(target)
 );
+const reviewInviteExpired = item => Date.now() - Date.parse(item.sent_at ?? item.created_at) > 30 * 86_400_000;
+const reviewOptedOut = (org, contact) => reviewOptOuts.has(`${org}:${contact}`);
+const publicReviewInvite = token => [...reviewInvites.values()].find(item =>
+  item.public_token === token && item.status !== "cancelled" && !reviewInviteExpired(item)
+  && (item.status === "sent" || !reviewOptedOut(item.organization_id, item.contact_id)));
 let signupAutoConfirm = false;
 const key = randomBytes(32);
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -232,9 +239,18 @@ const server = createServer(async (request, response) => {
   }
 
   if (pathname === "/test/seed-reviews" && method === "POST") {
-    const { email } = await read(request);
-    const org = workspaces.get(accounts.get(email)?.user.id)?.organizationId;
+    const { email, collaboratorEmail } = await read(request);
+    const workspace = workspaces.get(accounts.get(email)?.user.id);
+    const org = workspace?.organizationId;
     if (!org) return send(response, 404);
+    if (collaboratorEmail) {
+      const collaborator = accounts.get(collaboratorEmail)?.user.id;
+      if (!collaborator) return send(response, 404);
+      additionalSpaces.set(collaborator, [...(additionalSpaces.get(collaborator) ?? []), {
+        organization_id: org, role: "member", organizations: { name: workspace.name, plan: "pro" },
+      }]);
+      return send(response, 204);
+    }
     const pipeline = randomUUID();
     const configuration = {
       name: "Serviços", segment: "Serviços", goal: "Atender clientes", fields: ["Canal"],
@@ -243,8 +259,10 @@ const server = createServer(async (request, response) => {
     configurations.set(pipeline, { id: pipeline, organization_id: org, configuration, revision: 1, name: configuration.name });
     const contact1 = { id: randomUUID(), organization_id: org, name: "Carla Ferreira", email: "carla@example.org", phone: "", company_id: null, customer_at: new Date().toISOString(), favorite: false, archived_at: null, notes: "" };
     const contact2 = { id: randomUUID(), organization_id: org, name: "Diego Alves", email: "diego@example.org", phone: "", company_id: null, customer_at: new Date().toISOString(), favorite: false, archived_at: null, notes: "" };
+    const contact3 = { ...contact2, id: randomUUID(), name: "Elisa Ramos", email: "elisa@example.org" };
     reviewContacts.set(contact1.id, contact1);
     reviewContacts.set(contact2.id, contact2);
+    reviewContacts.set(contact3.id, contact3);
     const baseDeal = {
       organization_id: org, crm_id: pipeline, revision: 1, stage: "Fechado", outcome: "won",
       owner_id: null, amount_cents: 25000, amount_confirmed_cents: 25000, expected_close: null, next_contact: null,
@@ -254,11 +272,13 @@ const server = createServer(async (request, response) => {
     const deal1 = { ...baseDeal, id: randomUUID(), title: "Revisão completa", contact: contact1.name, contact_id: contact1.id };
     const deal2 = { ...baseDeal, id: randomUUID(), title: "Segundo serviço", contact: contact1.name, contact_id: contact1.id };
     const deal3 = { ...baseDeal, id: randomUUID(), title: "Instalação elétrica", contact: contact2.name, contact_id: contact2.id };
+    const deal4 = { ...baseDeal, id: randomUUID(), title: "Revisão de motor", contact: contact3.name, contact_id: contact3.id };
     opportunities.set(deal1.id, deal1);
     opportunities.set(deal2.id, deal2);
     opportunities.set(deal3.id, deal3);
+    opportunities.set(deal4.id, deal4);
     kanbanOrganizations.add(org);
-    return send(response, 200, { org, crmId: pipeline, contact1: contact1.id, contact2: contact2.id, deal1: deal1.id, deal2: deal2.id, deal3: deal3.id });
+    return send(response, 200, { org, crmId: pipeline, contact1: contact1.id, contact2: contact2.id, deal1: deal1.id, deal2: deal2.id, deal3: deal3.id, deal4: deal4.id });
   }
 
   if (pathname === "/test/seed-capture-prospect" && method === "POST") {
@@ -364,20 +384,23 @@ const server = createServer(async (request, response) => {
     }
     if (pathname === "/rest/v1/rpc/resolve_google_review_click" && method === "POST") {
       const { p_token } = await read(request);
-      const invite = [...reviewInvites.values()].find(item => item.public_token === p_token && item.status !== "cancelled");
+      const invite = publicReviewInvite(p_token);
       if (!invite) return send(response, 200, null);
       const profile = businessProfiles.get(invite.organization_id);
       if (!profile?.google_reviews_enabled || !validGoogleReviewUrl(profile.google_review_url) || profile.google_review_url !== invite.destination_url) {
         return send(response, 200, null);
       }
-      invite.click_count += 1;
-      invite.last_clicked_at = new Date().toISOString();
-      invite.updated_at = invite.last_clicked_at;
+      if (!invite.last_clicked_at || Date.now() - Date.parse(invite.last_clicked_at) >= 1000) {
+        if (invite.channel === "simulated") invite.simulated_click_count += 1;
+        else invite.click_count += 1;
+        invite.last_clicked_at = new Date().toISOString();
+        invite.updated_at = invite.last_clicked_at;
+      }
       return send(response, 200, profile.google_review_url);
     }
     if (pathname === "/rest/v1/rpc/read_google_review_landing" && method === "POST") {
       const { p_token } = await read(request);
-      const invite = [...reviewInvites.values()].find(item => item.public_token === p_token && item.status !== "cancelled");
+      const invite = publicReviewInvite(p_token);
       if (!invite) return send(response, 200, null);
       const profile = businessProfiles.get(invite.organization_id);
       if (!profile?.google_reviews_enabled || !validGoogleReviewUrl(profile.google_review_url) || profile.google_review_url !== invite.destination_url) {
@@ -389,10 +412,10 @@ const server = createServer(async (request, response) => {
     if (pathname === "/rest/v1/rpc/submit_google_review_private_feedback" && method === "POST") {
       const { p_token, p_category, p_message } = await read(request);
       if (!p_token || !p_category || !p_message || p_message.trim().length < 10) return send(response, 400, { code: "22023" });
-      const invite = [...reviewInvites.values()].find(item => item.public_token === p_token && item.status !== "cancelled");
+      const invite = publicReviewInvite(p_token);
       if (!invite) return send(response, 404, { code: "P0002" });
       const profile = businessProfiles.get(invite.organization_id);
-      if (!profile?.google_reviews_enabled || !validGoogleReviewUrl(profile.google_review_url)) return send(response, 400, { code: "23514" });
+      if (!profile?.google_reviews_enabled || profile.google_review_url !== invite.destination_url) return send(response, 400, { code: "23514" });
       const already = [...reviewFeedbacks.values()].some(item => item.organization_id === invite.organization_id && item.invite_id === invite.id);
       if (!already) {
         const id = randomUUID();
@@ -544,10 +567,11 @@ const server = createServer(async (request, response) => {
     if (pathname === "/rest/v1/google_review_invites" && method === "GET") {
       if (!canReadOrg) return send(response, 200, []);
       const opp = searchParams.get("opportunity_id")?.slice(3);
+      const contact = searchParams.get("contact_id")?.slice(3);
       const rows = [...reviewInvites.values()]
-        .filter(item => item.organization_id === scopedOrg && (!opp || item.opportunity_id === opp))
+        .filter(item => item.organization_id === scopedOrg && (!opp || item.opportunity_id === opp) && (!contact || item.contact_id === contact))
         .sort((a, b) => b.created_at.localeCompare(a.created_at));
-      return send(response, 200, rows);
+      return send(response, 200, rows.slice(0, Number(searchParams.get("limit")) || rows.length));
     }
     if (pathname === "/rest/v1/google_review_private_feedback" && method === "GET") {
       if (!canReadOrg) return send(response, 200, []);
@@ -565,16 +589,36 @@ const server = createServer(async (request, response) => {
     }
     if (pathname === "/rest/v1/google_review_opt_outs" && method === "GET") {
       if (!canReadOrg) return send(response, 200, []);
-      const rows = [...reviewOptOuts.values()].filter(item => item.organization_id === scopedOrg);
+      const contact = searchParams.get("contact_id")?.slice(3);
+      const rows = [...reviewOptOuts.values()].filter(item => item.organization_id === scopedOrg && (!contact || item.contact_id === contact));
       return send(response, 200, rows);
     }
-    if (pathname === "/rest/v1/rpc/create_google_review_invite" && method === "POST") {
-      const input = await read(request);
-      const { p_org, p_crm_id, p_opportunity_id, p_idempotency_key, p_channel, p_status, p_invite_text, p_failure_reason, p_public_token } = input;
+    if (pathname === "/rest/v1/rpc/read_google_review_summary" && method === "POST") {
+      const { p_org, p_opportunity_id } = await read(request);
       if (p_org !== commercialOrg) return send(response, 403, { code: "42501" });
+      const rows = [...reviewInvites.values()].filter(item =>
+        item.organization_id === p_org && (!p_opportunity_id || item.opportunity_id === p_opportunity_id));
+      return send(response, 200, {
+        sent: rows.filter(item => item.status === "sent" && item.manual_consent_confirmed_at).length,
+        simulatedSent: rows.filter(item => item.status === "sent" && item.channel === "simulated").length,
+        pending: rows.filter(item => item.status === "pending").length,
+        failed: rows.filter(item => item.status === "failed").length,
+        cancelled: rows.filter(item => item.status === "cancelled").length,
+        clicks: rows.reduce((total, item) => total + item.click_count, 0),
+        simulatedClicks: rows.reduce((total, item) => total + item.simulated_click_count, 0),
+        privateFeedbacks: [...reviewFeedbacks.values()].filter(item => rows.some(invite => invite.id === item.invite_id)).length,
+      });
+    }
+    if (pathname === "/rest/v1/rpc/prepare_google_review_invite" && method === "POST") {
+      const input = await read(request);
+      const { p_org, p_crm_id, p_opportunity_id, p_idempotency_key } = input;
+      const collaborator = additionalSpaces.get(account.user.id)?.some(space => space.organization_id === p_org && space.role === "member");
+      if (p_org !== commercialOrg && !collaborator) return send(response, 403, { code: "42501" });
       const deal = opportunities.get(p_opportunity_id);
       if (!deal || deal.organization_id !== p_org || deal.crm_id !== p_crm_id) return send(response, 404, { code: "P0002" });
-      if (deal.outcome !== "won") return send(response, 400, { code: "23514" });
+      if (deal.outcome !== "won" || !deal.contact_id || retiredReviewDeals.has(p_opportunity_id)) {
+        return send(response, 400, { code: "23514" });
+      }
       const byIdem = [...reviewInvites.values()].find(item => item.organization_id === p_org && item.idempotency_key === p_idempotency_key);
       if (byIdem) return byIdem.opportunity_id === p_opportunity_id ? send(response, 200, byIdem) : send(response, 409, { code: "23505" });
       const active = [...reviewInvites.values()].find(item => item.organization_id === p_org && item.opportunity_id === p_opportunity_id && item.status !== "cancelled");
@@ -591,29 +635,44 @@ const server = createServer(async (request, response) => {
       }
       const owner = workspaces.get(account.user.id);
       const nowIso = new Date().toISOString();
+      const publicToken = randomBytes(24).toString("hex");
       const row = {
         id: randomUUID(), organization_id: p_org, crm_id: p_crm_id, opportunity_id: p_opportunity_id,
         contact_id: deal.contact_id ?? null, contact_label: (deal.contact ?? "").slice(0, 90), opportunity_title: deal.title.slice(0, 120),
-        idempotency_key: p_idempotency_key, public_token: p_public_token || randomBytes(24).toString("hex"),
-        channel: p_channel, status: p_status, invite_text: p_invite_text.trim(), destination_url: profile.google_review_url,
-        confirmed_by: account.user.id, confirmed_by_label: owner?.display_name ?? "Equipe", confirmed_at: nowIso,
-        sent_at: p_status === "sent" ? nowIso : null,
-        failure_reason: p_status === "failed" ? (p_failure_reason || "Falha simulada no envio.") : "",
-        click_count: 0, last_clicked_at: null, created_at: nowIso, updated_at: nowIso,
+        idempotency_key: p_idempotency_key, public_token: publicToken,
+        channel: "manual", status: "pending", destination_url: profile.google_review_url,
+        invite_text: buildNeutralReviewInviteText({ businessName: profile.business_name, contactName: deal.contact,
+          reviewLink: `/r/${publicToken}`, feedbackLink: `/r/${publicToken}/feedback` }),
+        confirmed_by: null, confirmed_by_label: owner?.display_name ?? "Equipe", confirmed_at: null,
+        sent_at: null, manual_consent_confirmed_at: null, failure_reason: "",
+        click_count: 0, simulated_click_count: 0, last_clicked_at: null, created_at: nowIso, updated_at: nowIso,
       };
       reviewInvites.set(row.id, row);
       return send(response, 200, row);
     }
-    if (pathname === "/rest/v1/rpc/update_google_review_invite_status" && method === "POST") {
-      const { p_org, p_invite_id, p_next_status, p_channel, p_failure_reason } = await read(request);
+    if (pathname === "/rest/v1/rpc/transition_google_review_invite" && method === "POST") {
+      const { p_org, p_invite_id, p_next_status, p_channel, p_failure_reason, p_permission_confirmed } = await read(request);
       if (p_org !== commercialOrg) return send(response, 403, { code: "42501" });
       const invite = reviewInvites.get(p_invite_id);
       if (!invite || invite.organization_id !== p_org) return send(response, 404, { code: "P0002" });
+      if (p_next_status !== "cancelled") {
+        const profile = businessProfiles.get(p_org);
+        const deal = opportunities.get(invite.opportunity_id);
+        if ((p_channel === "manual" && p_permission_confirmed !== true) || reviewOptedOut(p_org, invite.contact_id)
+            || !profile?.google_reviews_enabled || profile.google_review_url !== invite.destination_url
+            || deal?.outcome !== "won" || deal.contact_id !== invite.contact_id || reviewInviteExpired(invite)) {
+          return send(response, 400, { code: "23514" });
+        }
+        if (invite.status === p_next_status && invite.status === "sent" && invite.channel === p_channel) {
+          return send(response, 200, invite);
+        }
+      }
       if (!["pending", "failed"].includes(invite.status)) return send(response, 400, { code: "23514" });
       const nowIso = new Date().toISOString();
       const updated = {
         ...invite, status: p_next_status, channel: p_channel ?? invite.channel,
         confirmed_at: nowIso, sent_at: p_next_status === "sent" ? nowIso : invite.sent_at,
+        manual_consent_confirmed_at: p_next_status === "sent" && p_channel === "manual" ? nowIso : null,
         failure_reason: p_next_status === "failed" ? (p_failure_reason || "Falha simulada no envio.") : "",
         updated_at: nowIso,
       };
@@ -635,8 +694,11 @@ const server = createServer(async (request, response) => {
       if (p_org !== commercialOrg) return send(response, 403, { code: "42501" });
       for (const [id, fb] of reviewFeedbacks) if (fb.organization_id === p_org && fb.contact_id === p_contact_id) reviewFeedbacks.delete(id);
       let removed = 0;
-      for (const [id, inv] of reviewInvites) if (inv.organization_id === p_org && inv.contact_id === p_contact_id) { reviewInvites.delete(id); removed++; }
-      reviewOptOuts.delete(`${p_org}:${p_contact_id}`);
+      for (const [id, inv] of reviewInvites) if (inv.organization_id === p_org && inv.contact_id === p_contact_id) {
+        if (inv.status === "sent") retiredReviewDeals.add(inv.opportunity_id);
+        reviewInvites.delete(id);
+        removed++;
+      }
       return send(response, 200, removed);
     }
     if (pathname === "/rest/v1/rpc/record_google_review_snapshot" && method === "POST") {

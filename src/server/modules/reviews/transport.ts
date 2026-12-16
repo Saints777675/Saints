@@ -24,18 +24,6 @@ export function reviewSimulationAllowed(): boolean {
   return process.env.SITE_ENVIRONMENT === "local" && (localOrigin || process.env.SAINTS_AUTH_TEST === "1");
 }
 
-export const manualReviewTransport: ReviewDeliveryTransport = {
-  channel: "manual",
-  async send() {
-    return {
-      delivered: true,
-      channel: "manual",
-      status: "sent",
-      failureReason: "",
-    };
-  },
-};
-
 export const simulatedReviewTransport: ReviewDeliveryTransport = {
   channel: "simulated",
   async send({ simulateFailure }) {
@@ -55,7 +43,3 @@ export const simulatedReviewTransport: ReviewDeliveryTransport = {
     };
   },
 };
-
-export function selectReviewTransport(channel: ReviewDeliveryChannel): ReviewDeliveryTransport {
-  return channel === "simulated" ? simulatedReviewTransport : manualReviewTransport;
-}

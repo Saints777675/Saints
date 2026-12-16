@@ -20,6 +20,7 @@ const migrations = [
   "20261214180000_support_quick_replies",
   "20261216150000_capture_pages",
   "20261216160000_google_reviews_engine",
+  "20261216170000_google_review_delivery_safeguards",
 ];
 
 const officialUrl = "https://g.page/r/OficinaExemplo123/review";
@@ -106,57 +107,58 @@ test("Motor de Avaliações no Google: allowlist, idempotência, intervalo míni
     await db.query("select public.record_crm_follow_up($1,$2,$3,$4,1,'won',null,'Fechado')", [orgA, crmA, dealWon2SameContact, ids[10]]);
     await db.query("select public.record_crm_follow_up($1,$2,$3,$4,1,'won',null,'Fechado')", [orgA, crmA, dealWonContact2, ids[11]]);
 
-    // Open deal cannot receive invite
+    const prepare = (deal, key) => db.query(
+      "select prepare_google_review_invite($1,$2,$3,$4) invite",
+      [orgA, crmA, deal, key],
+    );
+    const transition = (invite, status, channel, consent = false, failure = "") => db.query(
+      "select transition_google_review_invite($1,$2,$3,$4,$5,$6) updated",
+      [orgA, invite, status, channel, failure, consent],
+    );
     await assert.rejects(
-      db.query("select create_google_review_invite($1,$2,$3,$4,'manual','sent','Olá, obrigado pelo atendimento!')", [orgA, crmA, dealOpen, key1]),
-      { code: "23514" },
+      db.query("select create_google_review_invite($1,$2,$3,$4,'manual','sent','Olá, obrigado pelo atendimento!','')", [orgA, crmA, dealWon1, key1]),
+      { code: "42501" },
     );
+    await assert.rejects(prepare(dealOpen, key1), { code: "23514" });
 
-    // Create invite in failed state, verify idempotency and single active invite per deal
-    const inviteText = "Olá Carla, obrigado pelo atendimento na Oficina Alfa. Se quiser, conte como foi sua experiência: https://g.page/r/OficinaExemplo123/review";
-    const { rows: [{ invite: failedInvite }] } = await db.query(
-      "select create_google_review_invite($1,$2,$3,$4,'simulated','failed',$5,'Falha simulada de entrega') invite",
-      [orgA, crmA, dealWon1, key1, inviteText],
-    );
-    assert.equal(failedInvite.status, "failed");
+    const { rows: [{ invite: firstInvite }] } = await prepare(dealWon1, key1);
+    assert.equal(firstInvite.status, "pending");
+    assert.equal(firstInvite.sent_at, null);
+    assert.match(firstInvite.public_token, /^[a-f0-9]{48}$/u);
+    assert.match(firstInvite.invite_text, /Olá, Carla! Obrigado por escolher Oficina Alfa/);
+    assert.ok(firstInvite.invite_text.endsWith(`/r/${firstInvite.public_token}/feedback`));
+    const { rows: [{ updated: failedInvite }] } = await transition(firstInvite.id, "failed", "simulated", false, "Falha simulada de entrega");
     assert.equal(failedInvite.failure_reason, "Falha simulada de entrega");
 
     // Concurrent/second operator replay with different key returns same invite without duplicating
     await asUser(memberA);
-    const { rows: [{ invite: duplicateCheck }] } = await db.query(
-      "select create_google_review_invite($1,$2,$3,$4,'manual','sent',$5) invite",
-      [orgA, crmA, dealWon1, key2, inviteText],
-    );
+    const { rows: [{ invite: duplicateCheck }] } = await prepare(dealWon1, key2);
     assert.equal(duplicateCheck.id, failedInvite.id);
     assert.equal((await db.query("select count(*)::int c from google_review_invites where organization_id=$1", [orgA])).rows[0].c, 1);
 
     // Retry failed invite updates in place without duplicating
-    const { rows: [{ updated }] } = await db.query(
-      "select update_google_review_invite_status($1,$2,'sent','simulated','') updated",
-      [orgA, failedInvite.id],
-    );
+    const { rows: [{ updated }] } = await transition(failedInvite.id, "sent", "simulated");
     assert.equal(updated.id, failedInvite.id);
     assert.equal(updated.status, "sent");
     assert.equal(updated.failure_reason, "");
 
     // Second deal for the SAME contact within 30 days is blocked by minimum interval
-    await assert.rejects(
-      db.query("select create_google_review_invite($1,$2,$3,$4,'manual','sent',$5)", [orgA, crmA, dealWon2SameContact, key3, inviteText]),
-      { code: "23514" },
-    );
+    await assert.rejects(prepare(dealWon2SameContact, key3), { code: "23514" });
 
     // Cancel pending invite and check opt-out on contact2
-    const { rows: [{ invite: pendingInvite }] } = await db.query(
-      "select create_google_review_invite($1,$2,$3,$4,'manual','pending',$5) invite",
-      [orgA, crmA, dealWonContact2, key4, inviteText],
-    );
+    const { rows: [{ invite: pendingInvite }] } = await prepare(dealWonContact2, key4);
     assert.equal(pendingInvite.status, "pending");
-    await db.query("select update_google_review_invite_status($1,$2,'cancelled')", [orgA, pendingInvite.id]);
+    await transition(pendingInvite.id, "cancelled", null);
+    const { rows: [{ invite: manualInvite }] } = await prepare(dealWonContact2, key5);
+    await assert.rejects(transition(manualInvite.id, "sent", "manual"), { code: "23514" });
     await db.query("select set_google_review_opt_out($1,$2,true,'Cliente pediu para não receber')", [orgA, contact2]);
-    await assert.rejects(
-      db.query("select create_google_review_invite($1,$2,$3,$4,'manual','sent',$5)", [orgA, crmA, dealWonContact2, key5, inviteText]),
-      { code: "23514" },
-    );
+    await assert.rejects(prepare(dealWonContact2, key5), { code: "23514" });
+    await assert.rejects(transition(manualInvite.id, "sent", "manual", true), { code: "23514" });
+    await assert.rejects(transition(manualInvite.id, "sent", "simulated"), { code: "23514" });
+    await db.query("select set_google_review_opt_out($1,$2,false,'')", [orgA, contact2]);
+    const { rows: [{ updated: manualSent }] } = await transition(manualInvite.id, "sent", "manual", true);
+    assert.ok(manualSent.manual_consent_confirmed_at);
+    await db.query("select set_google_review_opt_out($1,$2,true,'Cliente pediu para não receber')", [orgA, contact2]);
 
     // Weekly snapshot
     const { rows: [{ snap }] } = await db.query(
@@ -181,13 +183,18 @@ test("Motor de Avaliações no Google: allowlist, idempotência, intervalo míni
 
     const destination = (await db.query("select resolve_google_review_click($1) dest", [failedInvite.public_token])).rows[0].dest;
     assert.equal(destination, officialUrl);
+    assert.equal((await db.query("select resolve_google_review_click($1) dest", [failedInvite.public_token])).rows[0].dest, officialUrl);
     assert.equal((await db.query("select resolve_google_review_click($1) dest", [pendingInvite.public_token])).rows[0].dest, null);
     await assert.rejects(db.query("select * from google_review_invites"), { code: "42501" });
 
     // Viewer cannot create invites, opt-out, or delete history
     await asUser(viewerA);
-    assert.equal((await db.query("select id from google_review_invites")).rows.length, 2);
+    assert.equal((await db.query("select id from google_review_invites")).rows.length, 3);
     assert.equal((await db.query("select id from google_review_private_feedback")).rows.length, 1);
+    const { rows: [{ summary }] } = await db.query("select read_google_review_summary($1) summary", [orgA]);
+    assert.equal(summary.sent, 1);
+    assert.equal(summary.simulatedSent, 1);
+    assert.equal(summary.simulatedClicks, 1);
     await assert.rejects(
       db.query("select delete_contact_review_history($1,$2)", [orgA, contact1]),
       { code: "42501" },
@@ -199,7 +206,7 @@ test("Motor de Avaliações no Google: allowlist, idempotência, intervalo míni
     assert.equal((await db.query("select * from google_review_private_feedback")).rows.length, 0);
     assert.equal((await db.query("select * from google_review_snapshots")).rows.length, 0);
     await assert.rejects(
-      db.query("select update_google_review_invite_status($1,$2,'cancelled')", [orgA, failedInvite.id]),
+      transition(failedInvite.id, "cancelled", null),
       { code: "42501" },
     );
     await db.query(
@@ -214,6 +221,34 @@ test("Motor de Avaliações no Google: allowlist, idempotência, intervalo míni
     const removed = (await db.query("select delete_contact_review_history($1,$2) removed", [orgA, contact1])).rows[0].removed;
     assert.equal(removed, 1);
     assert.equal((await db.query("select * from google_review_private_feedback")).rows.length, 0);
+    await assert.rejects(prepare(dealWon1, key1), { code: "23514" });
+    await db.query("select delete_contact_review_history($1,$2)", [orgA, contact2]);
+    assert.equal((await db.query("select contact_id from google_review_opt_outs where contact_id=$1", [contact2])).rows.length, 1);
+
+    // Totals cover the organization independently of the API's recent-history limit.
+    await db.exec("reset role");
+    await db.query(`
+      with deals as (
+        insert into crm_opportunities(organization_id,crm_id,title,contact,stage)
+        select $1,$2,'Serviço fictício ' || n,'Contato de teste','Fechado' from generate_series(1, 61) n
+        returning id, title
+      )
+      insert into google_review_invites
+        (organization_id,crm_id,opportunity_id,opportunity_title,idempotency_key,public_token,channel,status,invite_text,destination_url)
+      select $1,$2,id,title,gen_random_uuid(),replace(gen_random_uuid()::text,'-',''),'manual','pending','Convite de teste fictício.',$3
+      from deals
+    `, [orgA, crmA, officialUrl]);
+    const { rows: [{ public_token: expiredToken }] } = await db.query(`
+      update google_review_invites set created_at = now() - interval '31 days'
+      where id = (select id from google_review_invites where organization_id = $1 limit 1)
+      returning public_token
+    `, [orgA]);
+    await db.exec("set role anon");
+    const { rows: [{ destination: expired }] } = await db.query("select resolve_google_review_click($1) destination", [expiredToken]);
+    assert.equal(expired, null);
+    await asUser(ownerA);
+    const { rows: [{ summary: wholeHistory }] } = await db.query("select read_google_review_summary($1) summary", [orgA]);
+    assert.equal(wholeHistory.pending, 61);
   } finally {
     await db.close();
   }

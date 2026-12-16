@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { Button, Field } from "@/components/ui/controls";
 import type { ReviewsWorkspacePayload } from "@/server/modules/reviews/service";
@@ -118,7 +119,7 @@ export function GoogleReviewsPanel({
         <>
           <div className="sa-grid sa-metrics" aria-label="Resumo de avaliações">
             <div className="sa-card">
-              <span>Convites enviados</span>
+              <span>Envios manuais confirmados</span>
               <strong>{data.summary.sent}</strong>
             </div>
             <div className="sa-card">
@@ -132,7 +133,8 @@ export function GoogleReviewsPanel({
           </div>
 
           <p className="reviews-note">
-            A contagem de cliques usa redirecionamento direto no servidor, sem cookies e sem rastreadores. Qualquer efeito sobre o total público só será avaliado durante o piloto com dados reais.
+            Envios simulados {data.summary.simulatedSent} · Cliques de teste {data.summary.simulatedClicks}.
+            Os totais incluem os registros mantidos no histórico da empresa. A evolução do total público será avaliada durante o piloto.
           </p>
 
           {writable && (
@@ -201,25 +203,24 @@ export function GoogleReviewsPanel({
                       <span>{statusLabels[invite.status] ?? invite.status}</span> ({channelLabels[invite.channel] ?? invite.channel})
                     </div>
                     <p>
-                      Cliques: {invite.click_count} · Confirmado por: {invite.confirmed_by_label || "Equipe"} ·{" "}
+                      Cliques {invite.click_count} ·{" "}
+                      {invite.simulated_click_count > 0 && <>Cliques de teste {invite.simulated_click_count} ·{" "}</>}
+                      {invite.status === "sent" && invite.confirmed_at && <>{invite.confirmed_by_label || "Equipe"} ·{" "}</>}
                       {(invite.sent_at ?? invite.created_at).slice(0, 10)}
                     </p>
                     {invite.failure_reason && <p>Motivo da falha: {invite.failure_reason}</p>}
+                    {invite.channel === "manual" && invite.status === "sent" && !invite.manual_consent_confirmed_at && (
+                      <p>Registro anterior à confirmação separada do envio manual.</p>
+                    )}
                     {writable && (invite.status === "pending" || invite.status === "failed") && (
                       <div className="sa-actions">
-                        <Button
-                          variant="secondary"
-                          className="sa-compact-action"
-                          disabled={busy}
-                          onClick={() =>
-                            void run(
-                              { action: "retry", inviteId: invite.id, mode: "manual" },
-                              "Envio manual registrado no histórico.",
-                            )
-                          }
+                        <Link className="button secondary sa-compact-action" prefetch={false}
+                          href={`/app/sales/opportunities?${new URLSearchParams({
+                              organization, id: invite.opportunity_id,
+                            })}`}
                         >
-                          {invite.status === "failed" ? "Tentar envio manual" : "Registrar envio manual"}
-                        </Button>
+                          Abrir negociação
+                        </Link>
                         {data.simulationAllowed && (
                           <Button
                             variant="secondary"
@@ -227,7 +228,7 @@ export function GoogleReviewsPanel({
                             disabled={busy}
                             onClick={() =>
                               void run(
-                                { action: "retry", inviteId: invite.id, mode: "simulated" },
+                                { action: "retry", inviteId: invite.id },
                                 "Envio simulado concluído.",
                               )
                             }

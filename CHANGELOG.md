@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-16 · Motor de Avaliações
+
+- Separa preparo, cópia e confirmação do envio manual e registra a declaração de autorização do contato.
+- Revalida o opt-out nas novas tentativas, preserva a preferência ao excluir o histórico e gera o texto neutro no banco.
+- Calcula os totais sobre o histórico da empresa, separa simulações e limita cliques repetidos. Os links dos convites expiram em 30 dias.
+
 ## 2026-12-16 · Página Expressa e Motor de Avaliações no Google
 
 - Adiciona configuração do link oficial de avaliação do Google (`g.page` e `search.google.com/local/writereview`) e intervalo mínimo em Minha Empresa, com edição restrita a proprietários e administradores.

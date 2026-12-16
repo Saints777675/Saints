@@ -21,11 +21,12 @@ export function ContactReviewControls({
   const [message, setMessage] = useState("");
 
   const load = useCallback(async (signal?: AbortSignal) => {
-    const response = await fetch(`/api/v1/organizations/${organization}/reviews`, { cache: "no-store", signal });
+    const params = new URLSearchParams({ contactId });
+    const response = await fetch(`/api/v1/organizations/${organization}/reviews?${params}`, { cache: "no-store", signal });
     if (!response.ok || signal?.aborted) return;
     const payload = (await response.json()) as { data?: ReviewsWorkspacePayload };
     if (!signal?.aborted && payload.data) setData(payload.data);
-  }, [organization]);
+  }, [contactId, organization]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,7 +69,7 @@ export function ContactReviewControls({
       <div className="sa-form">
         <p>
           Preferência do contato:{" "}
-          <strong>{isOptedOut ? "Não receber convites de avaliação" : "Elegível após atendimento ganho"}</strong>
+          <strong>{isOptedOut ? "Não receber convites de avaliação" : "Sem recusa registrada"}</strong>
         </p>
         {writable && (
           <Button

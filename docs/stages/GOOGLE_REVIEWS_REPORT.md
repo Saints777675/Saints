@@ -18,7 +18,7 @@ Branch: `codex/google-reviews-engine`.
 ## Arquivos alterados e criados
 
 - Banco e testes PGlite:
-  - `supabase/migrations/20261216150000_google_reviews_engine.sql`
+  - `supabase/migrations/20261216160000_google_reviews_engine.sql`
   - `supabase/tests/google-reviews.test.mjs`
 - Validação, módulo de servidor, adaptador e rotas:
   - `src/features/reviews/url.mjs`
@@ -66,3 +66,12 @@ Branch: `codex/google-reviews-engine`.
 - **Validação local vs. homologação hospedada:** toda a execução ocorreu localmente com PGlite e provedor simulado (`tests/fixtures/supabase.mjs`). Nenhuma migration remota foi aplicada e nenhum deploy foi executado.
 - **Canal de envio externo:** o envio automático no encerramento e o disparo real por WhatsApp ou e-mail permanecem desligados até existir um canal de envio homologado e autorização específica do fundador. Sem canal homologado, a equipe revisa o texto pronto e registra o envio manual.
 - **Avaliação de impacto:** a evolução do total de avaliações públicas no Google depende do acompanhamento semanal manual durante o piloto com dados reais.
+
+## Correções da auditoria do fluxo
+
+- A migration incremental `20261216170000_google_review_delivery_safeguards.sql` gera o texto e o token no banco. Convites pendentes e falhos anteriores recebem o modelo neutro. Os registros enviados preservam o texto histórico.
+- Em Vendas, a equipe prepara e copia o convite. O estado só passa a enviado manual quando o operador confirma o envio e declara a autorização do contato. A confirmação fica registrada com data e operador. Registros manuais anteriores à mudança são identificados no histórico.
+- O banco verifica a recusa do contato nas novas tentativas. A exclusão do histórico preserva o opt-out e guarda apenas a referência técnica da negociação já convidada, sem texto, contato ou link do convite, para evitar um novo disparo no mesmo atendimento.
+- O resumo considera todo o histórico mantido no workspace, com envios e cliques simulados em contadores separados. O link vence após 30 dias e acessos repetidos em menos de um segundo não aumentam a contagem. O banco aceita um feedback por convite. O feedback continua opcional.
+- Lint, tipagem e build passaram. Passaram 38 testes unitários e 12 de banco, incluindo o resumo com 61 convites, expiração, opt-out e isolamento. A regressão autenticada passou com 31 testes. O cenário do Motor foi repetido após os ajustes finais, com duas sessões de operadores fazendo solicitações em paralelo no provedor simulado, falha ao copiar, uso por teclado e larguras de 390, 768 e 1440 px.
+- A migration e os fluxos foram validados localmente com dados fictícios. A aplicação em ambiente hospedado, a conferência em leitor de tela e o teste com um canal de envio real permanecem pendentes.

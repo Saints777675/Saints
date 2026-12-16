@@ -5,8 +5,10 @@ type Context = { params: Promise<{ organizationId: string }> };
 
 export async function GET(request: Request, { params }: Context) {
   const { organizationId } = await params;
-  const opportunityId = new URL(request.url).searchParams.get("opportunityId") ?? undefined;
-  return respond(() => listOrganizationReviews(organizationId, opportunityId));
+  const { searchParams } = new URL(request.url);
+  return respond(() => listOrganizationReviews(
+    organizationId, searchParams.get("opportunityId"), searchParams.get("contactId"),
+  ));
 }
 
 export async function POST(request: Request, { params }: Context) {

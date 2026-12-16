@@ -1,12 +1,9 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { authConfiguration } from "@/config/environment";
 import { siteOrigin } from "@/config/site";
 import {
-  buildNeutralReviewInviteText,
-  checkInviteNeutrality,
   parseGoogleReviewUrl,
   privateFeedbackInput,
 } from "@/features/reviews/validation";
@@ -18,7 +15,7 @@ import { readBusinessProfile } from "@/server/modules/organizations/business-pro
 import {
   externalReviewChannelHomologated,
   reviewSimulationAllowed,
-  selectReviewTransport,
+  simulatedReviewTransport,
 } from "./transport";
 
 const limitRead = minuteLimit(120);
@@ -46,8 +43,11 @@ export type ReviewInvite = {
   confirmed_by_label: string;
   confirmed_at: string | null;
   sent_at: string | null;
+  manual_consent_confirmed_at: string | null;
+  expired: boolean;
   failure_reason: string;
   click_count: number;
+  simulated_click_count: number;
   last_clicked_at: string | null;
   created_at: string;
 };
@@ -79,6 +79,7 @@ export type ReviewsWorkspacePayload = {
   available: boolean;
   externalChannelHomologated: boolean;
   simulationAllowed: boolean;
+  selectedContactId: string | null;
   config: {
     businessName: string;
     googleReviewUrl: string;
@@ -88,10 +89,12 @@ export type ReviewsWorkspacePayload = {
   };
   summary: {
     sent: number;
+    simulatedSent: number;
     pending: number;
     failed: number;
     cancelled: number;
     clicks: number;
+    simulatedClicks: number;
     privateFeedbacks: number;
   };
   invites: ReviewInvite[];
@@ -102,18 +105,19 @@ export type ReviewsWorkspacePayload = {
 
 const reviewCommand = z.discriminatedUnion("action", [
   z.strictObject({
-    action: z.literal("prepare_or_send"),
+    action: z.literal("prepare"),
     crmId: uuid,
     opportunityId: uuid,
     idempotencyKey: uuid,
-    mode: z.enum(["pending", "manual", "simulated"]),
-    simulateFailure: z.boolean().optional(),
-    customText: z.string().trim().max(1200).optional(),
+  }),
+  z.strictObject({
+    action: z.literal("confirm_manual_send"),
+    inviteId: uuid,
+    permissionConfirmed: z.literal(true),
   }),
   z.strictObject({
     action: z.literal("retry"),
     inviteId: uuid,
-    mode: z.enum(["manual", "simulated"]),
     simulateFailure: z.boolean().optional(),
   }),
   z.strictObject({
@@ -160,18 +164,29 @@ function anonClient() {
   });
 }
 
-function buildLinksForToken(token: string) {
-  const origin = siteOrigin() ?? "";
+function inviteForWorkspace(invite: Omit<ReviewInvite, "expired">): ReviewInvite {
+  const origin = siteOrigin();
+  const route = `/r/${invite.public_token}`;
   return {
-    reviewLink: `${origin}/r/${token}`,
-    feedbackLink: `${origin}/r/${token}/feedback`,
+    ...invite,
+    expired: Date.now() - Date.parse(invite.sent_at ?? invite.created_at) > 30 * 86_400_000,
+    invite_text: origin ? invite.invite_text.replaceAll(`: ${route}`, `: ${origin}${route}`) : invite.invite_text,
   };
 }
 
-export async function listOrganizationReviews(orgId: string, opportunityId?: string): Promise<ReviewsWorkspacePayload> {
+const emptySummary = { sent: 0, simulatedSent: 0, pending: 0, failed: 0, cancelled: 0, clicks: 0, simulatedClicks: 0, privateFeedbacks: 0 };
+
+export async function listOrganizationReviews(orgId: string, opportunityId?: string | null, contactId?: string | null): Promise<ReviewsWorkspacePayload> {
   const { client, organizationId, userId } = await organizationAccess(orgId, "read");
   limitRead(userId);
   const selectedDeal = opportunityId ? parse(uuid, opportunityId) : undefined;
+  let selectedContactId = contactId ? parse(uuid, contactId) : null;
+  if (selectedDeal) {
+    const deal = await client.from("crm_opportunities").select("contact_id")
+      .eq("organization_id", organizationId).eq("id", selectedDeal).maybeSingle();
+    if (deal.error && !relationMissing(deal.error)) throw new ApiError("unavailable");
+    selectedContactId = deal.data?.contact_id ?? null;
+  }
 
   const profileResult = await readBusinessProfile(client, organizationId);
   const profile = profileResult.profile;
@@ -186,7 +201,7 @@ export async function listOrganizationReviews(orgId: string, opportunityId?: str
   let invitesQuery = client
     .from("google_review_invites")
     .select(
-      "id,organization_id,crm_id,opportunity_id,contact_id,contact_label,opportunity_title,public_token,channel,status,invite_text,destination_url,confirmed_by_label,confirmed_at,sent_at,failure_reason,click_count,last_clicked_at,created_at",
+      "id,organization_id,crm_id,opportunity_id,contact_id,contact_label,opportunity_title,public_token,channel,status,invite_text,destination_url,confirmed_by_label,confirmed_at,sent_at,manual_consent_confirmed_at,failure_reason,click_count,simulated_click_count,last_clicked_at,created_at",
     )
     .eq("organization_id", organizationId)
     .order("created_at", { ascending: false })
@@ -194,9 +209,13 @@ export async function listOrganizationReviews(orgId: string, opportunityId?: str
     .limit(60);
   if (selectedDeal) {
     invitesQuery = invitesQuery.eq("opportunity_id", selectedDeal);
+  } else if (selectedContactId) {
+    invitesQuery = invitesQuery.eq("contact_id", selectedContactId);
   }
+  const optOutsQuery = client.from("google_review_opt_outs")
+    .select("contact_id,reason,opted_out_at").eq("organization_id", organizationId);
 
-  const [invitesRes, feedbackRes, snapshotsRes, optOutsRes] = await Promise.all([
+  const [invitesRes, feedbackRes, snapshotsRes, optOutsRes, summaryRes] = await Promise.all([
     invitesQuery,
     client
       .from("google_review_private_feedback")
@@ -211,48 +230,41 @@ export async function listOrganizationReviews(orgId: string, opportunityId?: str
       .eq("organization_id", organizationId)
       .order("recorded_on", { ascending: false })
       .limit(24),
-    client
-      .from("google_review_opt_outs")
-      .select("contact_id,reason,opted_out_at")
-      .eq("organization_id", organizationId)
-      .limit(200),
+    selectedContactId ? optOutsQuery.eq("contact_id", selectedContactId) : optOutsQuery.limit(200),
+    client.rpc("read_google_review_summary", { p_org: organizationId, p_opportunity_id: selectedDeal ?? null }),
   ]);
 
-  if ([invitesRes.error, feedbackRes.error, snapshotsRes.error, optOutsRes.error].some(relationMissing)) {
+  if ([invitesRes.error, feedbackRes.error, snapshotsRes.error, optOutsRes.error, summaryRes.error].some(relationMissing)
+      || summaryRes.error?.code === "PGRST202") {
     return {
       available: false,
       externalChannelHomologated: externalReviewChannelHomologated,
       simulationAllowed: reviewSimulationAllowed(),
+      selectedContactId,
       config,
-      summary: { sent: 0, pending: 0, failed: 0, cancelled: 0, clicks: 0, privateFeedbacks: 0 },
+      summary: emptySummary,
       invites: [],
       privateFeedbacks: [],
       snapshots: [],
       optOuts: [],
     };
   }
-  if (invitesRes.error || feedbackRes.error || snapshotsRes.error || optOutsRes.error) {
+  if (invitesRes.error || feedbackRes.error || snapshotsRes.error || optOutsRes.error || summaryRes.error) {
     throw new ApiError("unavailable");
   }
 
-  const invites = (invitesRes.data ?? []) as ReviewInvite[];
+  const invites = ((invitesRes.data ?? []) as ReviewInvite[]).map(inviteForWorkspace);
   const privateFeedbacks = (feedbackRes.data ?? []) as ReviewPrivateFeedback[];
   const snapshots = (snapshotsRes.data ?? []) as ReviewSnapshot[];
   const optOuts = (optOutsRes.data ?? []) as ReviewOptOut[];
 
-  const summary = {
-    sent: invites.filter(item => item.status === "sent").length,
-    pending: invites.filter(item => item.status === "pending").length,
-    failed: invites.filter(item => item.status === "failed").length,
-    cancelled: invites.filter(item => item.status === "cancelled").length,
-    clicks: invites.reduce((total, item) => total + (item.click_count ?? 0), 0),
-    privateFeedbacks: privateFeedbacks.length,
-  };
+  const summary = (summaryRes.data ?? emptySummary) as ReviewsWorkspacePayload["summary"];
 
   return {
     available: profileResult.reviewsAvailable,
     externalChannelHomologated: externalReviewChannelHomologated,
     simulationAllowed: reviewSimulationAllowed(),
+    selectedContactId,
     config,
     summary,
     invites,
@@ -269,73 +281,33 @@ export async function executeReviewCommand(orgId: string, rawInput: unknown) {
   limitWrite(userId);
 
   switch (command.action) {
-    case "prepare_or_send": {
-      if (command.mode === "simulated" && !reviewSimulationAllowed()) {
-        throw new ApiError("forbidden");
-      }
-      const [{ profile }, dealRes] = await Promise.all([
-        readBusinessProfile(client, organizationId),
-        client
-          .from("crm_opportunities")
-          .select("id,contact,outcome")
-          .eq("organization_id", organizationId)
-          .eq("crm_id", command.crmId)
-          .eq("id", command.opportunityId)
-          .maybeSingle(),
-      ]);
-      if (dealRes.error) throw new ApiError("unavailable");
-      if (!dealRes.data) throw new ApiError("not_found");
-      if (dealRes.data.outcome !== "won") throw new ApiError("invalid");
-      if (!profile?.google_reviews_enabled || !parseGoogleReviewUrl(profile.google_review_url)) {
-        throw new ApiError("invalid");
-      }
-
-      const publicToken = randomBytes(24).toString("hex");
-      const { reviewLink, feedbackLink } = buildLinksForToken(publicToken);
-      const inviteText = command.customText
-        ? command.customText
-        : buildNeutralReviewInviteText({
-            businessName: profile.business_name,
-            contactName: dealRes.data.contact,
-            reviewLink,
-            feedbackLink,
-          });
-      if (!checkInviteNeutrality(inviteText)) {
-        throw new ApiError("invalid");
-      }
-
-      let status: "pending" | "sent" | "failed" = "pending";
-      let channel: "manual" | "simulated" = "manual";
-      let failureReason = "";
-
-      if (command.mode !== "pending") {
-        const transport = selectReviewTransport(command.mode);
-        const delivery = await transport.send({
-          inviteText,
-          simulateFailure: Boolean(command.simulateFailure),
-        });
-        status = delivery.status;
-        channel = delivery.channel;
-        failureReason = delivery.failureReason;
-      }
-
-      const { data, error } = await client.rpc("create_google_review_invite", {
+    case "prepare": {
+      if (!siteOrigin()) throw new ApiError("unavailable");
+      const { data, error } = await client.rpc("prepare_google_review_invite", {
         p_org: organizationId,
         p_crm_id: command.crmId,
         p_opportunity_id: command.opportunityId,
         p_idempotency_key: command.idempotencyKey,
-        p_channel: channel,
-        p_status: status,
-        p_invite_text: inviteText,
-        p_failure_reason: failureReason,
-        p_public_token: publicToken,
       });
       if (error) mapRpcError(error);
-      return { invite: data as ReviewInvite };
+      return { invite: inviteForWorkspace(data as ReviewInvite) };
+    }
+
+    case "confirm_manual_send": {
+      const { data, error } = await client.rpc("transition_google_review_invite", {
+        p_org: organizationId,
+        p_invite_id: command.inviteId,
+        p_next_status: "sent",
+        p_channel: "manual",
+        p_failure_reason: "",
+        p_permission_confirmed: command.permissionConfirmed,
+      });
+      if (error) mapRpcError(error);
+      return { invite: inviteForWorkspace(data as ReviewInvite) };
     }
 
     case "retry": {
-      if (command.mode === "simulated" && !reviewSimulationAllowed()) {
+      if (!reviewSimulationAllowed()) {
         throw new ApiError("forbidden");
       }
       const { data: existing, error: fetchError } = await client
@@ -348,12 +320,11 @@ export async function executeReviewCommand(orgId: string, rawInput: unknown) {
       if (!existing) throw new ApiError("not_found");
       if (!["pending", "failed"].includes(existing.status)) throw new ApiError("invalid");
 
-      const transport = selectReviewTransport(command.mode);
-      const delivery = await transport.send({
+      const delivery = await simulatedReviewTransport.send({
         inviteText: existing.invite_text,
         simulateFailure: Boolean(command.simulateFailure),
       });
-      const { data, error } = await client.rpc("update_google_review_invite_status", {
+      const { data, error } = await client.rpc("transition_google_review_invite", {
         p_org: organizationId,
         p_invite_id: command.inviteId,
         p_next_status: delivery.status,
@@ -361,11 +332,11 @@ export async function executeReviewCommand(orgId: string, rawInput: unknown) {
         p_failure_reason: delivery.failureReason,
       });
       if (error) mapRpcError(error);
-      return { invite: data as ReviewInvite };
+      return { invite: inviteForWorkspace(data as ReviewInvite) };
     }
 
     case "cancel": {
-      const { data, error } = await client.rpc("update_google_review_invite_status", {
+      const { data, error } = await client.rpc("transition_google_review_invite", {
         p_org: organizationId,
         p_invite_id: command.inviteId,
         p_next_status: "cancelled",
@@ -373,7 +344,7 @@ export async function executeReviewCommand(orgId: string, rawInput: unknown) {
         p_failure_reason: "",
       });
       if (error) mapRpcError(error);
-      return { invite: data as ReviewInvite };
+      return { invite: inviteForWorkspace(data as ReviewInvite) };
     }
 
     case "set_opt_out": {
