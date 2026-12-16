@@ -6,8 +6,8 @@ import { GeminiChat } from "@/features/assistant/GeminiChat";
 import { WorkspaceActions } from "@/features/assistant/WorkspaceActions";
 import { geminiTransport } from "@/server/modules/assistant/gemini-gateway";
 import { requireUser } from "@/lib/auth";
-export default async function Page({params,searchParams}:{params:Promise<{section:string}>;searchParams:Promise<{offer?:string;organization?:string;page?:string}>}){
- const [{section},{offer,organization,page}]=await Promise.all([params,searchParams]);
+export default async function Page({params,searchParams}:{params:Promise<{section:string}>;searchParams:Promise<{offer?:string;organization?:string;page?:string;conversationId?:string}>}){
+ const [{section},{offer,organization,page,conversationId}]=await Promise.all([params,searchParams]);
  if(section==="assistant"){
   const choices=await offerChoices().catch(()=>null);
   const selection=z.tuple([z.uuid(),z.uuid(),z.uuid()]).safeParse(typeof offer==="string"?offer.split(":"):[]);
@@ -30,5 +30,5 @@ export default async function Page({params,searchParams}:{params:Promise<{sectio
   return <GeminiChat key={user.id} accountId={user.id} offer={composer} actions={<WorkspaceActions choices={choices??[]}/>}
     contextual={contextual} transport={geminiTransport()??"local"}/>;
  }
- return <SectionPage demo={false} section={section} organization={organization} page={page}/>;
+ return <SectionPage demo={false} section={section} organization={organization} page={page} conversationId={conversationId}/>;
 }

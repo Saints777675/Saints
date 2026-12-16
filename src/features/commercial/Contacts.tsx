@@ -6,9 +6,10 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/controls";
 import { commercialUrl, type CommercialCommand } from "./contracts";
 import type { CommercialData } from "./CommercialWorkspace";
+import { ContactReviewControls } from "@/features/reviews/ContactReviewControls";
 
 type Contact = {id:string;name:string;email:string;phone:string;company_id:string|null;customer_at:string|null;favorite:boolean;archived_at:string|null;notes:string};
-type Props={organization:string;record?:string;data:CommercialData;dispatch:(command:CommercialCommand)=>Promise<unknown>;writable:boolean};
+type Props={organization:string;record?:string;data:CommercialData;dispatch:(command:CommercialCommand)=>Promise<unknown>;writable:boolean;canDeleteHistory?:boolean};
 const field=(form:FormData,name:string)=>String(form.get(name)??"").trim();
 
 function Form({onSave,children,label}:{onSave:(values:FormData)=>Promise<void>;children:ReactNode;label:string}) {
@@ -23,7 +24,7 @@ function Form({onSave,children,label}:{onSave:(values:FormData)=>Promise<void>;c
   return <form className="sa-form" onSubmit={save}>{children}<Button type="submit" disabled={busy}>{busy?"Salvando…":label}</Button></form>;
 }
 
-export function Contacts({organization,record,data,dispatch,writable}:Props) {
+export function Contacts({organization,record,data,dispatch,writable,canDeleteHistory=false}:Props) {
   const router=useRouter();
   const rows=data.rows as Contact[];
   const current=rows.find(item=>item.id===record);
@@ -48,6 +49,7 @@ export function Contacts({organization,record,data,dispatch,writable}:Props) {
         <label>Observações<textarea name="notes" defaultValue={current.notes} maxLength={2000}/></label>
       </Form></details>
     </>}
+    <ContactReviewControls organization={organization} contactId={current.id} writable={writable} canDeleteHistory={canDeleteHistory}/>
     <p role="status">{message}</p>
   </section>:null;
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { commercialCommand, commercialQuery, defaultWeights, type CommercialQuery } from "@/features/commercial/contracts";
+import { commercialCommand, commercialQuery, dealAmountTotals, defaultWeights, type CommercialQuery } from "@/features/commercial/contracts";
 import { serializeCommercialCsv } from "@/features/commercial/csv";
 import { workspaceDate } from "@/features/crm/follow-ups";
 import { organizationAccess } from "@/server/modules/organizations/access";
@@ -36,9 +36,14 @@ function verified<T>({data,error}:{data:T;error:{code:string}|null}) {
   throw new ApiError("unavailable");
 }
 
-function commercialRows(client: DataClient, org: string, options: Query, count?:"exact") {
+function searchTerm(value?:string) {
+  return value?.replace(/[\\%_*]/g,"") || null;
+}
+
+function commercialRows(client: DataClient, org: string, options: Query, count?:"exact", withConfirmation = false) {
   const {view,id,funnel,stage,status,q,owner,segment,list,tag,sort,archive,favorite,customer,company} = options;
-  const query = client.from(tables[view]).select(fields[view],{count}).eq("organization_id",org);
+  const selectedFields = withConfirmation ? fields[view] + ",amount_confirmed_cents" : fields[view];
+  const query = client.from(tables[view]).select(selectedFields,{count}).eq("organization_id",org);
   if (id) return query.eq("id",id).limit(1);
   const lead = view === "leads" || view === "follow-ups";
   const deal = view === "opportunities";
@@ -65,7 +70,7 @@ function commercialRows(client: DataClient, org: string, options: Query, count?:
   if (customer && contact) query.not("customer_at","is",null);
   if (company && contact) query.eq("company_id",company);
   const title = lead || contact ? "name" : "title";
-  const safe = q?.replace(/[\\%_*]/g, "");
+  const safe = searchTerm(q);
   if (safe && view !== "activities") query.ilike(title,`%${safe}%`);
   const order = view === "follow-ups" ? "next_contact" : sort === "name" && view !== "activities" ? title : deal && sort === "value" ? "amount_cents" : deal && sort === "close" ? "expected_close" : deal ? "updated_at" : contact ? "name" : "created_at";
   return query.order(order,{ascending:["name","title","expected_close","next_contact"].includes(order),nullsFirst:false}).order("id");
@@ -78,6 +83,11 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
   const offset = (options.page-1)*pageSize;
   const view = options.view;
   const selection = commercialRows(client,org,options);
+  const countDealAmounts = view === "opportunities" && !options.id;
+  const dealsWithConfirmation = async () => {
+    const response = await commercialRows(client,org,options,undefined,true).range(offset,offset+pageSize);
+    return ["42703","PGRST204"].includes(response.error?.code??"") ? selection.range(offset,offset+pageSize) : response;
+  };
   const documents = view === "documents" || view === "proposals";
   const requestedDeal = documents ? parse(commercialQuery.shape.id,linked.deal)?.toLowerCase() : undefined;
   const requestedContact = documents ? parse(commercialQuery.shape.id,linked.contact)?.toLowerCase() : undefined;
@@ -89,8 +99,8 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     commercialRows(client,org,options).gt("next_contact",today).range(offset,offset+pageSize),
     commercialRows(client,org,options).is("next_contact",null).range(offset,offset+pageSize),
   ]) : null;
-  const [items, pipelines, members, contacts, companies, saved, templates, weights, deals, variants] = await Promise.all([
-    returns ?? (options.id ? selection : selection.range(offset,offset+pageSize)),
+  const [items, pipelines, members, contacts, companies, saved, templates, weights, deals, variants, amounts] = await Promise.all([
+    returns ?? (countDealAmounts ? dealsWithConfirmation() : options.id ? selection : selection.range(offset,offset+pageSize)),
     ["leads","opportunities"].includes(view) ? client.from("crm_configurations").select("id,name,configuration,revision").eq("organization_id",org).order("name").limit(100) : null,
     !documents ? client.rpc("commercial_members",{org}) : null,
     view === "opportunities" || documents ? client.from("commercial_contacts").select(contactOptionFields).eq("organization_id",org).is("archived_at",null).order("name").limit(100) : null,
@@ -100,6 +110,10 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     view === "leads" ? client.from("commercial_score_settings").select("fit,need,information,relationship,interest").eq("organization_id",org).maybeSingle() : null,
     documents ? client.from("crm_opportunities").select(dealOptionFields).eq("organization_id",org).is("archived_at",null).order("updated_at",{ascending:false}).limit(100) : null,
     documents && options.id ? client.from("commercial_document_versions").select("version,snapshot,created_at,actor_id").eq("organization_id",org).eq("document_id",options.id).order("version",{ascending:false}).limit(100) : null,
+    countDealAmounts ? client.rpc("commercial_deal_totals",{
+      org,funnel:options.funnel??null,selected_stage:options.stage??null,status:options.status??null,owner:options.owner??null,
+      tag:options.tag??null,favorites:Boolean(options.favorite),archived:Boolean(options.archive),search_term:searchTerm(options.q),
+    }) : null,
   ]);
   const groups = Array.isArray(items) ? items.map(result=>verified(result)??[]) : null;
   const list = groups ? groups.flatMap(group=>group.slice(0,pageSize)) : Array.isArray(items) ? [] : verified(items) ?? [];
@@ -166,6 +180,7 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     companies:companyOptions, views:saved ? verified(saved) ?? [] : [], templates:templates ? verified(templates) ?? [] : [],
     weights:weights ? verified(weights) ?? defaultWeights : defaultWeights, deals:dealOptions, entries, relatedDeals, relatedDocuments, relatedContacts, offer,
     today,
+    dealTotals: amounts && !amounts.error && amounts.data!==null ? dealAmountTotals.parse(amounts.data) : null,
   };
 }
 
@@ -240,6 +255,9 @@ export async function executeCommercial(org:string,raw:unknown) {
       return command.id ? revised("crm_opportunities",command.id,command.revision,values) : verified(await client.from("crm_opportunities").insert({...values,organization_id:org,crm_id:command.funnel}).select("id").single());
     }
     case "move_deal": return revised("crm_opportunities",command.id,command.revision,{stage:command.stage});
+    case "set_deal_amount": return revised("crm_opportunities",command.id,command.revision,{
+      amount_cents:command.amount_cents,amount_confirmed_cents:command.confirm ? command.amount_cents : null,
+    });
     case "follow_deal": {
       await rpc("follow_commercial_deal",{model:command.funnel,opportunity:command.id,request_id:command.request,expected_revision:command.revision,event_kind:command.kind,next_date:command.date,event_note:command.note});
       return {id:command.id};

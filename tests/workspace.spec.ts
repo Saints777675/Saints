@@ -18,6 +18,7 @@ test("demonstração conecta oportunidade e retorno no celular, tablet e desktop
     await page.getByLabel("Próximo retorno").fill(workspaceDate());
     await page.getByRole("button",{name:"Salvar oportunidade"}).click();
     await page.goto("/demo");
+    await expect(page.locator(".workspace-connection")).toHaveCount(0);
     const shortcut = page.getByRole("region",{name:"Primeiros passos"}).getByRole("link",{name:"Criar CRM"});
     await expect(shortcut).toHaveCSS("text-decoration-line","none");
     await shortcut.focus();
@@ -42,6 +43,7 @@ test("rotas privadas exigem sessão e cadastro apresenta PF/PJ",async({page,requ
  expect(response.headers()["cache-control"]).toContain("no-store");
  await page.getByRole("link",{name:"Criar conta"}).click();
  await expect(page.getByLabel("Nome completo")).toBeVisible();
+ await page.getByText("Tipo de conta e dados da empresa",{exact:true}).click();
  await page.getByLabel("Tipo de conta").selectOption("PJ");
  await expect(page.getByLabel("Nome do responsável")).toBeVisible();
  await expect(page.getByLabel("CNPJ (opcional)")).toBeVisible();

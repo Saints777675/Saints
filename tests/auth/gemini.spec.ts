@@ -130,7 +130,7 @@ test("abre o chat, recebe uma resposta, reabre e apaga o histórico em uma sess�
     await page.getByRole("button", { name: "Novo orçamento" }).click();
     const form = page.getByRole("group", { name: "Novo pedido de orçamento" });
     await form.getByLabel("Serviço solicitado").fill("Instalar luminária");
-    await form.getByLabel("Cliente ou contato").fill("Cliente fictício");
+    await form.getByLabel("Contato do orçamento").fill("Cliente fictício");
     await form.getByRole("button", { name: "Salvar orçamento" }).click();
     await expect(page.getByText("Orçamento salvo no seu espaço.")).toBeVisible();
     await page.goto("/app/assistant");

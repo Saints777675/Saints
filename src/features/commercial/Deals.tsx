@@ -1,18 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button, Checkbox, Field } from "@/components/ui/controls";
 import { configuration, initial, type Configuration } from "@/features/crm/templates";
 import { displayDate } from "@/features/crm/follow-ups";
 import { z } from "@/lib/validation.mjs";
-import { commercialCommand, commercialUrl, dealColumns, viewSettings, type CommercialCommand, type ViewSettings } from "./contracts";
+import { dealAmountInput, formatDealAmount, parseDealAmount } from "./deal-money";
+import { essentialStage, essentialStages } from "./essential-stages";
+import { commercialCommand, commercialUrl, dealColumns, viewSettings, type CommercialCommand, type DealAmountTotals, type ViewSettings } from "./contracts";
+import { DealReviewInvite } from "@/features/reviews/DealReviewInvite";
 
 type Pipeline = { id: string; name: string; configuration: Configuration; revision: number };
 type Choice = { id: string; name: string };
-type DealData = { rows: unknown[]; pipelines: Pipeline[]; contacts: Choice[]; members: { id: string; label: string }[]; views: { id: string; name: string; settings: unknown }[] };
+type DealData = { rows: unknown[]; dealTotals?:DealAmountTotals|null; pipelines: Pipeline[]; contacts: Choice[]; members: { id: string; label: string }[]; views: { id: string; name: string; settings: unknown }[] };
 type Dispatch = (payload: CommercialCommand) => Promise<unknown>;
-type Props = { organization: string; data: DealData; record?: string; writable: boolean; dispatch: Dispatch; settings: ViewSettings; onSettings: (settings: ViewSettings) => void };
+type Save = (payload: CommercialCommand, success: string) => Promise<boolean>;
+type Props = { essential:boolean; organization: string; data: DealData; record?: string; writable: boolean; dispatch: Dispatch; settings: ViewSettings; onSettings: (settings: ViewSettings) => void };
 
 const outcomeText = { open: "Aberta", won: "Ganha", lost: "Perdida" };
 const followAction = { complete: "Concluir retorno", reschedule: "Reagendar retorno", won: "Marcar como ganha", lost: "Marcar como perdida", reopen: "Reabrir negociação" } as const;
@@ -21,13 +25,13 @@ const defaultStages = ["Novo lead", "Qualificação", "Primeiro contato", "Negoc
 const dealRow = z.object({
   id: z.uuid(), crm_id: z.uuid(), revision: z.int().positive(), title: z.string(), contact: z.string(), contact_id: z.uuid().nullable(),
   stage: z.string(), outcome: z.enum(["open", "won", "lost"]), owner_id: z.uuid().nullable(), amount_cents: z.number().nullable(),
+  amount_confirmed_cents:z.number().nullable().default(null),
   expected_close: z.string().nullable(), next_contact: z.string().nullable(), next_action: z.string(), loss_reason: z.string(), notes: z.string(),
   tags: z.array(z.string()), custom_fields: z.record(z.string(), z.string()), favorite: z.boolean(), archived_at: z.string().nullable(),
 });
 type DealRow = z.infer<typeof dealRow>;
 type Column = typeof dealColumns[number];
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const field = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const lines = (value: string) => value.split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "Não foi possível concluir. Tente novamente.";
@@ -87,13 +91,12 @@ function DealEditor({ organization, item, data, defaultFunnel, dispatch }: { org
     event.preventDefault();
     if (pending) return;
     const form = new FormData(event.currentTarget);
-    const amount = field(form, "amount_cents");
-    if (amount && !/^\d{1,7}(?:[.,]\d{1,2})?$/u.test(amount)) { setMessage("Informe o valor em reais com até duas casas decimais."); return; }
-    const [units, fraction = ""] = amount.split(/[.,]/u);
+    const amount = parseDealAmount(field(form, "amount_cents"));
+    if (amount===undefined) { setMessage("Informe o valor em reais com até duas casas decimais."); return; }
     const payload = commercialCommand.safeParse({ action: "save_deal", id: item?.id, revision: item?.revision, funnel,
       deal: {
         title: field(form, "title"), contact_id: field(form, "contact_id"), stage: field(form, "stage"),
-        amount_cents: amount ? Number(units) * 100 + Number(fraction.padEnd(2, "0")) : null,
+        amount_cents: amount,
         owner_id: field(form, "owner_id") || null, expected_close: field(form, "expected_close") || null,
         next_contact: field(form, "next_contact") || null, next_action: field(form, "next_action"), loss_reason: field(form, "loss_reason"),
         notes: field(form, "notes"), tags: field(form, "tags").split(",").map(tag => tag.trim()).filter(Boolean),
@@ -123,13 +126,13 @@ function DealEditor({ organization, item, data, defaultFunnel, dispatch }: { org
     <label>Etapa<select key={funnel} name="stage" required defaultValue={item && stages.includes(item.stage) ? item.stage : stages[0] ?? ""}>
       <option value="" disabled>Selecione a etapa</option>{stages.map(stage => <option key={stage}>{stage}</option>)}
     </select></label>
-    <Field name="amount_cents" label="Valor estimado em reais" help="Ex.: 1490,00." inputMode="decimal" maxLength={10}
-      defaultValue={item?.amount_cents == null ? "" : (item.amount_cents / 100).toFixed(2).replace(".", ",")}/>
+    <Field name="amount_cents" label="Valor estimado em reais" help="Ex.: 1490,00." inputMode="decimal" maxLength={13}
+      defaultValue={dealAmountInput(item?.amount_cents??null)}/>
     <label>Responsável<select name="owner_id" defaultValue={item?.owner_id ?? ""}><option value="">Sem responsável</option>
       {data.members.map(member => <option key={member.id} value={member.id}>{member.label}</option>)}
     </select></label>
     <Field name="expected_close" label="Previsão de fechamento" type="date" min="1900-01-01" max="9999-12-31" help="" defaultValue={item?.expected_close ?? ""}/>
-    <Field name="next_contact" label="Data do próximo retorno" type="date" min="1900-01-01" max="9999-12-31" help="" defaultValue={item?.next_contact ?? ""}/>
+    <Field name="next_contact" label="Próximo retorno" type="date" min="1900-01-01" max="9999-12-31" help="" defaultValue={item?.next_contact ?? ""}/>
     <Field name="next_action" label="Próxima ação" help="" maxLength={140} defaultValue={item?.next_action}/>
     <details><summary>Tags, notas e campos do funil</summary>
       <Field name="tags" label="Tags" help="Separe por vírgula." maxLength={263} defaultValue={item?.tags.join(", ")}/>
@@ -189,7 +192,7 @@ function ViewControls({ settings, onSettings, data, dispatch, writable }: Pick<P
   </section>;
 }
 
-function DealFollowUp({ item, pending, save }: { item: DealRow; pending: boolean; save: (payload: CommercialCommand, success: string) => Promise<void> }) {
+function DealFollowUp({ item, pending, save }: { item: DealRow; pending: boolean; save: Save }) {
   const [kind, setKind] = useState<keyof typeof followAction>(item.outcome === "open" ? "complete" : "reopen");
   const scheduling = kind === "complete" || kind === "reschedule";
   const choices = item.outcome === "open" ? ["complete", "reschedule", "won", "lost"] as const : ["reopen"] as const;
@@ -214,7 +217,64 @@ function DealFollowUp({ item, pending, save }: { item: DealRow; pending: boolean
   </details>;
 }
 
-export function Deals({ organization, data, record, writable, dispatch, settings, onSettings }: Props) {
+function DealValue({item,editable,available,pending,save}:{
+  item:DealRow;editable:boolean;available:boolean;pending:boolean;save:Save;
+}) {
+  const editorId=useId();
+  const fieldRef=useRef<HTMLInputElement>(null);
+  const editButton=useRef<HTMLButtonElement>(null);
+  const [editing,setEditing]=useState(false);
+  const [error,setError]=useState("");
+  const closed=essentialStage(item.stage,item.outcome)==="Fechado / Agendado";
+  const confirmed=item.amount_confirmed_cents!==null;
+  const action=closed ? confirmed ? "Editar valor" : "Confirmar valor" : "Editar valor";
+  useEffect(()=>{if(editing)fieldRef.current?.focus();},[editing]);
+
+  function close() {
+    setEditing(false);
+    setError("");
+    editButton.current?.focus();
+  }
+
+  async function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cents=parseDealAmount(field(new FormData(event.currentTarget),"deal_amount"));
+    if (cents===undefined || (closed && cents===null)) {
+      setError("Informe um valor em reais com até duas casas decimais.");
+      return;
+    }
+    setError("");
+    const saved=await save({action:"set_deal_amount",id:item.id,revision:item.revision,amount_cents:cents,confirm:closed},
+      closed ? "Valor confirmado." : "Valor atualizado.");
+    if (saved) close();
+  }
+
+  return <div className="commercial-deal-value">
+    <dl><div className="sa-row"><dt>{available && confirmed ? "Valor confirmado" : "Valor estimado"}</dt>
+      <dd>{item.amount_cents===null ? "Sem valor" : formatDealAmount(item.amount_cents)}</dd>
+    </div></dl>
+    {available && closed && !confirmed && <p className="commercial-value-pending">Valor pendente de confirmação</p>}
+    {available && editable && <>
+      <Button ref={editButton} type="button" variant="secondary" aria-expanded={editing}
+        aria-controls={editing ? editorId : undefined} disabled={pending && !editing}
+        aria-label={action + " de " + item.title} onClick={()=>{if(editing)close();else setEditing(true);}}>
+        {action}
+      </Button>
+      {editing && <form id={editorId} className="sa-form" onSubmit={event=>void submit(event)}>
+        <Field ref={fieldRef} label="Valor em reais" name="deal_amount" defaultValue={dealAmountInput(item.amount_cents)}
+          inputMode="decimal" maxLength={13} required={closed} readOnly={pending} error={error||undefined}
+          help={closed ? "Confira o valor acordado com o cliente." : "Ex.: 1490,00. Deixe em branco para retirar o valor."}
+          onChange={()=>{if(error)setError("");}}/>
+        <div className="sa-actions">
+          <Button type="submit" disabled={pending}>{closed ? "Confirmar valor" : "Salvar valor"}</Button>
+          <Button type="button" variant="secondary" disabled={pending} onClick={close}>Cancelar</Button>
+        </div>
+      </form>}
+    </>}
+  </div>;
+}
+
+export function Deals({ organization, data, record, writable, dispatch, settings, onSettings, essential }: Props) {
   const heading = useId();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmationRevision, resetConfirmation] = useState(0);
@@ -233,36 +293,61 @@ export function Deals({ organization, data, record, writable, dispatch, settings
   const shownModels = new Set(items.map(item => item.crm_id));
   const modelsForStages = activePipeline ? [activePipeline] : shownModels.size
     ? data.pipelines.filter(model => shownModels.has(model.id)) : data.pipelines.slice(0, 1);
-  const stageGroups = [...new Set([...modelsForStages.flatMap(model => model.configuration.stages), ...items.map(item => item.stage)])];
+  const totals = data.dealTotals;
+  const stageGroups = [...new Set([...modelsForStages.flatMap(model => model.configuration.stages),
+    ...items.map(item => item.stage), ...(totals??[]).map(item=>item.stage)])];
+  const closedTotals = (totals??[]).filter(item=>essentialStage(item.stage,item.outcome)==="Fechado / Agendado");
+  const totalClosed = closedTotals.reduce((count,item)=>count+item.deals,0);
+  const totalConfirmed = closedTotals.reduce((count,item)=>count+item.confirmed_deals,0);
   const grouped = new Map<string, DealRow[]>();
   for (const item of items) {
-    const key = settings.group === "stage" ? item.stage : settings.group === "owner" ? item.owner_id ?? "" : item.outcome;
+    const key = essential ? essentialStage(item.stage,item.outcome) : settings.group === "stage" ? item.stage : settings.group === "owner" ? item.owner_id ?? "" : item.outcome;
     const group = grouped.get(key);
     if (group) group.push(item);
     else grouped.set(key, [item]);
   }
-  const groups = settings.group === "stage" ? stageGroups.map(stage => [stage, stage] as const)
+  const groups = essential ? essentialStages.map(stage=>[stage,stage] as const) : settings.group === "stage" ? stageGroups.map(stage => [stage, stage] as const)
     : settings.group === "owner" ? [...grouped.keys()].map(id => [id, memberLabel(id)] as const)
       : Object.entries(outcomeText);
   const groupRecords = (group: string) => grouped.get(group) ?? [];
+  const board = settings.layout === "board";
+  function columnAmounts(group:string) {
+    if (!totals || (!essential && settings.group==="owner")) return null;
+    const category = essential ? group : settings.group==="stage" ? essentialStage(group) : group==="won" ? "Fechado / Agendado" : null;
+    const rows = totals.filter(item=>{
+      const key = essential ? essentialStage(item.stage,item.outcome) : settings.group==="stage" ? item.stage : item.outcome;
+      return key===group;
+    });
+    const estimated = rows.filter(item=>essentialStage(item.stage,item.outcome)==="Em Orçamento");
+    const closed = rows.filter(item=>essentialStage(item.stage,item.outcome)==="Fechado / Agendado");
+    return <div className="commercial-column-values" aria-live="polite">
+      {(category==="Em Orçamento"||estimated.length>0)&&<p>Total estimado <strong>{formatDealAmount(estimated.reduce((cents,item)=>cents+item.amount_cents,0))}</strong></p>}
+      {(category==="Fechado / Agendado"||closed.length>0)&&<p>Total confirmado <strong>{formatDealAmount(closed.reduce((cents,item)=>cents+item.confirmed_cents,0))}</strong></p>}
+    </div>;
+  }
+  const stageForGroup = (item:DealRow, group:string) => {
+    const stages=modelFor(item)?.configuration.stages??[];
+    return essential?stages.find(stage=>essentialStage(stage)===group):stages.find(stage=>stage===group);
+  };
 
   function cell(item: DealRow, column: Column) {
     if (column === "owner_id") return memberLabel(item.owner_id);
-    if (column === "amount_cents") return item.amount_cents === null ? "—" : brl.format(item.amount_cents / 100);
+    if (column === "amount_cents") return item.amount_cents === null ? "—" : formatDealAmount(item.amount_cents);
     if (column === "expected_close" || column === "next_contact") return item[column] ? displayDate(item[column]) : "—";
     if (column === "outcome") return outcomeText[item.outcome];
     return item.contact || "—";
   }
 
   async function save(payload: CommercialCommand, success: string) {
-    if (pending) return;
+    if (pending) return false;
     setPending(true);
     setMessage("");
     try {
       await dispatch(payload);
       setMessage(success);
       if (payload.action === "bulk_deals") setSelectedIds([]);
-    } catch (error) { setMessage(errorMessage(error)); }
+      return true;
+    } catch (error) { setMessage(errorMessage(error)); return false; }
     finally { setPending(false); }
   }
 
@@ -275,24 +360,33 @@ export function Deals({ organization, data, record, writable, dispatch, settings
     onChange={event => setSelectedIds(current => event.target.checked ? [...current, item.id] : current.filter(id => id !== item.id))}>
     Selecionar {item.title}</Checkbox>;
   const titleLink = (item: DealRow) => <Link href={commercialUrl(organization, "opportunities", { id: item.id })} prefetch={false}>{item.title}</Link>;
-  const position = (item: DealRow) => writable && <label>Etapa de {item.title}<select className="sa-input" value={item.stage} disabled={pending}
+  const position = (item: DealRow) => {
+    const stages=modelFor(item)?.configuration.stages??[];
+    const options=essential?essentialStages.flatMap(group=>{
+      const value=essentialStage(item.stage)===group ? item.stage : stageForGroup(item,group);
+      return value ? [[value,group] as const] : [];
+    }):stages.map(stage=>[stage,stage] as const);
+    const missing=!options.some(([stage])=>stage===item.stage);
+    return writable && (!essential||item.outcome==="open") && <label>Etapa da negociação<select aria-label={"Etapa da negociação "+item.title} className="sa-input" value={item.stage} disabled={pending}
     onChange={event => move(item, event.target.value)}>
-    {!modelFor(item)?.configuration.stages.includes(item.stage) && <option value={item.stage}>{item.stage}</option>}
-    {modelFor(item)?.configuration.stages.map(stage => <option key={stage}>{stage}</option>)}
+    {missing && <option value={item.stage}>{item.stage}</option>}
+    {options.map(([stage,label]) => <option key={stage} value={stage}>{label}</option>)}
   </select></label>;
-  const card = (item: DealRow) => <article className="sa-deal" key={item.id} draggable={writable && settings.layout === "board" && settings.group === "stage"}
+  };
+  const card = (item: DealRow) => <article className="sa-deal" key={item.id} draggable={writable && settings.layout === "board" && settings.group === "stage" && (!essential||item.outcome==="open")}
     onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.id); setDragging(item.id); }}
     onDragEnd={() => { setDragging(undefined); setHovered(undefined); }}>
     <h4>{titleLink(item)}</h4>
-    <dl>{settings.columns.map(column => <div key={column} className="sa-row"><dt>{columns[column]}</dt><dd>{cell(item, column)}</dd></div>)}</dl>
-    {position(item)}{writable && selection(item)}
+    <dl>{(essential?["contact","next_contact"] as const:settings.columns.filter(column=>!board||column!=="amount_cents")).map(column => <div key={column} className="sa-row"><dt>{columns[column]}</dt><dd>{cell(item, column)}</dd></div>)}</dl>
+    {board&&<DealValue item={item} available={Boolean(totals)} editable={writable&&!item.archived_at} pending={pending} save={save}/>}
+    {position(item)}{!essential&&writable && selection(item)}
   </article>;
 
   if (record) {
     if (!current) return <p>Negociação indisponível neste espaço.</p>;
     return <section className="sa-card" aria-labelledby={heading}>
       <div className="sa-row"><h2 id={heading}>{current.title}</h2><span>{outcomeText[current.outcome]}</span></div>
-      <p>{modelFor(current)?.name} · {current.stage}{current.archived_at ? " · Arquivada" : ""}</p>
+      <p>{essential?essentialStage(current.stage,current.outcome):[modelFor(current)?.name,current.stage].filter(Boolean).join(" · ")}{current.archived_at ? " · Arquivada" : ""}</p>
       <dl>{dealColumns.map(column => <div key={column} className="sa-row"><dt>{columns[column]}</dt><dd>{cell(current, column)}</dd></div>)}</dl>
       {current.contact_id && <Link href={commercialUrl(organization, "contacts", { id: current.contact_id })} prefetch={false}>Abrir perfil do contato</Link>}
       {current.next_action && <p>Próxima ação · {current.next_action}</p>}
@@ -311,18 +405,33 @@ export function Deals({ organization, data, record, writable, dispatch, settings
       </div><details><summary>Editar negociação</summary><DealEditor key={current.revision} organization={organization} item={current} data={data} dispatch={dispatch}/></details>
         {!current.archived_at && <DealFollowUp key={current.outcome} item={current} pending={pending} save={save}/>}
       </>}
+      {!current.archived_at && (
+        <DealReviewInvite
+          organization={organization}
+          crmId={current.crm_id}
+          opportunityId={current.id}
+          contactName={current.contact}
+          contactId={current.contact_id}
+          outcome={current.outcome}
+          writable={writable}
+        />
+      )}
       {message && <p role="status">{message}</p>}
     </section>;
   }
 
   return <section aria-labelledby={heading}>
     <h2 id={heading}>Negociações</h2>
-    {writable && <Pipelines data={data} dispatch={dispatch}/>}
-    {writable && <details className="sa-card" id="nova-negociacao"><summary>Nova negociação</summary>
+    {essential&&<div className="sa-actions">
+      {writable&&<Link className="button" href={commercialUrl(organization,"leads",{new:true})} prefetch={false}>Novo lead</Link>}
+      <Link className="button secondary" href={commercialUrl(organization,"leads")} prefetch={false}>Ver leads</Link>
+    </div>}
+    {!essential&&writable && <Pipelines data={data} dispatch={dispatch}/>}
+    {!essential&&writable && <details className="sa-card" id="nova-negociacao"><summary>Nova negociação</summary>
       <DealEditor key={settings.funnel ?? "geral"} organization={organization} data={data} defaultFunnel={settings.funnel} dispatch={dispatch}/>
     </details>}
-    <ViewControls data={data} dispatch={dispatch} settings={settings} onSettings={onSettings} writable={writable}/>
-    {selected.length > 0 && writable && <details className="sa-card"><summary>Ações em lote · {selected.length} selecionadas</summary>
+    {!essential&&<ViewControls data={data} dispatch={dispatch} settings={settings} onSettings={onSettings} writable={writable}/>}
+    {!essential&&selected.length > 0 && writable && <details className="sa-card"><summary>Ações em lote · {selected.length} selecionadas</summary>
       <form className="sa-form" onChange={event => {
         if (event.target instanceof HTMLSelectElement) resetConfirmation(revision => revision + 1);
       }} onSubmit={event => {
@@ -348,16 +457,21 @@ export function Deals({ organization, data, record, writable, dispatch, settings
     </details>}
     {message && <p role="status">{message}</p>}
     {items.length === 0 && <p>Nenhuma negociação com os filtros atuais.</p>}
-    {settings.layout === "board" ? <div className="commercial-board" role="region" aria-label="Quadro de negociações" tabIndex={0}>{groups.map(([group, label]) => {
+    {board&&totalClosed>0&&<p role="status" className="commercial-value-coverage">
+      {totalConfirmed} de {totalClosed} cards fechados com valor confirmado ({Math.round(totalConfirmed/totalClosed*100)}%) · filtros atuais
+    </p>}
+    {board ? <div className={essential?"commercial-board commercial-board-essential":"commercial-board"} role="region" aria-label="Quadro de negociações" tabIndex={0}>{groups.map(([group, label]) => {
       const row = items.find(item => item.id === dragging);
       return <section className="sa-card" key={group} aria-label={label} data-drop-target={hovered === group || undefined}
         onDragOver={event => {
-          if (settings.group !== "stage" || !row || !modelFor(row)?.configuration.stages.includes(group)) return;
+          if (settings.group !== "stage" || !row || !stageForGroup(row,group)) return;
           event.preventDefault(); event.dataTransfer.dropEffect = "move"; setHovered(group);
         }} onDrop={event => {
           if (!row || settings.group !== "stage") return;
-          event.preventDefault(); setDragging(undefined); setHovered(undefined); move(row, group);
-        }}><h3>{label}</h3>{hovered === group && <p>Solte para mover.</p>}
+          const stage=stageForGroup(row,group);
+          event.preventDefault(); setDragging(undefined); setHovered(undefined);
+          if (stage) move(row,stage);
+        }}><h3>{label}</h3>{columnAmounts(group)}{hovered === group && <p>Solte para mover.</p>}
         {groupRecords(group).map(card)}{!groupRecords(group).length && <p>Sem negociações nesta página.</p>}
       </section>;
     })}</div> : groups.filter(([group]) => groupRecords(group).length > 0).map(([group, label]) => <section key={group} className="sa-card" aria-label={label}>

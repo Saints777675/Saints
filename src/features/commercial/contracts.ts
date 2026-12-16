@@ -1,5 +1,6 @@
 import { z } from "@/lib/validation.mjs";
 import { configuration } from "@/features/crm/templates";
+import { maximumDealCents } from "./deal-money";
 
 const text = (max: number) => z.string().trim().max(max);
 const name = (max: number) => text(max).min(1);
@@ -11,7 +12,7 @@ const url = z.union([z.literal(""), z.url({ protocol: /^https?$/ }).max(300).ref
 const id = z.uuid();
 const date = z.iso.date().refine(value => value >= "1900-01-01").nullable();
 const revision = z.int().min(1).max(2147483647);
-const money = z.int().min(0).max(999999999);
+const money = z.int().min(0).max(maximumDealCents);
 const tags = z.array(name(32)).max(8);
 const scoreKeys = ["fit", "need", "information", "relationship", "interest"] as const;
 export const scoring = { fit:"Compatibilidade", need:"Necessidade identificada", information:"Dados disponíveis", relationship:"Histórico de contato", interest:"Interesse demonstrado" } as const;
@@ -53,6 +54,11 @@ export const viewSettings = z.strictObject({
   sort:z.enum(["recent","name","close","value"]), archive:z.boolean().optional(),
 });
 export type ViewSettings = z.infer<typeof viewSettings>;
+export const dealAmountTotals = z.strictObject({
+  stage:name(40),outcome:z.enum(["open","won","lost"]),deals:z.int().nonnegative(),
+  amount_cents:z.int().nonnegative(),confirmed_deals:z.int().nonnegative(),confirmed_cents:z.int().nonnegative(),
+}).array();
+export type DealAmountTotals = z.infer<typeof dealAmountTotals>;
 const documentKind = z.enum(documentKinds);
 export const commercialDocument = z.strictObject({
   title:name(120), scope:text(1500), items:text(1500), terms:text(1000), brand:text(120), client_name:text(120).default(""),
@@ -78,6 +84,8 @@ export const commercialCommand = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("save_weights"),weights}),
   z.strictObject({action:z.literal("save_deal"),id:id.optional(),revision:revision.optional(),funnel:id,deal}),
   z.strictObject({action:z.literal("move_deal"),id,revision,stage:name(40)}),
+  z.strictObject({action:z.literal("set_deal_amount"),id,revision,amount_cents:money.nullable(),confirm:z.boolean()})
+    .refine(input=>!input.confirm||input.amount_cents!==null),
   z.strictObject({action:z.literal("follow_deal"),id,funnel:id,revision,request:id,kind:z.enum(["complete","reschedule","won","lost","reopen"]),date,note:text(500)}),
   z.strictObject({action:z.literal("activity"),id,resource:z.enum(["lead","deal","contact"]),kind:z.enum(["note","response"]),note:name(500)}),
   z.strictObject({action:z.literal("set_flag"),id,revision:revision.optional(),resource:z.enum(["lead","deal","contact"]),flag:z.enum(["favorite","archive"]),enabled:z.boolean()}),

@@ -103,6 +103,52 @@ test("vendas da agência: conversão, revisões, aprovação, privacidade e audi
     await assert.rejects(db.query(finalApproval,[second,document]),{code:"P0002"});
     await assert.rejects(db.query("select convert_commercial_lead($1,$2,$3,'Novo')",[second,lead,funnel]),{code:"P0002"});
     await assert.rejects(db.query(save,[second,null,deal,null,draft,null,wrongKey]),{code:"P0002"});
+    await t.test("totais respeitam RLS, filtros e confirmação explícita para negócios existentes",async()=>{
+      await identity(owner);
+      await db.query("update crm_opportunities set amount_cents=150000 where id=$1",[deal]);
+      await db.exec("reset role; create role service_role");
+      await db.exec(await readFile(new URL("../migrations/20261214193000_commercial_deal_totals.sql",import.meta.url),"utf8"));
+      await identity(owner);
+      const {rows:[legacy]}=await db.query("select stage,amount_cents,amount_confirmed_cents,revision from crm_opportunities where id=$1",[deal]);
+      assert.equal(legacy.amount_cents,150000);
+      assert.equal(legacy.amount_confirmed_cents,null);
+      const report=async(organization=org,stage=null,search=null,archived=false)=>(await db.query(
+        "select public.commercial_deal_totals($1,$2,$3,null,null,null,false,$4,$5) report",
+        [organization,funnel,stage,archived,search],
+      )).rows[0].report;
+      const closed=async()=>(await report()).find(row=>row.outcome==="won");
+      assert.deepEqual(await closed(),{stage:legacy.stage,outcome:"won",deals:1,amount_cents:150000,confirmed_deals:0,confirmed_cents:0});
+      const confirmed=await db.query("update crm_opportunities set amount_confirmed_cents=amount_cents where id=$1 and revision=$2 returning revision",[deal,legacy.revision]);
+      assert.equal(confirmed.rows[0].revision,legacy.revision+1);
+      assert.equal((await closed()).confirmed_cents,150000);
+      assert.equal((await db.query("update crm_opportunities set amount_cents=5 where id=$1 and revision=$2 returning id",[deal,legacy.revision])).rows.length,0);
+      await db.query("update crm_opportunities set amount_cents=150001 where id=$1",[deal]);
+      assert.equal((await closed()).confirmed_deals,0);
+      await db.query("update crm_opportunities set amount_confirmed_cents=amount_cents where id=$1",[deal]);
+      await db.query("update crm_opportunities set archived_at=now() where id=$1",[deal]);
+      assert.equal(await closed(),undefined);
+      assert.equal((await report(org,null,null,true))[0].confirmed_cents,150001);
+      await db.query("update crm_opportunities set archived_at=null where id=$1",[deal]);
+      await db.query("insert into crm_opportunities(organization_id,crm_id,title,contact,stage,amount_cents) select $1,$2,'Reparo '||n,'Joana','Proposta',1000 from generate_series(1,27) n",[org,funnel]);
+      assert.deepEqual(await report(org,"Proposta","Reparo"),[{stage:"Proposta",outcome:"open",deals:27,amount_cents:27000,confirmed_deals:0,confirmed_cents:0}]);
+      const {rows:[pending]}=await db.query("select id from crm_opportunities where title='Reparo 1'");
+      await assert.rejects(db.query("update crm_opportunities set amount_confirmed_cents=1000 where id=$1",[pending.id]),{code:"23514"});
+      await db.query("update crm_opportunities set stage='Fechado' where id=$1",[pending.id]);
+      assert.equal((await report(org,"Fechado","Reparo"))[0].confirmed_deals,0);
+      await db.query("update crm_opportunities set amount_cents=0,amount_confirmed_cents=0 where id=$1",[pending.id]);
+      assert.equal((await report(org,"Fechado","Reparo"))[0].confirmed_deals,1);
+      await db.query("update crm_opportunities set stage='Proposta' where id=$1",[pending.id]);
+      assert.equal((await report(org,"Proposta","Reparo"))[0].confirmed_deals,0);
+      await identity(viewer);
+      assert.equal((await closed()).confirmed_deals,1);
+      assert.equal((await db.query("update crm_opportunities set amount_confirmed_cents=null where id=$1 returning id",[deal])).rows.length,0);
+      await identity(other);
+      assert.deepEqual(await report(),[]);
+      assert.equal((await db.query("update crm_opportunities set amount_confirmed_cents=null where id=$1 returning id",[deal])).rows.length,0);
+      await db.exec("reset role; set role anon");
+      await assert.rejects(report(),{code:"42501"});
+      await db.exec("reset role");
+    });
     await db.exec("reset role; set role anon");
     await assert.rejects(db.query("select * from commercial_documents"),{code:"42501"});
     await db.exec("reset role");

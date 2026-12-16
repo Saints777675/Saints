@@ -1461,7 +1461,7 @@ Não acessar informações privadas sem autorização.
 
 Preparar interface de provedor de IA.
 
-Caso uma API autorizada esteja configurada, implementar respostas reais com escopo restrito.
+Com uma API autorizada, a conversa geral da Saints IA deve atender perguntas de diferentes assuntos e nichos, inclusive fora da plataforma, respeitando os limites de segurança e conhecimento. Os modos de atendimento e simulação seguem o perfil comercial e as regras da organização selecionada.
 
 Executar chamadas de IA no servidor.
 

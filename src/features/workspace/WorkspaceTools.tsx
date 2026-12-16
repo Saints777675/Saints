@@ -6,6 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Bell, PanelLeft, Plus, Search, Star, X } from "lucide-react";
 import { Button } from "@/components/ui/controls";
 import { BudgetStart } from "@/features/crm/BudgetStart";
+import { workspaceTimeZone } from "@/features/crm/follow-ups";
+import { connectionStatusMaxAgeMs, type ConnectionStatus } from "./connection-status";
 import { commandModules, commands, defaultPreferences, moduleTitle, moduleUrl, opportunityUrl, searchKinds, searchLabels, searchRecordUrl, workspacePath,
   type CommandModule, type NotificationItem, type PreferenceRecord, type SearchItem, type SearchKind, type WorkspaceChoice,
   type WorkspacePreferences } from "./command-catalog";
@@ -27,13 +29,112 @@ function patch<T>(org:string, body:object) {
   return request<T>(org,undefined,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 }
 
-const WorkspaceContext = createContext<{active:WorkspaceChoice; preferences:WorkspacePreferences}|null>(null);
+type WorkspaceOption = WorkspaceChoice & {timeZone?:string};
+const WorkspaceContext = createContext<{active:WorkspaceOption; preferences:WorkspacePreferences}|null>(null);
 export const useWorkspaceNavigation = () => useContext(WorkspaceContext);
+export function WorkspaceAccountLink({displayName}:{displayName:string}) {
+  const {active} = useWorkspaceNavigation() ?? {};
+  const href=active?.plan==="pro"?"/app/settings":"/app/settings/workspace";
+  return <Link prefetch={false} href={workspacePath(href,active?.id)} title="Configurações de conta" aria-label="Configurações de conta" className="avatar">{Array.from(displayName.trim())[0]?.toUpperCase()}</Link>;
+}
+export function WorkspaceSignOut({children}:{children:ReactNode}) {
+  const active=useWorkspaceNavigation()?.active;
+  const path=usePathname();
+  return active?.plan!=="pro"&&(path==="/app/settings"||path==="/app/settings/workspace") ? null : children;
+}
 export function WorkspaceTitle({fallback}:{fallback:string}) {
   return <strong>{useWorkspaceNavigation()?.active.name ?? fallback}</strong>;
 }
 
-export function WorkspaceToolsProvider({choices,initial,children}:{choices:WorkspaceChoice[];initial?:string;children:ReactNode}) {
+const connectionLabels = {connected:"Conectado",disconnected:"Desconectado",unknown:"Status a confirmar"};
+const unconfirmedConnection: ConnectionStatus = {status:"unknown",checkedAt:null,simulated:false};
+
+function formatConnectionCheck(checkedAt: string, timeZone: string) {
+  const format = {dateStyle:"short",timeStyle:"short"} as const;
+  const date = new Date(checkedAt);
+  try {
+    return new Intl.DateTimeFormat("pt-BR",{...format,timeZone}).format(date);
+  } catch {
+    return new Intl.DateTimeFormat("pt-BR",{...format,timeZone:workspaceTimeZone}).format(date);
+  }
+}
+
+export function WorkspaceConnection() {
+  const active = useWorkspaceNavigation()?.active;
+  const organizationId = active?.id;
+  const timeZone = active?.timeZone ?? workspaceTimeZone;
+  const [connection,setConnection] = useState(unconfirmedConnection);
+
+  useEffect(()=>{
+    if (!organizationId) return;
+    const abort = new AbortController();
+    let loading = false;
+    let expiration: number | undefined;
+
+    function markUnconfirmed() {
+      setConnection(previous=>previous.status === "unknown" ? previous : {...previous,status:"unknown"});
+    }
+
+    async function refresh() {
+      if (loading || abort.signal.aborted || document.visibilityState === "hidden") return;
+      loading = true;
+      try {
+        const response = await fetch(`/api/v1/organizations/${organizationId}/connection-monitor`, {
+          cache:"no-store",
+          signal:AbortSignal.any([abort.signal, AbortSignal.timeout(9000)]),
+        });
+        if (!response.ok) throw new Error("Status indisponível.");
+        const {data}: {data?:ConnectionStatus} = await response.json();
+        if (abort.signal.aborted) return;
+        if (!data || !Object.hasOwn(connectionLabels,data.status) || typeof data.simulated !== "boolean"
+          || (data.checkedAt !== null && !Number.isFinite(Date.parse(data.checkedAt)))) {
+          throw new Error("Status indisponível.");
+        }
+        const age = data.checkedAt ? Math.abs(Date.now() - Date.parse(data.checkedAt)) : Infinity;
+        const freshness = connectionStatusMaxAgeMs - age;
+        window.clearTimeout(expiration);
+        setConnection(freshness > 0 ? data : {...data,status:"unknown"});
+        if (freshness > 0 && data.status !== "unknown") expiration = window.setTimeout(markUnconfirmed,freshness);
+      } catch {
+        if (!abort.signal.aborted) markUnconfirmed();
+      } finally {
+        loading = false;
+      }
+    }
+
+    void refresh();
+    const interval = window.setInterval(refresh,30_000);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{
+      abort.abort();
+      window.clearInterval(interval);
+      window.clearTimeout(expiration);
+      document.removeEventListener("visibilitychange",refresh);
+    };
+  },[organizationId]);
+
+  return <section className="workspace-connection" aria-label="Conexão do WhatsApp" data-status={connection.status}>
+    <div className="workspace-connection-summary">
+      <span>WhatsApp</span>
+      <span className="workspace-connection-status" role="status">
+        <span className="workspace-connection-dot" aria-hidden="true"/>
+        {connectionLabels[connection.status]}
+      </span>
+      {connection.simulated && <span className="workspace-connection-simulated">Simulado</span>}
+      <span className="workspace-connection-time">{connection.checkedAt
+        ? <>Última verificação: <time dateTime={connection.checkedAt}>{formatConnectionCheck(connection.checkedAt,timeZone)}</time></>
+        : "Nenhuma verificação registrada"}</span>
+    </div>
+    <details className="workspace-connection-help">
+      <summary>Como reconectar</summary>
+      <p>{connection.simulated
+        ? "Simule a reconexão no ambiente de testes e aguarde a próxima verificação."
+        : "Confirme ou reconecte a sessão no painel do seu provedor de WhatsApp e aguarde a próxima verificação."}</p>
+    </details>
+  </section>;
+}
+
+export function WorkspaceToolsProvider({choices,initial,children}:{choices:WorkspaceOption[];initial?:string;children:ReactNode}) {
   const org = useSearchParams().get("organization") ?? initial;
   const active = choices.find(item=>item.id===org) ?? choices.find(item=>item.id===initial);
   return active ? <WorkspaceState key={active.id} active={active} choices={choices}>{children}</WorkspaceState> : children;
@@ -42,29 +143,30 @@ export function WorkspaceToolsProvider({choices,initial,children}:{choices:Works
 const ToolbarContext = createContext<ReactNode>(null);
 export function WorkspaceToolbar() { return useContext(ToolbarContext); }
 
-function WorkspaceState({active,choices,children}:{active:WorkspaceChoice;choices:WorkspaceChoice[];children:ReactNode}) {
+function WorkspaceState({active,choices,children}:{active:WorkspaceOption;choices:WorkspaceOption[];children:ReactNode}) {
+  const essential=active.plan!=="pro";
   const [record,setRecord] = useState<PreferenceRecord>({revision:0,preferences:defaultPreferences});
   const [mode,setMode] = useState<Mode|null>(null);
   const [issue,setIssue] = useState("");
   const [busy,setBusy] = useState(false);
   const [ready,setReady] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLElement|null>(null);
+  const [dialogOrigin,setDialogOrigin] = useState<{button:HTMLElement|null;path:string}|null>(null);
   const pathname = usePathname();
   const router = useRouter();
-  const dialogPath = useRef(pathname);
 
   useEffect(()=>{
+    if (essential) return;
     const abort = new AbortController();
     request<PreferenceRecord>(active.id,undefined,{signal:abort.signal}).then(value=>{
       if (!abort.signal.aborted) {setRecord(value);setReady(true);}
     }).catch(()=>undefined);
     return ()=>abort.abort();
-  },[active.id]);
+  },[active.id,essential]);
 
   useEffect(()=>{
-    if (pathname!==dialogPath.current) dialog.current?.close();
-  },[pathname]);
+    if (dialogOrigin && pathname!==dialogOrigin.path) dialog.current?.close();
+  },[pathname,dialogOrigin]);
 
   useEffect(()=>{
     if (mode && dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -72,17 +174,17 @@ function WorkspaceState({active,choices,children}:{active:WorkspaceChoice;choice
   },[mode]);
 
   useEffect(()=>{
+    if (essential) return;
     function shortcuts(event:globalThis.KeyboardEvent) {
       if (event.isComposing || event.repeat || event.altKey || event.shiftKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase()!=="k") return;
       if (document.querySelector("dialog[open]")) return;
       event.preventDefault();
-      trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      dialogPath.current = window.location.pathname;
+      setDialogOrigin({button:document.activeElement instanceof HTMLElement?document.activeElement:null,path:window.location.pathname});
       setIssue("");setMode("command");
     }
     window.addEventListener("keydown",shortcuts);
     return ()=>window.removeEventListener("keydown",shortcuts);
-  },[]);
+  },[essential]);
 
   async function save(update:Partial<WorkspacePreferences>) {
     if (!ready || busy) return;
@@ -90,13 +192,6 @@ function WorkspaceState({active,choices,children}:{active:WorkspaceChoice;choice
     try { setRecord(await patch<PreferenceRecord>(active.id,{action:"preferences",revision:record.revision,preferences:{...record.preferences,...update}})); }
     catch (error) { setIssue((error as Error).message); }
     finally { setBusy(false); }
-  }
-
-  function open(next:Mode, button:HTMLElement) {
-    trigger.current=button;dialogPath.current=pathname;setIssue("");setMode(next);
-    if (next==="preferences" && !busy) {
-      request<PreferenceRecord>(active.id).then(value=>{setRecord(value);setReady(true);}).catch(()=>setReady(false));
-    }
   }
 
   const preferences = record.preferences;
@@ -110,17 +205,24 @@ function WorkspaceState({active,choices,children}:{active:WorkspaceChoice;choice
         catch (error) {setIssue((error as Error).message);setBusy(false);}
       }}>{choices.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
     </label>}
-    {(["command","create","notifications","preferences"] as const).filter(item=>item!=="create" || active.role!=="viewer").map(item=>{
+    {!essential&&(["command","create","notifications","preferences"] as const).filter(item=>item!=="create" || active.role!=="viewer").map(item=>{
       const Icon=icons[item];
       const label=item==="command"?"Buscar no espaço":names[item];
       return <Button key={item} variant="secondary" aria-label={label} aria-haspopup="dialog" aria-keyshortcuts={item==="command"?"Control+K Meta+K":undefined}
-        title={label} className="workspace-tool" onClick={event=>open(item,event.currentTarget)}><Icon size={17} aria-hidden="true"/>{item==="command"&&<span>Buscar</span>}</Button>;
+        title={label} className="workspace-tool" onClick={event=>{
+          setDialogOrigin({button:event.currentTarget,path:pathname});
+          setIssue("");
+          setMode(item);
+          if (item==="preferences"&&!busy) {
+            request<PreferenceRecord>(active.id).then(value=>{setRecord(value);setReady(true);}).catch(()=>setReady(false));
+          }
+        }}><Icon size={17} aria-hidden="true"/>{item==="command"&&<span>Buscar</span>}</Button>;
     })}
     {!mode && issue && <p role="alert">{issue}</p>}
   </div>;
-  return <WorkspaceContext.Provider value={{active,preferences}}><ToolbarContext.Provider value={toolbar}>
+  return <WorkspaceContext.Provider value={{active,preferences}}><ToolbarContext.Provider value={essential&&choices.length<2?null:toolbar}>
     {children}
-    <dialog ref={dialog} className="workspace-dialog" aria-labelledby="workspace-dialog-title" onClose={()=>{setMode(null);trigger.current?.focus();}}>
+    <dialog ref={dialog} className="workspace-dialog" aria-labelledby="workspace-dialog-title" onClose={()=>{setMode(null);dialogOrigin?.button?.focus();}}>
       {mode&&<>
         <div className="workspace-dialog-heading"><h2 id="workspace-dialog-title">{names[mode]}</h2>
           <Button variant="secondary" aria-label="Fechar painel" className="workspace-tool" onClick={()=>dialog.current?.close()}><X size={17} aria-hidden="true"/></Button></div>

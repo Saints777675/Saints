@@ -33,6 +33,7 @@ class GenerationContext:
     agenda: str | None = None
     memories: tuple[str, ...] = ()
     crm_builder: bool = False
+    simulation_profile: dict[str, str] | None = None
 
     def preferences(self) -> str:
         language = ""

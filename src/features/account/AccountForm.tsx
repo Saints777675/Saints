@@ -2,6 +2,7 @@
 import {useActionState,useState} from "react";
 import {Button,Checkbox,Field} from "@/components/ui/controls";
 import {submitAccount,saveWorkspace} from "./actions";
+import { newPasswordLength } from "./password-policy";
 type SocialProvider = {id: string; label: string};
 
 function PasswordField({ name, help = "", autoComplete, reveal }: {
@@ -15,6 +16,7 @@ function PasswordField({ name, help = "", autoComplete, reveal }: {
   const target = name === "password" ? "senha" : "confirmação de senha";
   return <Field name={name} label={name === "password" ? "Senha" : "Confirme sua senha"} help={help}
     type={visible ? "text" : "password"} autoComplete={autoComplete} autoCapitalize="none" spellCheck={false} required
+    {...(autoComplete==="new-password"?newPasswordLength:{})}
     trailing={reveal && <Button variant="secondary" aria-label={action + " " + target} onClick={() => setVisible(current => !current)}>{action}</Button>}/>;
 }
 
@@ -24,12 +26,17 @@ export function AccountForm({mode,enabled,providers}:{mode:string;enabled:boolea
  const [message,action,pending]=useActionState(submitAccount.bind(null,mode),"");
  const registration=mode==="register", reset=mode==="reset-password";
  return <><form action={action} className="sa-form">
- {registration && <><label>Tipo de conta<select name="accountType" value={type} onChange={e=>setType(e.target.value)}><option>PF</option><option>PJ</option></select></label>
- <Field name="name" label={type==="PJ"?"Nome do responsável":"Nome completo"} help="" required maxLength={100}/>
- {type==="PJ" && <><Field name="company" label="Nome da empresa" help="" required maxLength={100}/><Field name="alias" label="Nome fantasia (opcional)" help="" maxLength={100}/><Field name="cnpj" label="CNPJ (opcional)" help="Cadastro sem verificação jurídica." maxLength={18}/></>}</>}
+ {registration && <Field name="name" label={type==="PJ"?"Nome do responsável":"Nome completo"} help="" required maxLength={100}/>}
  {!reset && <Field name="email" label="E-mail" help="" type="email" autoComplete="email" required/>}
- {mode!=="forgot-password" && <PasswordField name="password" help={registration || reset?"De 10 a 128 caracteres. Senhas expostas em vazamentos são recusadas.":""} autoComplete={mode==="login"?"current-password":"new-password"} reveal={!reset}/>}
+ {mode!=="forgot-password" && <PasswordField name="password" help={registration || reset?"De 6 a 12 caracteres. Senhas expostas em vazamentos são recusadas.":""} autoComplete={mode==="login"?"current-password":"new-password"} reveal={!reset}/>}
  {(registration||reset) && <PasswordField name="confirm" autoComplete="new-password" reveal={registration}/>}
+ {registration && <details onInvalidCapture={event=>{event.currentTarget.open=true;}}>
+   <summary>Tipo de conta e dados da empresa</summary>
+   <div className="sa-form">
+     <label>Tipo de conta<select name="accountType" value={type} onChange={e=>setType(e.target.value)}><option>PF</option><option>PJ</option></select></label>
+     {type==="PJ"&&<><Field name="company" label="Nome da empresa" help="" required maxLength={100}/><Field name="alias" label="Nome fantasia (opcional)" help="" maxLength={100}/><Field name="cnpj" label="CNPJ (opcional)" help="Cadastro sem verificação jurídica." maxLength={18}/></>}
+   </div>
+ </details>}
  {registration && <Checkbox name="terms" required>Aceito os <a href="/terms" target="_blank" rel="noreferrer">Termos de Uso</a>.</Checkbox>}
  {(registration||mode==="login") && <Checkbox name="remember" checked={remember} onChange={event=>setRemember(event.target.checked)}>Manter conectado neste navegador</Checkbox>}
  <p role="status">{message || (!enabled && "Contas indisponíveis neste ambiente.")}</p>

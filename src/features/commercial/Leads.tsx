@@ -10,12 +10,14 @@ import {
   commercialCommand, commercialUrl, csvLead, leadScore, leadStates, presenceLabels, scoring,
   type CommercialCommand, type ScoreWeights,
 } from "./contracts";
+import { essentialStages } from "./essential-stages";
 import { parseCommercialCsv, previewLeadCsv, type CommercialCsv, type CommercialCsvField, type LeadCsvMapping } from "./csv";
 
 type LeadFields=Extract<CommercialCommand,{action:"save_lead"}>["lead"];
 type Lead=LeadFields & {id:string;revision:number;archived_at:string|null;favorite:boolean};
 type Dispatch=(command:CommercialCommand)=>Promise<unknown>;
 type Props = {
+  essential:boolean;
   organization:string;
   record?:string;
   writable:boolean;
@@ -144,7 +146,7 @@ function LeadForm({lead,members,dispatch,onSaved}:{lead?:Lead;members:Props["dat
   </form>;
 }
 
-function LeadConversion({lead,pipelines,dispatch,onConverted}:{lead:Lead;pipelines:Props["data"]["pipelines"];dispatch:Dispatch;onConverted:(id:string)=>void}) {
+function LeadConversion({lead,pipelines,dispatch,onConverted,essential}:{lead:Lead;essential:boolean;pipelines:Props["data"]["pipelines"];dispatch:Dispatch;onConverted:(id:string)=>void}) {
   const [funnel,setFunnel]=useState(pipelines[0]?.id??"");
   const {busy,feedback,perform}=useLeadAction(dispatch);
   const selected=pipelines.find(item=>item.id===funnel)??pipelines[0];
@@ -153,17 +155,17 @@ function LeadConversion({lead,pipelines,dispatch,onConverted}:{lead:Lead;pipelin
       event.preventDefault();
       const stage=input(new FormData(event.currentTarget),"stage");
       void perform(async run=>{
-        const fallback={...initialPipeline,name:"Funil comercial",stages:["Novo lead","Qualificação","Primeiro contato","Negociação","Proposta enviada","Fechado","Perdido"]};
+        const fallback={...initialPipeline,name:"Funil comercial",stages:essential?[...essentialStages]:["Novo lead","Qualificação","Primeiro contato","Negociação","Proposta enviada","Fechado","Perdido"]};
         const pipelineId=selected?.id ?? idFrom(await run({action:"save_pipeline",configuration:fallback}));
         if (!pipelineId) throw new Error("Não foi possível abrir o funil comercial.");
-        const id=idFrom(await run({action:"convert_lead",id:lead.id,funnel:pipelineId,stage:stage||fallback.stages[0]}));
+        const id=idFrom(await run({action:"convert_lead",id:lead.id,funnel:pipelineId,stage:stage||selected?.configuration.stages[0]||fallback.stages[0]}));
         if (id) onConverted(id);
       });
     }}>
-      {selected ? <>
+      {selected&&!essential ? <>
         <label>Funil<select value={selected.id} onChange={event=>setFunnel(event.target.value)}>{pipelines.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
         <label>Etapa inicial<select key={selected.id} name="stage" required>{selected.configuration.stages.map(stage=><option key={stage}>{stage}</option>)}</select></label>
-      </> : <p>A negociação começará na etapa Novo lead do funil comercial padrão.</p>}
+      </> : <p>{essential?"A negociação entra no seu funil para você acompanhar o próximo passo.":"A negociação começará na etapa Novo lead do funil comercial padrão."}</p>}
       <Button type="submit" disabled={busy}>{busy?"Criando negociação…":"Confirmar conversão"}</Button>
       {feedback&&<p role="status">{feedback}</p>}
     </form>
@@ -253,7 +255,7 @@ function LeadWeights({weights,dispatch}:{weights:ScoreWeights;dispatch:Dispatch}
   </details>;
 }
 
-function LeadDetail({lead,organization,data,writable,dispatch}:{lead:Lead}&Pick<Props,"organization"|"data"|"writable"|"dispatch">) {
+function LeadDetail({lead,organization,data,writable,dispatch,essential}:{lead:Lead}&Pick<Props,"organization"|"data"|"writable"|"dispatch"|"essential">) {
   const router=useRouter();
   const {busy,feedback,perform}=useLeadAction(dispatch);
   const score=leadScore(lead.score_inputs??{},data.weights);
@@ -287,11 +289,11 @@ function LeadDetail({lead,organization,data,writable,dispatch}:{lead:Lead}&Pick<
       {feedback&&<p role="status">{feedback}</p>}
     </div>
     {writable&&<details className="sa-card"><summary>Editar lead</summary><LeadForm key={lead.revision} lead={lead} members={data.members} dispatch={dispatch} onSaved={()=>{}}/></details>}
-    {writable&&!related.length&&!lead.archived_at&&lead.status!=="disqualified"&&<LeadConversion lead={lead} pipelines={data.pipelines} dispatch={dispatch} onConverted={id=>router.push(commercialUrl(organization,"opportunities",{id}))}/>}
+    {writable&&!related.length&&!lead.archived_at&&lead.status!=="disqualified"&&<LeadConversion lead={lead} essential={essential} pipelines={data.pipelines} dispatch={dispatch} onConverted={id=>router.push(commercialUrl(organization,"opportunities",{id}))}/>}
   </>;
 }
 
-export function Leads({organization,data,record,writable,canSetWeights,dispatch}:Props) {
+export function Leads({organization,data,record,writable,canSetWeights,dispatch,essential}:Props) {
   const router=useRouter();
   const search=useSearchParams();
   const rows=data.rows.filter(isLead);
@@ -299,7 +301,7 @@ export function Leads({organization,data,record,writable,canSetWeights,dispatch}
     const lead=rows.find(row=>row.id===record);
     return <section aria-label="Perfil do lead">
       <p><Link className="button secondary" prefetch={false} href={commercialUrl(organization,"leads")}>Todos os leads</Link></p>
-      {lead?<LeadDetail key={lead.id} lead={lead} organization={organization} data={data} writable={writable} dispatch={dispatch}/>:<p>Lead indisponível neste espaço.</p>}
+      {lead?<LeadDetail key={lead.id} lead={lead} essential={essential} organization={organization} data={data} writable={writable} dispatch={dispatch}/>:<p>Lead indisponível neste espaço.</p>}
     </section>;
   }
   return <section aria-label="Leads comerciais">
@@ -307,8 +309,8 @@ export function Leads({organization,data,record,writable,canSetWeights,dispatch}
       <summary>Novo lead</summary>
       <LeadForm members={data.members} dispatch={dispatch} onSaved={id=>{if (id) router.push(commercialUrl(organization,"leads",{id}));}}/>
     </details>}
-    {writable&&<ImportLeads leads={rows} dispatch={dispatch}/>}
-    {writable&&canSetWeights&&<LeadWeights weights={data.weights} dispatch={dispatch}/>}
+    {!essential&&writable&&<ImportLeads leads={rows} dispatch={dispatch}/>}
+    {!essential&&writable&&canSetWeights&&<LeadWeights weights={data.weights} dispatch={dispatch}/>}
     <h2>Leads do espaço</h2>
     {rows.length ? <ul className="sa-list">{rows.map(lead=><li key={lead.id}>
       <Link className="button secondary sa-compact-action" href={commercialUrl(organization,"leads",{id:lead.id})} prefetch={false}>{lead.name}</Link>

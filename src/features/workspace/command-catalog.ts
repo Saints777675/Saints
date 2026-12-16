@@ -7,7 +7,17 @@ export const moduleUrl = (module: CommandModule) => module === "today" ? "/app" 
 export const searchKinds = ["all", "budget", "contact", "model", "offer", "lead", "customer", "document"] as const;
 export const searchLabels = {all:"Tudo",budget:"Orçamentos",contact:"Contatos dos pedidos",model:"Modelos de CRM",offer:"Propostas",lead:"Leads",customer:"Clientes e contatos",document:"Documentos"};
 export type SearchKind = typeof searchKinds[number];
-export type WorkspaceChoice = { id:string; name:string; role:"owner"|"admin"|"member"|"viewer" };
+export type OrganizationPlan = "essential" | "pro";
+export const organizationPlan = (value:unknown):OrganizationPlan => value === "pro" ? "pro" : "essential";
+export type WorkspaceChoice = { id:string; name:string; role:"owner"|"admin"|"member"|"viewer"; plan?:OrganizationPlan };
+
+export const essentialNavigation = [
+  ["Hoje","/app"],
+  ["Funil","/app/sales/opportunities"],
+  ["Propostas","/app/sales/proposals"],
+  ["Saints IA","/app/assistant"],
+  ["Minha Empresa","/app/settings/workspace"],
+] as const;
 export type WorkspacePreferences = { favorites:CommandModule[]; recent:CommandModule[]; hidden:CommandModule[]; collapsed:boolean; muteCommercial:boolean; searchKind:SearchKind };
 export type PreferenceRecord = { revision:number; preferences:WorkspacePreferences };
 export type SearchItem = { kind:Exclude<SearchKind,"all">; resource_id:string; model_id:string|null; title:string };

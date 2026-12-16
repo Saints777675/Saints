@@ -64,4 +64,5 @@ jobs:
           SAINTS_TEST_PRODUCTION: '1'
           SAINTS_AI_TRANSPORT: poll
           SAINTS_AI_TEST_TEMPORARY: '1'
+      - run: pnpm test:support
       - run: pnpm audit --prod

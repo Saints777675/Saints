@@ -1,6 +1,6 @@
 import { useId } from "react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
+import type { ComponentPropsWithRef, InputHTMLAttributes, ReactNode } from "react";
+type ButtonProps = ComponentPropsWithRef<"button">;
 export function Button({ className = "", variant = "primary", ...props }: ButtonProps & {variant?: "primary"|"secondary"}) {
   return <button type="button" className={`button ${variant} ${className}`} {...props}/>;
 }
