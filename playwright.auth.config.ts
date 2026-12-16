@@ -13,6 +13,7 @@ export default defineConfig({
     { command: "node tests/fixtures/supabase.mjs", url: provider + "/auth/v1/health" },
     { command: process.env.SAINTS_TEST_PRODUCTION === "1" ? "pnpm start --port 3183" : "pnpm dev --port 3183", url: site + "/login", timeout: 120_000, env: {
       SAINTS_AUTH_TEST: "1",
+      SAINTS_PROSPECT_SIMULATOR_SERVICE_KEY: "saints-prospect-fixture-only",
       SAINTS_INTERNAL_DEMO: "0",
       SAINTS_OAUTH_PROVIDERS: "google,github",
       SAINTS_AI_BACKEND_URL: "",

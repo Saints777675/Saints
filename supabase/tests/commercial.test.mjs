@@ -103,10 +103,65 @@ test("vendas da agência: conversão, revisões, aprovação, privacidade e audi
     await assert.rejects(db.query(finalApproval,[second,document]),{code:"P0002"});
     await assert.rejects(db.query("select convert_commercial_lead($1,$2,$3,'Novo')",[second,lead,funnel]),{code:"P0002"});
     await assert.rejects(db.query(save,[second,null,deal,null,draft,null,wrongKey]),{code:"P0002"});
+    await t.test("prévia privada exige revisão, mantém procedência e isola duas organizações", async () => {
+      await db.exec("reset role; create role service_role");
+      await db.exec(await readFile(new URL("../migrations/20261215143000_commercial_prospect_previews.sql", import.meta.url), "utf8"));
+      await identity(owner);
+      const create = `insert into commercial_prospect_previews
+        (organization_id,lead_id,source,source_url,import_state)
+        values ($1,$2,'instagram','https://www.instagram.com/empresa.exemplo/',$3) returning id,status`;
+      const simulation = `select id,status from create_simulated_prospect_preview(
+        $1,$2,$3,'instagram','https://www.instagram.com/empresa.exemplo/','2026-12-15',$4,array['business_name','services'])`;
+      const imported = { business_name: "Empresa fictícia", services: "Manutenção de exemplo" };
+      await assert.rejects(db.query(create, [org, lead, "simulated"]), { code: "42501" });
+      await assert.rejects(db.query(simulation, [org, lead, owner, imported]), { code: "42501" });
+      await db.exec("reset role; set role service_role");
+      await assert.rejects(db.query(simulation, [org, lead, other, imported]), { code: "42501" });
+      const { rows: [preview] } = await db.query(simulation, [org, lead, owner, imported]);
+      assert.equal(preview.status, "draft");
+      await identity(owner);
+      await assert.rejects(db.query(create, [org, lead, "disabled"]), { code: "23505" });
+      await assert.rejects(db.query("update commercial_prospect_previews set advanced_to_pilot=true"), { code: "23514" });
+      await identity(viewer);
+      assert.equal((await db.query("select id from commercial_prospect_previews")).rows.length, 0);
+      await identity(owner);
+      const review = "update commercial_prospect_previews set status='reviewed',business_name='Nome revisado' where id=$1 returning *";
+      const { rows: [reviewed] } = await db.query(review, [preview.id]);
+      assert.equal(reviewed.status, "reviewed");
+      assert.equal(reviewed.reviewed_by, owner);
+      assert.ok(reviewed.preparation_seconds >= 0);
+      assert.equal(reviewed.mode, "imported");
+      assert.deepEqual(reviewed.sourced_fields, ["services"]);
+      await assert.rejects(db.query("update commercial_prospect_previews set hours='Texto editado'"), { code: "23514" });
+      assert.equal((await db.query("update commercial_prospect_previews set advanced_to_pilot=true returning advanced_to_pilot")).rows[0].advanced_to_pilot, true);
+      await identity(viewer);
+      assert.equal((await db.query("select id from commercial_prospect_previews")).rows.length, 1);
+      assert.equal((await db.query("delete from commercial_prospect_previews where id=$1", [preview.id])).affectedRows, 0);
+      await identity(other);
+      assert.equal((await db.query("select id from commercial_prospect_previews where id=$1", [preview.id])).rows.length, 0);
+      assert.equal((await db.query("update commercial_prospect_previews set advanced_to_pilot=false where id=$1", [preview.id])).affectedRows, 0);
+      assert.equal((await db.query("delete from commercial_prospect_previews where id=$1", [preview.id])).affectedRows, 0);
+      await assert.rejects(db.query(create, [second, lead, "disabled"]), { code: "23503" });
+      await assert.rejects(db.query(create, [org, lead, "disabled"]), { code: "42501" });
+      await db.exec("reset role; set role anon");
+      await assert.rejects(db.query("select id from commercial_prospect_previews"), { code: "42501" });
+      await identity(owner);
+      assert.equal((await db.query("delete from commercial_prospect_previews where id=$1", [preview.id])).affectedRows, 1);
+      assert.equal((await db.query("select id from commercial_prospect_previews")).rows.length, 0);
+      await db.query("update commercial_leads set archived_at=now() where id=$1", [lead]);
+      await assert.rejects(db.query(create, [org, lead, "disabled"]), { code: "23503" });
+      await db.query("update commercial_leads set archived_at=null where id=$1", [lead]);
+      await db.query(`insert into commercial_prospect_previews (organization_id,lead_id,source,source_url,import_state)
+        values ($1,$2,'maps','https://maps.app.goo.gl/Exemplo123','unavailable')`, [org, lead]);
+      await assert.rejects(db.query("update commercial_prospect_previews set status='reviewed'"), { code: "23514" });
+      const { rows: [manual] } = await db.query("update commercial_prospect_previews set status='reviewed',business_name='Empresa manual' returning mode");
+      assert.equal(manual.mode, "manual");
+    });
     await db.exec("reset role; set role anon");
     await assert.rejects(db.query("select * from commercial_documents"),{code:"42501"});
     await db.exec("reset role");
     await db.query("delete from organizations where id=$1",[org]);
     assert.equal((await db.query("select * from commercial_documents")).rows.length,0);
+    assert.equal((await db.query("select * from commercial_prospect_previews")).rows.length,0);
   } finally {await db.close();}
 });

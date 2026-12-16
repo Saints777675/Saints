@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ProspectPreviewPanel } from "./ProspectPreviewPanel";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { Button, Field } from "@/components/ui/controls";
@@ -288,6 +289,8 @@ function LeadDetail({lead,organization,data,writable,dispatch,essential}:{lead:L
       })}</div>}
       {feedback&&<p role="status">{feedback}</p>}
     </div>
+    <ProspectPreviewPanel key={`${organization}:${lead.id}`} organization={organization} lead={lead.id} writable={writable}
+      archived={Boolean(lead.archived_at)} evidenceSource={lead.evidence_source} evidenceDate={lead.consulted_on}/>
     {writable&&<details className="sa-card"><summary>Editar lead</summary><LeadForm key={lead.revision} lead={lead} members={data.members} dispatch={dispatch} onSaved={()=>{}}/></details>}
     {writable&&!related.length&&!lead.archived_at&&lead.status!=="disqualified"&&<LeadConversion lead={lead} essential={essential} pipelines={data.pipelines} dispatch={dispatch} onConverted={id=>router.push(commercialUrl(organization,"opportunities",{id}))}/>}
   </>;

@@ -16,6 +16,7 @@ const workspacePreferences = new Map();
 const notificationReads = new Map();
 const additionalSpaces = new Map();
 const commercialContexts = new Map();
+const prospectPreviews = new Map();
 const businessProfiles = new Map();
 let signupAutoConfirm = false;
 const key = randomBytes(32);
@@ -36,6 +37,22 @@ function session(account, expiresIn = 3600) {
 function send(response, status, payload) {
   response.writeHead(status, { "Content-Type": "application/json" });
   response.end(payload === undefined ? undefined : JSON.stringify(payload));
+}
+
+function insertProspectPreview(response, input) {
+  const { organization_id: org, lead_id: lead } = input;
+  if (!commercialContexts.get(org)?.commercial_leads?.some(item => item.id === lead && !item.archived_at)) {
+    return send(response, 400, { code: "23503" });
+  }
+  const key = org + ":" + lead;
+  if (prospectPreviews.has(key)) return send(response, 409, { code: "23505" });
+  const row = {
+    business_name: "", services: "", address: "", hours: "", consulted_on: null, sourced_fields: [],
+    ...input, id: randomUUID(), status: "draft", preparation_seconds: null, mode: null,
+    advanced_to_pilot: false, started: Date.now(),
+  };
+  prospectPreviews.set(key, row);
+  return send(response, 201, row);
 }
 
 async function read(request) {
@@ -87,7 +104,7 @@ const server = createServer(async (request, response) => {
   }
 
   if (pathname === "/test/seed-commercial-context" && method === "POST") {
-    const { email } = await read(request);
+    const { email, prospect } = await read(request);
     const org = workspaces.get(accounts.get(email)?.user.id)?.organizationId;
     if (!org) return send(response,404);
     const company = {id:randomUUID(),name:"Empresa fora da primeira página",website:""};
@@ -102,6 +119,16 @@ const server = createServer(async (request, response) => {
       crm_opportunities:[...fillers(deal),deal,dealWithArchivedContact],commercial_documents:[document],
       commercial_document_templates:[],commercial_document_versions:[],commercial_activities:[],commercial_views:[],
     });
+    if (prospect) {
+      const lead = {
+        id: randomUUID(), name: "Prospect fictício", company: "Empresa de teste", status: "new",
+        presence: "inconclusive", evidence_source: "", consulted_on: null, archived_at: null, revision: 1,
+        owner_id: null, favorite: false, tags: [],
+      };
+      const context = commercialContexts.get(org);
+      Object.assign(context, { commercial_leads: [lead], commercial_activities: [], commercial_score_settings: [], crm_opportunities: [] });
+      return send(response, 200, { org, lead });
+    }
     return send(response,200,{org,company,person,archived,deal,dealWithArchivedContact,document});
   }
 
@@ -171,6 +198,16 @@ const server = createServer(async (request, response) => {
       if (result?.confirmed) deliver(result, "recovery");
       return send(response, 200, {});
     }
+    if (pathname === "/rest/v1/rpc/create_simulated_prospect_preview" && method === "POST") {
+      if (request.headers.apikey !== "saints-prospect-fixture-only") return send(response, 403, { code: "42501" });
+      const input = await read(request);
+      if (workspaces.get(input.actor)?.organizationId !== input.requested_organization) return send(response, 403, { code: "42501" });
+      return insertProspectPreview(response, {
+        organization_id: input.requested_organization, lead_id: input.requested_lead, source: input.requested_source,
+        source_url: input.requested_url, import_state: "simulated", consulted_on: input.consultation,
+        sourced_fields: input.field_origins, ...input.values_from_source,
+      });
+    }
     if (!account) return send(response, 401, { code: "session_not_found", msg: "Session not found" });
 
     if (pathname === "/auth/v1/user") {
@@ -215,6 +252,34 @@ const server = createServer(async (request, response) => {
       return send(response,method==="POST"?201:200,[row]);
     }
     const commercialContext = commercialContexts.get(commercialOrg);
+    if (pathname === "/rest/v1/commercial_prospect_previews") {
+      const lead = searchParams.get("lead_id")?.slice(3);
+      const id = searchParams.get("id")?.slice(3);
+      if (method === "POST") {
+        const input = await read(request);
+        if (input.organization_id !== commercialOrg || input.import_state === "simulated") return send(response, 403, { code: "42501" });
+        return insertProspectPreview(response, input);
+      }
+      if (searchParams.get("organization_id") !== "eq." + commercialOrg) return send(response, 200, []);
+      const key = commercialOrg + ":" + lead;
+      const row = prospectPreviews.get(key);
+      const status = searchParams.get("status")?.slice(3);
+      if (!row || (id && id !== row.id) || (status && status !== row.status)) return send(response, 200, []);
+      if (method === "DELETE") {
+        prospectPreviews.delete(key);
+        return send(response, 200, [{ id: row.id }]);
+      }
+      if (method === "PATCH") {
+        const changes = await read(request);
+        if (changes.status === "reviewed") {
+          row.sourced_fields = row.sourced_fields.filter(field => changes[field] && changes[field] === row[field]);
+          row.mode = row.sourced_fields.length ? "imported" : "manual";
+          row.preparation_seconds = Math.floor((Date.now() - row.started) / 1000);
+        }
+        Object.assign(row, changes);
+      }
+      return send(response, 200, [row]);
+    }
     if (account.user.email.startsWith("essential-") && !commercialContext) {
       if (pathname==="/rest/v1/rpc/commercial_members" && method==="POST") return send(response,200,[]);
       const emptyCommercial=/^\/rest\/v1\/commercial_(leads|documents|contacts|views|document_templates|score_settings)$/u.test(pathname);

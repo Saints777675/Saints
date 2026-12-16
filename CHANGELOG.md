@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-15 · Prévia privada do prospect
+
+- Permite criar um rascunho a partir de um link de Instagram ou Google Maps na ficha do lead, revisar as informações comerciais e apresentar a prévia dentro do workspace.
+- Identifica campos digitados, simulados e ausentes. Registra o tempo de preparo, o modo de preenchimento e a indicação de avanço para piloto.
+- Mantém a importação desativada na configuração padrão e oferece preenchimento manual e exclusão dos dados da prévia.
+
 ## 2026-12-12 · Saints Essencial
 
 - Valida senhas de 6 a 12 caracteres no cadastro e na redefinição, mantém a verificação de vazamentos e usa a confirmação de e-mail do Supabase.

@@ -26,6 +26,7 @@ O atalho de cadastro seleciona um espaço editável e reutiliza um modelo existe
 | 002 | Organização provisionada junto ao workspace existente | A migration preenche os registros anteriores. O onboarding e o nome do workspace permanecem compatíveis. Associação validada no servidor e no banco. |
 | 003 | Configuração de CRM versionada por organização | Postgres impõe unicidade de nome na organização. A revisão impede sobrescrita por uma edição desatualizada. O conteúdo de exemplo continua no módulo demonstrativo. |
 | 004 | Base local para a Saints AI e execução local de simulações | A demonstração funciona em loopback sem serviços de IA. O workspace protege a API da assistente com sessão e limite por conta. |
+| 005 | Prévia privada vinculada ao lead e revisada no mesmo workspace | A tabela usa chave composta por organização e lead. O módulo CRM trata o link como referência e a rota de apresentação exige revisão e associação. A [validação da prévia de prospect](PROSPECT_PREVIEW.md) descreve origem, medição e exclusão. |
 
 ## Conta, esquema e autorização
 
