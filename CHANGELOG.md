@@ -52,6 +52,11 @@
 - Reúne os dados da empresa em uma tela e simplifica a primeira dobra do cadastro. O perfil da empresa usa permissões por organização.
 - Oculta as simulações no menu do app autenticado e preserva o percurso de demonstração.
 
+## 2026-12-10 · Fase 1, item 1: banco de homologação
+
+- Registra a aplicação das 15 migrations do commit `cd2f322` no projeto isolado Saints — Homologação e a conferência de tabelas, políticas e permissões.
+- Documenta como apontar a aplicação local para esse banco e o que falta validar no fluxo do primeiro orçamento ao cliente fechado.
+
 ## 2026-12-05 · Revisão do ecossistema comercial 06.2
 
 - Preserva o rascunho diante de falha de rede e os campos já preenchidos ao escolher um modelo de documento.
