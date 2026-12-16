@@ -17,6 +17,14 @@ const notificationReads = new Map();
 const additionalSpaces = new Map();
 const commercialContexts = new Map();
 const businessProfiles = new Map();
+const capturePages = new Map();
+const captureTotals = new Map();
+const captureProspects = new Map();
+const captureFields = ["business_name", "services", "hours", "location", "whatsapp_number", "whatsapp_message"];
+
+function publishedCapture(slug) {
+  return [...capturePages.entries()].find(([, page]) => page.slug === slug && page.status === "published");
+}
 let signupAutoConfirm = false;
 const key = randomBytes(32);
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -104,6 +112,16 @@ const server = createServer(async (request, response) => {
     });
     return send(response,200,{org,company,person,archived,deal,dealWithArchivedContact,document});
   }
+  if (pathname === "/test/seed-capture-prospect" && method === "POST") {
+    const { email } = await read(request);
+    const org = workspaces.get(accounts.get(email)?.user.id)?.organizationId;
+    if (!org) return send(response, 404);
+    captureProspects.set(org, [{
+      id: randomUUID(), business_name: "Empresa revisada", services: "Revisão de exemplo",
+      hours: "", address: "Endereço fictício do simulador", sourced_fields: ["address"],
+    }]);
+    return send(response, 200, { org });
+  }
 
   try {
     if(pathname==="/auth/v1/authorize"&&method==="GET"){
@@ -171,6 +189,21 @@ const server = createServer(async (request, response) => {
       if (result?.confirmed) deliver(result, "recovery");
       return send(response, 200, {});
     }
+    if (pathname === "/rest/v1/rpc/read_published_capture_page" && method === "POST") {
+      const { requested_slug } = await read(request);
+      return send(response, 200, publishedCapture(requested_slug)?.[1].published_snapshot ?? null);
+    }
+    if (pathname === "/rest/v1/rpc/record_capture_event" && method === "POST") {
+      if (request.headers.apikey !== "saints-capture-fixture-only") return send(response, 403, { code: "42501" });
+      const { requested_slug, event_kind } = await read(request);
+      const published = publishedCapture(requested_slug);
+      if (!published) return send(response, 200, false);
+      const [org] = published;
+      const totals = captureTotals.get(org) ?? { visits: 0, whatsapp_clicks: 0 };
+      totals[event_kind === "visit" ? "visits" : "whatsapp_clicks"]++;
+      captureTotals.set(org, totals);
+      return send(response, 200, true);
+    }
     if (!account) return send(response, 401, { code: "session_not_found", msg: "Session not found" });
 
     if (pathname === "/auth/v1/user") {
@@ -202,6 +235,47 @@ const server = createServer(async (request, response) => {
       return send(response,200,memberships.filter(row=>!filter||filter==="eq."+row.organization_id));
     }
     const commercialOrg = workspaces.get(account.user.id)?.organizationId;
+    if (pathname === "/rest/v1/capture_pages" && method === "GET") {
+      const page = searchParams.get("organization_id") === "eq." + commercialOrg ? capturePages.get(commercialOrg) : null;
+      return send(response, 200, page ? [page] : []);
+    }
+    if (pathname === "/rest/v1/rpc/read_capture_totals" && method === "POST") {
+      const { requested_org } = await read(request);
+      const totals = requested_org === commercialOrg ? captureTotals.get(commercialOrg) : null;
+      return send(response, 200, totals ?? { visits: 0, whatsapp_clicks: 0 });
+    }
+    if (pathname === "/rest/v1/commercial_prospect_previews" && method === "GET") {
+      if (searchParams.get("organization_id") !== "eq." + commercialOrg) return send(response, 200, []);
+      const seeded = captureProspects.get(commercialOrg);
+      return seeded ? send(response, 200, seeded) : send(response, 404, { code: "PGRST205" });
+    }
+    if (pathname === "/rest/v1/rpc/change_capture_page" && method === "POST") {
+      const { requested_org, operation, expected_page, expected_profile, candidate_slug } = await read(request);
+      if (requested_org !== commercialOrg) return send(response, 403, { code: "42501" });
+      const profile = businessProfiles.get(commercialOrg);
+      const page = capturePages.get(commercialOrg) ?? { slug: null, status: "draft", revision: 0, approved_revision: null };
+      if (page.revision !== expected_page || (operation !== "withdraw" && profile?.capture_revision !== expected_profile)) {
+        return send(response, 409, { code: "40001" });
+      }
+      if (operation === "approve") {
+        page.approved_revision = profile.capture_revision;
+        page.approved_snapshot = Object.fromEntries(captureFields.map(key => [key, profile[key]]));
+        if (page.status === "draft") page.status = "approved";
+      } else if (operation === "publish") {
+        if (page.approved_revision !== expected_profile || !page.approved_snapshot.whatsapp_number) return send(response, 400, { code: "22023" });
+        page.slug ??= candidate_slug;
+        page.status = "published";
+        page.published_revision = page.approved_revision;
+        page.published_snapshot = page.approved_snapshot;
+        page.published_at = new Date().toISOString();
+      } else if (operation === "withdraw") {
+        page.status = "withdrawn";
+        page.published_snapshot = null;
+      }
+      page.revision++;
+      capturePages.set(commercialOrg, page);
+      return send(response, 200, page);
+    }
     if (pathname === "/rest/v1/organization_business_profiles") {
       const input=method==="GET"?{}:await read(request);
       const org=input.organization_id??searchParams.get("organization_id")?.slice(3);
@@ -210,7 +284,8 @@ const server = createServer(async (request, response) => {
       if (method==="GET") return send(response,200,existing?[existing]:[]);
       if (method==="PATCH"&&!existing) return send(response,200,[]);
       if (method==="POST"&&existing) return send(response,409,{code:"23505"});
-      const row={...input,organization_id:org};
+      const row={location:"",whatsapp_number:"",whatsapp_message:"",...existing,...input,organization_id:org};
+      row.capture_revision = existing ? existing.capture_revision + Number(captureFields.some(field => row[field] !== existing[field])) : 1;
       businessProfiles.set(org,row);
       return send(response,method==="POST"?201:200,[row]);
     }

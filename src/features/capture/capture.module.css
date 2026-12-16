@@ -1,0 +1,31 @@
+.capture {
+  width: 100%;
+  max-width: 46rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  margin-block: 1rem 1.75rem;
+}
+
+.contact a {
+  min-height: 44px;
+}
+
+.details {
+  padding-block: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.details h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.details p {
+  color: var(--secondary);
+  white-space: pre-wrap;
+}
