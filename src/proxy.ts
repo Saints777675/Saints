@@ -22,6 +22,12 @@ export async function proxy(request:NextRequest) {
     return response;
   }
   let response=forward();
+  if (section === "p") {
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
+  }
   if (!["app","onboarding","login","register","reset-password"].includes(section)) return response;
   const auth = authConfiguration();
   if(auth){

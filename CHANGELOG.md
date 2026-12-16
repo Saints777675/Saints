@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-16 · Página Expressa de Captação
+
+- Adiciona em Minha Empresa a prévia privada, aprovação, publicação e retirada da página de captação com contato por WhatsApp.
+- Mantém o mesmo endereço ao republicar e preserva o conteúdo publicado enquanto a próxima versão está em edição.
+- Exibe visitas e cliques separadamente e permite aproveitar dados comerciais de uma prévia de prospect revisada.
+
 ## 2026-12-12 · Saints Essencial
 
 - Valida senhas de 6 a 12 caracteres no cadastro e na redefinição, mantém a verificação de vazamentos e usa a confirmação de e-mail do Supabase.

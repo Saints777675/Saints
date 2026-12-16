@@ -32,12 +32,17 @@ if (!origin) {
       assert.equal(new URL(response.headers.get("location"), origin).href, origin + "/login");
       assert.match(response.headers.get("cache-control") ?? "", /no-store/);
     }],
+    ["/p/p-000000000000000000000000", response => {
+      assert.equal(response.status, 404);
+      assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+      assert.match(response.headers.get("x-robots-tag") ?? "", /noindex/);
+    }],
   ];
 
   for (const [path, verify] of routes) {
     try {
       const response = await fetch(origin + path, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
-      if (["/", "/login", "/app"].includes(path)) {
+      if (["/", "/login", "/app"].includes(path) || path.startsWith("/p/")) {
         if (origin.startsWith("https://")) {
           const hsts = response.headers.get("strict-transport-security") ?? "";
           assert.ok(Number(/(?:^|;)\s*max-age=(\d+)/i.exec(hsts)?.[1]) > 0, "HSTS ausente ou desativado");
