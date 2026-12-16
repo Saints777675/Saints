@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import {canIndex,siteOrigin} from "@/config/site";
 export default function robots():MetadataRoute.Robots{
  const origin=siteOrigin();
- return {rules:{userAgent:"*",allow:canIndex()?"/":undefined,disallow:canIndex()?["/app","/demo","/onboarding","/auth","/login","/register","/forgot-password","/reset-password","/verify-email","/design-system","/r"]:"/"},
+ // Public capture pages remain crawlable where indexing is enabled so crawlers can read their noindex header.
+ return {rules:{userAgent:"*",allow:canIndex()?"/":undefined,disallow:canIndex()?["/app","/demo","/onboarding","/auth","/login","/register","/forgot-password","/reset-password","/verify-email","/design-system","/api/v1/capture","/r"]:"/"},
  sitemap:canIndex()?origin+"/sitemap.xml":undefined};
 }

@@ -1,11 +1,11 @@
 # Histórico de mudanças
 
-<<<<<<< HEAD
-## 2026-12-16 · Motor de Avaliações no Google
+## 2026-12-16 · Página Expressa e Motor de Avaliações no Google
 
 - Adiciona configuração do link oficial de avaliação do Google (`g.page` e `search.google.com/local/writereview`) e intervalo mínimo em Minha Empresa, com edição restrita a proprietários e administradores.
 - Integra o convite neutro ao encerramento da negociação ganha, com prévia do texto e do destino, prevenção de duplicidade no banco, intervalo mínimo por contato, opt-out, cancelamento de pendentes, recuperação de falhas sem duplicar e exclusão de histórico por contato.
 - Adiciona página paralela opcional de feedback privado sem filtro de nota nem bloqueio do link oficial, redirecionamento com contagem de cliques sem cookies e registro manual semanal de avaliações públicas.
+- Integra a Página Expressa de Captação em Minha Empresa, com aprovação de versão, publicação e retirada por slug, prévia privada, botão do WhatsApp e contagem diária de visitas e cliques sem cookies.
 
 ## 2026-12-15 · Painel Hoje e primeiros passos
 
@@ -42,8 +42,6 @@
 - Registra incidentes por organização, reserva um único alerta após dez minutos contínuos de queda e mede a duração até a resposta validada na retomada.
 - Adiciona transportes locais simulados e valida o ciclo da queda à resposta da Saints IA com banco e FastAPI de teste.
 
-=======
->>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
 ## 2026-12-12 · Saints Essencial
 
 - Valida senhas de 6 a 12 caracteres no cadastro e na redefinição, mantém a verificação de vazamentos e usa a confirmação de e-mail do Supabase.

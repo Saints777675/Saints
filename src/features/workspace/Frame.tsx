@@ -3,11 +3,7 @@ import "@/styles/workspace.css";
 import { Signature } from "@/components/layout/Signature";
 import { SignOutForm } from "@/features/account/SignOutForm";
 import { WorkspaceNav,WorkspaceBreadcrumbs } from "./WorkspaceNav";
-<<<<<<< HEAD
 import { WorkspaceToolbar, WorkspaceTitle, WorkspaceAccountLink, WorkspaceConnection, WorkspaceSignOut } from "./WorkspaceTools";
-=======
-import { WorkspaceToolbar, WorkspaceTitle, WorkspaceAccountLink, WorkspaceSignOut } from "./WorkspaceTools";
->>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
 import type {ReactNode} from "react";
 
 export function WorkspaceFrame({children,demo,name,displayName}:{children:ReactNode;demo:boolean;name:string;displayName?:string}){

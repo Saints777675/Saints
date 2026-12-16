@@ -143,11 +143,7 @@ export function WorkspaceToolsProvider({choices,initial,children}:{choices:Works
 const ToolbarContext = createContext<ReactNode>(null);
 export function WorkspaceToolbar() { return useContext(ToolbarContext); }
 
-<<<<<<< HEAD
 function WorkspaceState({active,choices,children}:{active:WorkspaceOption;choices:WorkspaceOption[];children:ReactNode}) {
-=======
-function WorkspaceState({active,choices,children}:{active:WorkspaceChoice;choices:WorkspaceChoice[];children:ReactNode}) {
->>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
   const essential=active.plan!=="pro";
   const [record,setRecord] = useState<PreferenceRecord>({revision:0,preferences:defaultPreferences});
   const [mode,setMode] = useState<Mode|null>(null);

@@ -23,11 +23,7 @@ export async function CommercialPage({organization,view="leads",record,deal,cont
   });
   if (!active) return <><h1>Vendas</h1><p>Escolha um espaço ao qual você tem acesso.</p></>;
   const essential=active.plan!=="pro";
-<<<<<<< HEAD
   const [title,description]=openOnly?["Orçamentos em aberto","Consulte os orçamentos abertos e organize o próximo retorno."]:essential&&view==="opportunities"
-=======
-  const [title,description]=essential&&view==="opportunities"
->>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
     ? ["Funil","Veja em que ponto está cada negociação e escolha o próximo passo."]
     : commercialLabels[view];
   return <section className="commercial-page">
@@ -35,11 +31,7 @@ export async function CommercialPage({organization,view="leads",record,deal,cont
     {!essential&&<nav className="commercial-nav" aria-label="Áreas comerciais">
       {Object.entries(commercialLabels).map(([key,[label]])=><Link key={key} className="button secondary" aria-current={view===key?"page":undefined} prefetch={false} href={commercialUrl(active.id,key as CommercialView)}>{label}</Link>)}
     </nav>}
-<<<<<<< HEAD
     <CommercialWorkspace key={`${active.id}/${view}/${record??""}/${deal??""}/${contact??""}/${String(offer)}/${openOnly}`} organization={active.id} role={active.role} essential={essential} view={view} record={record} deal={deal} contact={contact} offer={offer} openOnly={openOnly}/>
-=======
-    <CommercialWorkspace key={`${active.id}/${view}/${record??""}/${deal??""}/${contact??""}/${String(offer)}`} organization={active.id} role={active.role} essential={essential} view={view} record={record} deal={deal} contact={contact} offer={offer}/>
->>>>>>> 71727aca6a0933c66e0afa33964c0a2e57b3e398
     {!essential&&view==="opportunities"&&!record&&active.role!=="viewer"&&<CommercialCrmBuilder organizationId={active.id}/>}
   </section>;
 }

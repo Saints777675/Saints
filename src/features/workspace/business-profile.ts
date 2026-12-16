@@ -24,6 +24,16 @@ function validScheduling(value: string) {
   return !/^https?:/iu.test(value) || /^https?:\/\//iu.test(value);
 }
 
+const whatsappNumber = z.string().trim().max(40).transform((value, context) => {
+  if (!value) return "";
+  if (/^\+[0-9 ().-]+$/u.test(value)) {
+    const formatted = value.replace(/[ ().-]/gu, "");
+    if (/^\+[1-9][0-9]{7,14}$/u.test(formatted)) return formatted;
+  }
+  context.addIssue({ code: "custom", message: "Informe o WhatsApp com +, código do país e número." });
+  return z.NEVER;
+});
+
 const googleReviewUrl = z.string().trim().max(300).transform((value, context) => {
   if (!value) return "";
   const normalized = parseGoogleReviewUrl(value);
@@ -45,6 +55,9 @@ export const businessProfileInput = z.object({
   pix_key: pixKey.optional(),
   location: z.string().trim().max(300).refine(singleLine).optional(),
   scheduling: z.string().trim().max(400).refine(validScheduling).optional(),
+  whatsapp_number: whatsappNumber.optional(),
+  whatsapp_message: z.string().trim().max(240).optional(),
+  capture_revision: z.number().int().min(1).optional(),
   google_review_url: googleReviewUrl.optional(),
   google_reviews_enabled: z.boolean().optional(),
   google_reviews_min_interval_days: z.coerce.number().int().min(1).max(365).optional(),
@@ -69,6 +82,9 @@ export const emptyBusinessProfile: BusinessProfile = {
   pix_key: "",
   location: "",
   scheduling: "",
+  whatsapp_number: "",
+  whatsapp_message: "",
+  capture_revision: 1,
   google_review_url: "",
   google_reviews_enabled: false,
   google_reviews_min_interval_days: 30,
