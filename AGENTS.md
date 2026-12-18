@@ -1,6 +1,6 @@
 # Saints
 
-Antes de alterar o projeto, consulte o [Master Prompt V2.0](docs/MASTER_PROMPT_V2.md), o [adendo V2.1](docs/MASTER_PROMPT_V2_1.md) e o trecho pertinente do [plano de trabalho](docs/MASTER_PLAN.md). A V2.1 prevalece nos temas que atualiza. A [V1.0](docs/MASTER_PROMPT.md) e as instruções anteriores complementam os pontos compatíveis. Registre mudanças de escopo aprovadas pelo fundador.
+Antes de alterar o projeto, consulte o [Master Prompt V2.0](docs/MASTER_PROMPT_V2.md), o [adendo V2.1](docs/MASTER_PROMPT_V2_1.md) e o trecho pertinente do [plano de trabalho](docs/MASTER_PLAN.md). A V2.1 prevalece nos temas que atualiza. A [V1.0 arquivada](docs/archive/MASTER_PROMPT.md) complementa as versões atuais nos pontos compatíveis. Consulte somente as seções relevantes de cada versão e use a documentação operacional da área para conferir o estado da implementação. Registre mudanças de escopo aprovadas pelo fundador.
 
 Para a execução das etapas 01–05 do Master Development Protocol V1.0, use o [relatório de auditoria](docs/AUDIT_REPORT.md) e os [procedimentos de sincronização](docs/DEVICE_SYNC.md). Registre aprovação de cada verificação com evidência local, simulada ou hospedada.
 

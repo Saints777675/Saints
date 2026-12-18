@@ -18,4 +18,4 @@
 - Etapas 06.3 a 06.6 congeladas. Use um branch e um PR para cada item, diretamente a partir da `main`.
 - Aplique migrations remotas somente com autorização específica e no projeto indicado. Mantenha credenciais fora do Git e dos arquivos compartilhados.
 - Próxima validação funcional: cadastro, CRM, lead, proposta, PDF, aprovação e cliente. Verifique também o isolamento entre duas organizações com dados fictícios.
-- Arquivos históricos ficam em `docs/archive/`. A [V2.1](docs/MASTER_PROMPT_V2_1.md) é a referência viva para pontos compatíveis com o escopo atual.
+- O [Master Prompt V2.0](docs/MASTER_PROMPT_V2.md) reúne os requisitos de produto. O [adendo V2.1](docs/MASTER_PROMPT_V2_1.md) prevalece nas áreas que atualiza. A [V1.0 arquivada](docs/archive/MASTER_PROMPT.md) serve como referência histórica e complementar.

@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-18 · Revisão de arquivos e especificações
+
+- Mantém a V2.0 e a V2.1 como referências de requisitos e consolida a V1.0 em uma única cópia arquivada.
+- Remove a versão arquivada da V2.0 substituída pela versão atual, três relatórios redundantes e uma imagem mobile sem referência no checkout.
+- Verifica os links locais de 51 arquivos Markdown e confirma a ausência de referências à imagem removida. A varredura do checkout com Gitleaks passou.
+
 ## 2026-12-16 · Página Expressa e Motor de Avaliações no Google
 
 - Adiciona configuração do link oficial de avaliação do Google (`g.page` e `search.google.com/local/writereview`) e intervalo mínimo em Minha Empresa, com edição restrita a proprietários e administradores.

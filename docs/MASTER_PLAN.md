@@ -31,7 +31,7 @@ Em 1º de dezembro de 2026, o fundador escolheu o S de cromo polido para a assin
 
 **Entregas 3 a 9.** O fundador autorizou o avanço contínuo das entregas locais. O estado da implementação, a configuração do ambiente e as evidências ficam em [MVP e autenticação](MVP.md).
 
-**Atualização de 27 de novembro de 2026 · Entrega 1 local aprovada pelo fundador.** O restante deste documento preserva o diagnóstico e a proposta da Entrega 0. A decisão solicitada é iniciar a fundação visual local conforme o plano abaixo. A [especificação v1.0](MASTER_PROMPT.md) é a íntegra do documento definitivo. As [diretrizes de trabalho](../AGENTS.md) orientam os próximos agentes.
+**Atualização de 27 de novembro de 2026 · Entrega 1 local aprovada pelo fundador.** O restante deste documento preserva o diagnóstico e a proposta da Entrega 0. A decisão solicitada é iniciar a fundação visual local conforme o plano abaixo. A [especificação v1.0 arquivada](archive/MASTER_PROMPT.md) é a íntegra do documento definitivo. As [diretrizes de trabalho](../AGENTS.md) orientam os próximos agentes.
 
 ## Estado encontrado
 
