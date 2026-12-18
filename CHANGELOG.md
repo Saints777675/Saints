@@ -1,5 +1,9 @@
 # Histórico de mudanças
 
+## 2026-12-18 · Diagnóstico Estética Automotiva 01
+
+- Mapeia a base compartilhada, propostas de adaptação e riscos de isolamento. Os 12 testes locais de banco passaram. A cobertura por tabela permanece parcial.
+
 ## 2026-12-18 · Revisão de arquivos e especificações
 
 - Mantém a V2.0 e a V2.1 como referências de requisitos e consolida a V1.0 em uma única cópia arquivada.
