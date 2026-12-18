@@ -1,15 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, ArrowUpRight, ChevronDown, GitBranch, Headphones, Layers3, ListChecks, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, ChevronDown, GitBranch, Headphones, Layers3, ListChecks, Sparkles, TrendingUp } from "lucide-react";
 import { brand } from "@/config/brand";
-import { budgetExample, budgetPromise, firstBudgetSteps, navigation, questions, segments } from "@/config/landing";
-import { Signature } from "@/components/layout/Signature";
-import { AccessProvider, NoticeButton } from "@/components/marketing/Access";
-import { SiteHeader } from "@/components/marketing/SiteHeader";
-import { CookieControls } from "@/features/public/CookieControls";
-import { policyLinks } from "@/features/public/policies";
+import { budgetExample, budgetPromise, firstBudgetSteps, questions } from "@/config/landing";
+import { businessExamples } from "@/config/segments";
+import { MarketingFrame } from "@/components/marketing/MarketingFrame";
+import { SegmentCards } from "@/components/marketing/SegmentCards";
 import { canIndex, siteOrigin } from "@/config/site";
-import "@/styles/landing.css";
 
 const features = [
   ["Saints IA","Prepare um rascunho de proposta a partir de um pedido de orçamento.",Sparkles],
@@ -30,9 +27,7 @@ export function generateMetadata() {
 
 export default function Home(){
   const [first,second] = brand.promise.split(". ");
-  return <div id="inicio" className="landing"><AccessProvider>
-    <a className="skip" href="#conteudo">Ir para o conteúdo</a><SiteHeader/>
-    <main id="conteudo">
+  return <MarketingFrame>
       <section className="landing-hero" aria-labelledby="promise">
         <div className="hero-grid" aria-hidden="true"/>
         <div className="hero-copy"><h1 id="promise">{first}.<br/>{second}</h1>
@@ -49,14 +44,17 @@ export default function Home(){
         <ol className="step-list budget-example">{budgetExample.map(([title, detail])=><li key={title} data-scroll-reveal=""><strong>{title}</strong><p>{detail}</p></li>)}</ol><Link className="button secondary" prefetch={false} href="/register">Criar conta <ArrowRight size={16}/></Link></section>
       <section id="recursos" tabIndex={-1} className="wrap marketing-block"><h2 data-scroll-reveal="">Recursos da plataforma</h2><div className="feature-list">{features.map(([name,detail,Icon],i)=><article key={name} id={i===0?"saints-ai":undefined} tabIndex={i===0?-1:undefined} data-scroll-reveal=""><Icon size={22} strokeWidth={1.5}/><h3>{name}</h3><p>{detail}</p></article>)}</div></section>
       <section id="como-funciona" tabIndex={-1} className="wrap marketing-block"><div className="section-lead" data-scroll-reveal=""><h2>Como funciona</h2><p>Comece com um pedido que você já precisa acompanhar.</p></div><ol className="step-list">{firstBudgetSteps.map(([step],i)=><li key={step} data-scroll-reveal=""><span>{String(i+1).padStart(2,"0")}</span>{step}</li>)}</ol></section>
-      <section id="solucoes" tabIndex={-1} className="wrap marketing-block split-block"><div data-scroll-reveal=""><span className="overline">Soluções</span><h2>A Saints no<br/>seu negócio.</h2></div><div className="accordion">{segments.map(([name,description])=><details key={name} name="segmentos" data-scroll-reveal=""><summary>{name}<ChevronDown size={17}/></summary><p>{description}</p></details>)}</div></section>
+      <section id="solucoes" tabIndex={-1} className="wrap marketing-block" aria-labelledby="segment-title">
+        <h2 id="segment-title">Soluções por segmento</h2>
+        <SegmentCards/>
+        <div className="split-block segment-examples">
+          <h3>A Saints no seu negócio</h3>
+          <div className="accordion">{businessExamples.map(([name,description])=>
+            <details key={name} name="segmentos" data-scroll-reveal=""><summary>{name}<ChevronDown size={17}/></summary><p>{description}</p></details>
+          )}</div>
+        </div>
+      </section>
       <section id="duvidas" className="wrap marketing-block split-block"><h2 data-scroll-reveal="">Perguntas<br/>frequentes.</h2><div className="accordion">{questions.map(([q,a])=><details key={q} data-scroll-reveal=""><summary>{q}<ChevronDown size={17}/></summary><p>{a}</p></details>)}</div></section>
       <section className="final-cta"><div data-scroll-reveal=""><h2>Seu próximo passo começa aqui.</h2><Link prefetch={false} href="/register" className="button primary">Criar conta <ArrowRight size={16}/></Link></div></section>
-    </main>
-    <footer className="site-footer"><div className="wrap footer-columns"><div><a href="#inicio" aria-label="Saints, voltar ao início"><Signature chromeMark/></a></div>
-      <div><h3>Plataforma</h3>{navigation.map(([name,href])=><Link prefetch={false} key={href} href={href}>{name}</Link>)}</div>
-      <div><h3>Institucional</h3><NoticeButton notice="contact">Contato</NoticeButton><NoticeButton notice="status">Status dos recursos</NoticeButton><Link prefetch={false} href="/help">Ajuda</Link><Link prefetch={false} href="/design-system">Design System <ArrowUpRight size={13}/></Link></div>
-      <div><h3>Políticas</h3>{policyLinks.map(({href,title})=><Link prefetch={false} key={href} href={href}>{title}</Link>)}<CookieControls/></div></div></footer>
-  <CookieControls banner/>
-  </AccessProvider></div>;
+  </MarketingFrame>;
 }

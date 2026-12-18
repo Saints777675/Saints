@@ -1,0 +1,27 @@
+export type SegmentStatus = "piloto" | "lançado" | "em breve";
+
+type Segment = {
+  name: string;
+  href: `/${string}`;
+  status: SegmentStatus;
+  summary: string;
+};
+
+export const automotiveSegment = {
+  name: "Estética Automotiva",
+  href: "/estetica-automotiva",
+  status: "piloto",
+  summary: "Envie orçamentos pelo WhatsApp, receba a decisão pelo celular sem conta, reserve horários por box e programe o retorno de manutenção.",
+} as const satisfies Segment;
+
+export const segments: readonly Segment[] = [automotiveSegment];
+export const availableSegments = segments.filter(segment => segment.status !== "em breve");
+
+export const businessExamples = [
+  ["Prestadores de serviços", "Acompanhe o caminho de cada orçamento, da primeira conversa à aprovação."],
+  ["Agências", "Reúna os pedidos dos clientes e veja quais campanhas aguardam retorno."],
+  ["Imobiliárias", "Relacione cada contato aos imóveis visitados e ao próximo acompanhamento."],
+  ["Oficinas", "Organize solicitações de revisão, orçamentos em aberto e retornos aos clientes."],
+  ["Assistências técnicas", "Acompanhe o diagnóstico, a aprovação e a retirada de cada equipamento."],
+  ["Pequenas empresas", "Distribua os atendimentos e mantenha as próximas tarefas à vista."],
+] as const;

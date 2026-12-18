@@ -1,5 +1,9 @@
 # Saints · MVP demonstrativo
 
+## Site comercial · Estética Automotiva
+
+A home e a página do piloto foram revisadas no build local a 390 e 1440 px. A suíte pública passou em quatro navegadores. O link do WhatsApp foi validado por navegação interceptada, e a home manteve CLS zero nas medições locais. [Relatório da Etapa 02](stages/ESTETICA_02_REPORT.md)
+
 ## Dia 1 · Painel Hoje e primeiros passos
 
 - O Essencial e o Pro compartilham o resumo do workspace ativo. Retornos vencidos ou de hoje usam o fuso da empresa. O orçamento assume a contagem do lead convertido. A lista de orçamentos em aberto exclui arquivados.

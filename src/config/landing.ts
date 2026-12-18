@@ -20,15 +20,6 @@ export const firstBudgetSteps = [
   ["Prepare uma proposta", "Abra o pedido e use a Saints IA para montar um rascunho e revisar os detalhes.", "/app/assistant"],
 ] as const;
 
-export const segments = [
-  ["Prestadores de serviços", "Acompanhe o caminho de cada orçamento, da primeira conversa à aprovação."],
-  ["Agências", "Reúna os pedidos dos clientes e veja quais campanhas aguardam retorno."],
-  ["Imobiliárias", "Relacione cada contato aos imóveis visitados e ao próximo acompanhamento."],
-  ["Oficinas", "Organize solicitações de revisão, orçamentos em aberto e retornos aos clientes."],
-  ["Assistências técnicas", "Acompanhe o diagnóstico, a aprovação e a retirada de cada equipamento."],
-  ["Pequenas empresas", "Distribua os atendimentos e mantenha as próximas tarefas à vista."],
-] as const;
-
 export const questions = [
   ["Preciso de uma conta para usar a Saints?", "Sim. Entre na sua conta para acessar os pedidos e propostas guardados no seu espaço."],
   ["Como começo a organizar meus orçamentos?", "Depois de entrar, escolha Novo orçamento. Informe o serviço, o contato e a data do próximo retorno."],

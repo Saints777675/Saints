@@ -5,6 +5,13 @@
 .site-brand .signature-image {width:36px;filter:brightness(1.5)}
 .site-bar nav {margin:0;gap:clamp(12px,1.9vw,32px)}
 .site-bar nav a {font-size:13px;color:var(--secondary)}
+.solutions-nav {position:relative;display:flex;align-items:center;gap:3px}
+.solutions-nav summary {display:grid;place-items:center;list-style:none;cursor:pointer;min-height:44px;min-width:44px;color:var(--secondary)}
+.solutions-nav summary::-webkit-details-marker {display:none}
+.solutions-nav details[open] summary svg {transform:rotate(180deg)}
+.solutions-popover {position:absolute;top:100%;left:0;min-width:max-content;background:var(--surface);border:1px solid var(--strong);border-radius:var(--radius);padding:var(--space-2)}
+.solutions-popover .segment-nav-link {padding-inline:var(--space-3);min-height:44px}
+.mobile-menu .segment-nav-link {padding-inline-start:var(--space-4)}
 @media (hover:hover) and (pointer:fine) {.site-bar nav a:hover,.site-footer :is(a,button):hover {color:var(--white)}}
 .header-actions {margin-left:auto;display:flex;align-items:center;gap:16px}
 .ai-link,.login {display:inline-flex;align-items:center;gap:7px;min-height:44px;font-size:13px}
@@ -27,6 +34,20 @@
 .overline {font:12px var(--font-geist-mono),monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--secondary);display:block;margin-bottom:16px}
 .section-lead,.split-block {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:clamp(30px,6vw,96px)}
 .section-lead {align-items:end;margin-bottom:32px}.section-lead p {max-width:490px}
+.segment-cards {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:var(--space-4);margin-block:var(--space-5)}
+.segment-card {padding:clamp(20px,4vw,44px)}
+.segment-card h3,.segment-examples h3 {margin:0;font-size:clamp(22px,3vw,36px);letter-spacing:-.04em}
+.segment-card p:not(.overline) {max-width:56ch}
+.segment-card .button {margin-top:var(--space-4)}
+.segment-upcoming {border:1px solid var(--border);border-radius:12px}
+.segment-upcoming h3 {font-size:clamp(18px,2vw,24px)}
+.segment-examples {margin-top:var(--space-6)}
+.landing-hero.segment-hero {padding-bottom:clamp(64px,8vw,128px)}
+.segment-hero h1 {max-width:16ch;margin-inline:auto}
+.segment-hero .segment-note {font-size:14px;margin-block:var(--space-4) 0}
+.segment-demo {margin-top:var(--space-5)}
+.segment-demo p {padding:var(--space-6) var(--space-5);margin:0}
+@media(max-width:740px){.segment-cards{grid-template-columns:1fr}}
 .preview {border:1px solid var(--strong);background:var(--subtle);border-radius:12px;overflow:hidden}
 .preview-bar {display:flex;justify-content:space-between;align-items:center;padding:14px 22px;border-bottom:1px solid var(--border);font:12px var(--font-geist-mono),monospace;color:var(--secondary)}
 .preview-bar i {display:inline-block;width:6px;height:6px;margin-right:6px;background:var(--secondary);border-radius:50%}

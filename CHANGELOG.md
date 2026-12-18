@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-18 · Site comercial de Estética Automotiva 02
+
+- Adiciona Soluções por segmento à home da Saints e ao menu. A página de Estética Automotiva apresenta o piloto e abre o WhatsApp com uma mensagem de interesse.
+- Usa o cabeçalho e o rodapé da landing, um catálogo único de segmentos e o sitemap condicionado à indexação de produção.
+
 ## 2026-12-18 · Diagnóstico Estética Automotiva 01
 
 - Mapeia a base compartilhada, propostas de adaptação e riscos de isolamento. Os 12 testes locais de banco passaram. A cobertura por tabela permanece parcial.

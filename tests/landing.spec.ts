@@ -77,6 +77,63 @@ test("revela os cartões conforme a página rola", async ({page}) => {
   await expect(card).toHaveCSS("opacity","1");
 });
 
+test("apresenta o piloto na home e no menu Soluções", async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto("/");
+  await page.getByRole("button",{name:"Rejeitar opcionais"}).click();
+  const section = page.getByRole("region",{name:"Soluções por segmento"});
+  await expect(section).toBeVisible();
+  await expect(section.getByText("Piloto",{exact:true})).toBeVisible();
+  await expect(section.getByRole("heading",{name:"Próximos segmentos"})).toBeVisible();
+  const details = page.getByRole("navigation",{name:"Navegação principal"});
+  const trigger = details.getByLabel("Segmentos em Soluções");
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(details.getByRole("link",{name:"Estética Automotiva"})).toHaveAttribute("href","/estetica-automotiva");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(details.getByRole("link",{name:"Estética Automotiva"})).toBeHidden();
+  const segment = section.getByRole("link",{name:"Conhecer Estética Automotiva"});
+  await expect(segment).toHaveAttribute("href","/estetica-automotiva");
+  await segment.click();
+  await expect(page).toHaveURL(/\/estetica-automotiva$/);
+});
+
+for (const width of [390,1440]) {
+  test(`abre o WhatsApp do piloto a ${width} px`, async ({page}, info) => {
+    await page.setViewportSize({width,height:900});
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.goto("/estetica-automotiva");
+    await page.getByRole("button",{name:"Rejeitar opcionais"}).click();
+    const title = "Saints para Estética Automotiva";
+    await expect(page.getByRole("heading",{level:1,name:title})).toBeVisible();
+    await expect(page).toHaveTitle(title);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content",/orçamento pelo WhatsApp/);
+    await expect(page.getByText("Capturas em preparação")).toBeVisible();
+    await expect(page.getByRole("contentinfo").getByRole("link",{name:"Privacidade"})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 390) {
+      await page.getByLabel("Menu de navegação").click();
+      const mobile = page.getByRole("navigation",{name:"Navegação móvel"});
+      await expect(mobile.getByRole("link",{name:"Estética Automotiva"})).toHaveAttribute("aria-current","page");
+      await page.keyboard.press("Escape");
+    }
+    if (info.project.name === "Chrome") {
+      await page.screenshot({path:info.outputPath(`estetica-${width}.png`),fullPage:true});
+      expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+    }
+    const cta = page.getByRole("link",{name:"Quero participar do piloto"});
+    expect((await cta.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    const message = "Olá! Vi a página Saints para Estética Automotiva e quero participar do piloto.";
+    const target = `https://wa.me/5527997995181?text=${encodeURIComponent(message)}`;
+    await expect(cta).toHaveAttribute("href",target);
+    await page.route("https://wa.me/**",route=>route.fulfill({body:"WhatsApp simulado"}));
+    await cta.click();
+    await expect(page).toHaveURL(target);
+  });
+}
+
 test.describe("navegação sem JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
