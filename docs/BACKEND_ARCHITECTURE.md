@@ -1,5 +1,11 @@
 # Arquitetura do backend Saints V2.1
 
+## Acesso ao workspace de Estética Automotiva
+
+`organizations.segment` define a navegação do estúdio independentemente de `plan`. Dono e Recepção são a apresentação de `owner` e `member` no vínculo atribuído à organização. A remoção do vínculo ativo revoga as operações protegidas pela RLS na próxima requisição. O histórico fica em `saints_private.organization_access_events`.
+
+O Next.js usa a sessão Supabase da conta nas rotas `/api/v1/organizations/{org}/settings/team`, `/api/v1/organizations/invitations/accept` e `/api/v1/organizations/{org}/studio-access`. As RPCs verificam os papéis no PostgreSQL e mantêm as alterações e eventos na mesma transação. A equipe Saints usa uma lista de operadores mantida no banco. A consulta de suporte devolve os metadados do estúdio após registrar motivo, ator e horário. [Relatório da Etapa 03](stages/ESTETICA_03_REPORT.md)
+
 Na 06.1, `/api/v1/organizations/{org}/workspace` usa os mesmos controles de identidade e associação. POST faz busca com termo JSON no corpo, PATCH altera preferências, workspace ativo ou leitura de notificações. A migration registra preferências com revisão e projeta eventos reais de retorno em notificações individuais na mesma transação. [Decisões da 06.1](DECISIONS.md)
 
 ## Inferência e chat

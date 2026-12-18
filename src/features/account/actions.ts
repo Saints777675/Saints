@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { authClient, authEnabled, requireUser, setSessionPersistence } from "@/lib/auth";
 import { siteOrigin } from "@/config/site";
 import { leakedPasswordError } from "@/server/modules/account/password-breach";
+import { postLoginWorkspace } from "@/server/modules/organizations/experience";
 import { newPasswordLength, newPasswordRange } from "./password-policy";
 const email = z.email().max(254);
 const password = z.string().min(newPasswordLength.minLength).max(newPasswordLength.maxLength);
@@ -21,7 +22,7 @@ export async function submitAccount(mode:string,_state:string,form:FormData):Pro
     const client=await authClient();
     const {error}=await client.auth.signInWithPassword({email:address,password:pass});
     if(error) return "Não foi possível entrar. Confira suas credenciais e a confirmação de e-mail.";
-    redirect("/app");
+    redirect(await postLoginWorkspace());
   }
   if(mode==="forgot-password"){
     if(!site) return "O endereço de recuperação precisa ser configurado.";

@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { ApiError, parse } from "@/server/core/api";
 import { minuteLimit } from "@/server/core/rate-limit";
-import { commandModules, defaultPreferences, searchKinds } from "@/features/workspace/command-catalog";
+import { commandModules, defaultPreferences, searchKinds, workspacePath } from "@/features/workspace/command-catalog";
 import { listOrganizations, organizationAccess } from "./access";
 import { workspaceDate } from "@/features/crm/follow-ups";
 
@@ -31,6 +31,17 @@ export async function currentWorkspace(organization?:string, known?: Awaited<Ret
   }
   const selected = (await cookies()).get(activeCookie)?.value;
   return list.find(item => item.id === selected) ?? list.find(item=>item.role==="owner") ?? list[0];
+}
+
+export async function activateWorkspaceCookie(org:string) {
+  (await cookies()).set(activeCookie,org,{path:"/app",httpOnly:true,sameSite:"lax",secure:process.env.SITE_URL?.startsWith("https://"),maxAge:60*60*24*90});
+}
+
+export async function postLoginWorkspace() {
+  const studios = (await listOrganizations().catch(()=>[])).filter(workspace=>workspace.segment);
+  if (studios.length !== 1) return "/app";
+  await activateWorkspaceCookie(studios[0].id);
+  return workspacePath("/app",studios[0].id);
 }
 
 export async function searchWorkspace(org:string, input:unknown) {
@@ -74,7 +85,7 @@ export async function editWorkspaceExperience(org:string, input:unknown) {
   const {client,userId} = await organizationAccess(org,"read");
   const change = parse(choiceSchema,input);
   if (change.action === "activate") {
-    (await cookies()).set(activeCookie,org,{path:"/app",httpOnly:true,sameSite:"lax",secure:process.env.SITE_URL?.startsWith("https://"),maxAge:60*60*24*90});
+    await activateWorkspaceCookie(org);
     return {id:org};
   }
   if (change.action === "read") {

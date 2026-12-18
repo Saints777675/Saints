@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/controls";
 import { BudgetStart } from "@/features/crm/BudgetStart";
 import { workspaceTimeZone } from "@/features/crm/follow-ups";
 import { connectionStatusMaxAgeMs, type ConnectionStatus } from "./connection-status";
-import { commandModules, commands, defaultPreferences, moduleTitle, moduleUrl, opportunityUrl, searchKinds, searchLabels, searchRecordUrl, workspacePath,
+import { canOpenWorkspaceSettings, commandModules, commands, defaultPreferences, moduleTitle, moduleUrl, opportunityUrl, searchKinds, searchLabels, searchRecordUrl, workspacePath,
   type CommandModule, type NotificationItem, type PreferenceRecord, type SearchItem, type SearchKind, type WorkspaceChoice,
   type WorkspacePreferences } from "./command-catalog";
 
@@ -34,6 +34,7 @@ const WorkspaceContext = createContext<{active:WorkspaceOption; preferences:Work
 export const useWorkspaceNavigation = () => useContext(WorkspaceContext);
 export function WorkspaceAccountLink({displayName}:{displayName:string}) {
   const {active} = useWorkspaceNavigation() ?? {};
+  if (!canOpenWorkspaceSettings(active)) return null;
   const href=active?.plan==="pro"?"/app/settings":"/app/settings/workspace";
   return <Link prefetch={false} href={workspacePath(href,active?.id)} title="Configurações de conta" aria-label="Configurações de conta" className="avatar">{Array.from(displayName.trim())[0]?.toUpperCase()}</Link>;
 }
@@ -144,7 +145,7 @@ const ToolbarContext = createContext<ReactNode>(null);
 export function WorkspaceToolbar() { return useContext(ToolbarContext); }
 
 function WorkspaceState({active,choices,children}:{active:WorkspaceOption;choices:WorkspaceOption[];children:ReactNode}) {
-  const essential=active.plan!=="pro";
+  const essential=Boolean(active.segment) || active.plan!=="pro";
   const [record,setRecord] = useState<PreferenceRecord>({revision:0,preferences:defaultPreferences});
   const [mode,setMode] = useState<Mode|null>(null);
   const [issue,setIssue] = useState("");

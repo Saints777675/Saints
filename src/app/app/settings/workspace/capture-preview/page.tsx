@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { forbidden, notFound, redirect } from "next/navigation";
 import { CapturePage } from "@/features/capture/CapturePage";
 import { ApiError } from "@/server/core/api";
 import { draftCapture } from "@/server/modules/organizations/capture";
@@ -12,7 +12,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
   if (typeof organization !== "string") notFound();
   const draft = await draftCapture(organization).catch(error => {
     if (error instanceof ApiError && error.code === "unauthenticated") redirect("/login");
-    if (error instanceof ApiError && ["invalid", "not_found", "forbidden"].includes(error.code)) notFound();
+    if (error instanceof ApiError && error.code === "forbidden") forbidden();
+    if (error instanceof ApiError && ["invalid", "not_found"].includes(error.code)) notFound();
     throw error;
   });
   if (!draft) notFound();

@@ -9,7 +9,22 @@ export const searchLabels = {all:"Tudo",budget:"Orçamentos",contact:"Contatos d
 export type SearchKind = typeof searchKinds[number];
 export type OrganizationPlan = "essential" | "pro";
 export const organizationPlan = (value:unknown):OrganizationPlan => value === "pro" ? "pro" : "essential";
-export type WorkspaceChoice = { id:string; name:string; role:"owner"|"admin"|"member"|"viewer"; plan?:OrganizationPlan };
+export type WorkspaceChoice = { id:string; name:string; role:"owner"|"admin"|"member"|"viewer"; plan?:OrganizationPlan; segment?:WorkspaceSegment };
+export type WorkspaceSegment = "estetica_automotiva";
+
+export const segmentNavigation = {
+  estetica_automotiva: [
+    ["Hoje", "/app"],
+    ["Agenda", "/app#agenda"],
+    ["Orçamentos", "/app/sales/opportunities"],
+    ["Clientes e veículos", "/app/sales/contacts"],
+    ["Configurações", "/app/settings/workspace"],
+  ],
+} as const satisfies Record<WorkspaceSegment, readonly (readonly [string, string])[]>;
+
+export function canOpenWorkspaceSettings(workspace?: Pick<WorkspaceChoice, "segment" | "role">) {
+  return !workspace?.segment || workspace.role === "owner";
+}
 
 export const essentialNavigation = [
   ["Hoje","/app"],

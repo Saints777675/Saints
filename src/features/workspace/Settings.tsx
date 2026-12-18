@@ -3,7 +3,7 @@ import { loadWorkspace } from "@/lib/auth";
 import { WorkspaceForm } from "@/features/account/AccountForm";
 import { SignOutForm } from "@/features/account/SignOutForm";
 import { CookieControls } from "@/features/public/CookieControls";
-import { notFound } from "next/navigation";
+import { forbidden, notFound } from "next/navigation";
 import { currentWorkspace } from "@/server/modules/organizations/experience";
 import { organizationAccess } from "@/server/modules/organizations/access";
 import { readBusinessProfile } from "@/server/modules/organizations/business-profile";
@@ -13,6 +13,10 @@ import { GoogleReviewsPanel } from "@/features/reviews/GoogleReviewsPanel";
 import { BusinessProfileForm } from "./BusinessProfileForm";
 import { emptyBusinessProfile } from "./business-profile";
 import { AiSimulator } from "./AiSimulator";
+import { canOpenWorkspaceSettings } from "./command-catalog";
+import { isSaintsOperator, readStudioTeam } from "@/server/modules/organizations/studio-access";
+import { SaintsStudioAccess, StudioTeam } from "./StudioAccess";
+import { ApiError } from "@/server/core/api";
 
 const settingsTitles: Record<string, string> = {
   profile: "Perfil",
@@ -39,16 +43,28 @@ export async function Settings({ demo, view, organization }: { demo: boolean; vi
     );
   }
 
+  const active = await currentWorkspace(organization).catch(error => {
+    if (error instanceof ApiError && error.code === "not_found") notFound();
+    throw error;
+  });
+  if (!canOpenWorkspaceSettings(active)) forbidden();
   const { user, workspace: data } = await loadWorkspace();
   const businessView = !view || view === "workspace";
-  const active = businessView ? await currentWorkspace(organization).catch(() => undefined) : undefined;
-  if (organization && businessView && !active) notFound();
-  const essentialBusiness = businessView && active?.plan !== "pro";
+  const essentialBusiness = businessView && (Boolean(active?.segment) || active?.plan !== "pro");
   const business = essentialBusiness || view === "workspace" ? <BusinessSettings workspace={active} /> : null;
+  const [team, operator] = await Promise.all([
+    businessView && active?.segment ? readStudioTeam(active.id).catch(()=>null) : null,
+    businessView ? isSaintsOperator() : false,
+  ]);
+  const studioControls = <>
+    {active?.segment && businessView && <StudioTeam key={active.id} organization={active.id} initial={team}/>}
+    {operator && <SaintsStudioAccess/>}
+  </>;
   if (essentialBusiness) {
     return (
       <>
         <h1>Minha Empresa</h1>
+        {studioControls}
         {business}
         <footer className="essential-business-footer">
           <Link prefetch={false} href="/forgot-password">Alterar senha</Link>
@@ -60,6 +76,7 @@ export async function Settings({ demo, view, organization }: { demo: boolean; vi
   return (
     <>
       <h1>{title}</h1>
+      {studioControls}
       {(!view || view === "profile" || view === "workspace") && (
         <section className="sa-card">
           <h2>Perfil e espaço</h2>

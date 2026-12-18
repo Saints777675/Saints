@@ -8,10 +8,10 @@ import { listOrganizations } from "@/server/modules/organizations/access";
 export const dynamic = "force-dynamic";
 export default async function Layout({children}:{children:ReactNode}){
  const { workspace } = await loadWorkspace();
- if (!workspace) redirect("/onboarding");
  const organizations = await listOrganizations(true).catch(()=>[]);
+ if (!workspace && !organizations.length) redirect("/onboarding");
  const active = await currentWorkspace(undefined,organizations);
  return <WorkspaceToolsProvider choices={organizations} initial={active?.id}>
-   <WorkspaceFrame name={active?.name??workspace.name} displayName={workspace.display_name} demo={false}>{children}</WorkspaceFrame>
+   <WorkspaceFrame name={active?.name??workspace?.name??"Seu espaço"} displayName={workspace?.display_name} demo={false}>{children}</WorkspaceFrame>
  </WorkspaceToolsProvider>;
 }

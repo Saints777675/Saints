@@ -1,6 +1,7 @@
 import { NextRequest,NextResponse } from "next/server";
 import { authClient,authEnabled } from "@/lib/auth";
 import { siteOrigin } from "@/config/site";
+import { postLoginWorkspace } from "@/server/modules/organizations/experience";
 export async function GET(req:NextRequest){
   const hash=req.nextUrl.searchParams.get("token_hash"), type=req.nextUrl.searchParams.get("type"), code=req.nextUrl.searchParams.get("code");
   const recovery=type==="recovery" || req.nextUrl.searchParams.get("flow")==="recovery";
@@ -13,7 +14,7 @@ export async function GET(req:NextRequest){
       if(!error) target=type==="recovery"?"/reset-password":"/onboarding";
     }else if(code){
       const {error}=await client.auth.exchangeCodeForSession(code);
-      if(!error) target=recovery?"/reset-password":oauth?"/app":"/onboarding";
+      if(!error) target=recovery?"/reset-password":oauth?await postLoginWorkspace():"/onboarding";
     }
   }
   const response=NextResponse.redirect(new URL(target,siteOrigin()??req.url));

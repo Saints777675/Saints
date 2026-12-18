@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-18 · Acesso ao estúdio de Estética Automotiva 03
+
+- Aplica ao workspace o segmento de Estética Automotiva e o menu de Dono e Recepção. O login abre diretamente o único estúdio da conta.
+- Adiciona convites de equipe, desativação imediata do vínculo e registro de ativações e consultas de suporte pela equipe Saints.
+
 ## 2026-12-18 · Site comercial de Estética Automotiva 02
 
 - Adiciona Soluções por segmento à home da Saints e ao menu. A página de Estética Automotiva apresenta o piloto e abre o WhatsApp com uma mensagem de interesse.

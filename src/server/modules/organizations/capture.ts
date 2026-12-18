@@ -48,7 +48,7 @@ export async function publishedCapture(slug: string) {
 }
 
 export async function draftCapture(organization: string) {
-  const { client, organizationId } = await organizationAccess(organization, "read");
+  const { client, organizationId } = await organizationAccess(organization, "settings");
   const result = await client.from("organization_business_profiles").select(publicFields).eq("organization_id", organizationId).maybeSingle();
   if (missingCaptureSchema(result.error?.code)) return null;
   if (result.error) throw new ApiError("unavailable");
@@ -56,7 +56,7 @@ export async function draftCapture(organization: string) {
 }
 
 export async function captureDashboard(organization: string, includeProspects: boolean) {
-  const { client, organizationId } = await organizationAccess(organization, "read");
+  const { client, organizationId } = await organizationAccess(organization, "settings");
   const [page, totals, prospects] = await Promise.all([
     client.from("capture_pages").select(pageFields).eq("organization_id", organizationId).maybeSingle(),
     client.rpc("read_capture_totals", { requested_org: organizationId }),

@@ -3,6 +3,7 @@ const config: NextConfig = {
   distDir: process.env.SAINTS_AUTH_TEST === "1" ? ".next-auth" : ".next",
   poweredByHeader: false,
   devIndicators: false,
+  experimental: { authInterrupts: true },
   turbopack: { root: process.cwd() },
   async headers() {
     const accountHeaders = [

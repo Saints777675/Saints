@@ -23,6 +23,10 @@ const followUps = new Map();
 const workspacePreferences = new Map();
 const notificationReads = new Map();
 const additionalSpaces = new Map();
+const saintsOperators = new Set();
+const studios = new Set();
+const studioInvites = new Map();
+const studioAccessEvents = [];
 const commercialContexts = new Map();
 const savedDocuments = new Map();
 const dashboardLeads = new Map();
@@ -97,6 +101,14 @@ const server = createServer(async (request, response) => {
   const identity = access.get(token);
   const account = identity && identity.expires > Date.now() / 1000 ? identity.account : undefined;
   if (pathname === "/auth/v1/health") return send(response, 200, { ok: true });
+  if (pathname === "/test/saints-operator" && method === "POST") {
+    const {email} = await read(request);
+    const user = accounts.get(email)?.user;
+    if (!user) return send(response,404);
+    saintsOperators.add(user.id);
+    return send(response,204);
+  }
+  if (pathname === "/test/studio-events") return send(response,200,studioAccessEvents);
   if (pathname.startsWith("/test/password-range/") && method === "GET") {
     const prefix = pathname.slice("/test/password-range/".length);
     if (!/^[0-9A-F]{5}$/.test(prefix) || request.headers["add-padding"] !== "true") return send(response, 400);
@@ -452,7 +464,61 @@ const server = createServer(async (request, response) => {
         additionalSpaces.set(account.user.id,[{organization_id:randomUUID(),role:"viewer",organizations:{name:"Espaço de consulta",plan:"pro"}}]);
       }
       const memberships = [...(workspace?[{organization_id:workspace.organizationId,role:"owner",organizations:{name:workspace.name,...(requestedPlan?{plan}:{})}}]:[]),...(additionalSpaces.get(account.user.id)??[])];
-      return send(response,200,memberships.filter(row=>!filter||filter==="eq."+row.organization_id));
+      return send(response,200,memberships.filter(row=>!filter||filter==="eq."+row.organization_id).map(row=>({
+        ...row,
+        organizations:{...row.organizations,segment:studios.has(row.organization_id)?"estetica_automotiva":null},
+      })));
+    }
+    if (pathname === "/rest/v1/rpc/is_saints_operator" && method === "POST") {
+      return send(response,200,saintsOperators.has(account.user.id));
+    }
+    if (pathname === "/rest/v1/rpc/manage_studio_access" && method === "POST") {
+      if (!saintsOperators.has(account.user.id)) return send(response,403,{code:"42501"});
+      const {p_org,p_action,p_reason} = await read(request);
+      const workspace = [...workspaces.values()].find(item=>item.organizationId===p_org);
+      if (!workspace || (p_action==="support" && !studios.has(p_org))) return send(response,404,{code:"P0002"});
+      if (p_action==="support" || !studios.has(p_org)) {
+        studioAccessEvents.push({organization_id:p_org,actor_id:account.user.id,action:p_action,reason:p_reason});
+      }
+      studios.add(p_org);
+      return send(response,200,{id:p_org,name:workspace.name,segment:"estetica_automotiva"});
+    }
+    if (pathname === "/rest/v1/rpc/accept_studio_invite" && method === "POST") {
+      const {p_token} = await read(request);
+      const invitation = studioInvites.get(p_token);
+      if (!account.confirmed || invitation?.email!==account.user.email) return send(response,403,{code:"42501"});
+      const workspace = [...workspaces.values()].find(item=>item.organizationId===invitation.organization);
+      const spaces = additionalSpaces.get(account.user.id)??[];
+      if (!spaces.some(item=>item.organization_id===workspace.organizationId)) {
+        additionalSpaces.set(account.user.id,[...spaces,{
+          organization_id:workspace.organizationId,role:"member",organizations:{name:workspace.name,plan:"pro"},
+        }]);
+      }
+      studioInvites.delete(p_token);
+      return send(response,200,workspace.organizationId);
+    }
+    if (method === "POST" && ["/rest/v1/rpc/read_studio_team","/rest/v1/rpc/invite_studio_member","/rest/v1/rpc/deactivate_studio_member"].includes(pathname)) {
+      const {p_org,p_email,p_member} = await read(request);
+      if (!studios.has(p_org) || workspaces.get(account.user.id)?.organizationId!==p_org) return send(response,403,{code:"42501"});
+      if (pathname.endsWith("invite_studio_member")) {
+        const key = randomBytes(32).toString("hex");
+        studioInvites.set(key,{id:randomUUID(),organization:p_org,email:p_email,expires_at:new Date(Date.now()+604_800_000).toISOString()});
+        return send(response,200,key);
+      }
+      if (pathname.endsWith("deactivate_studio_member")) {
+        const spaces = additionalSpaces.get(p_member)??[];
+        const remaining = spaces.filter(item=>item.organization_id!==p_org);
+        additionalSpaces.set(p_member,remaining);
+        return send(response,200,remaining.length!==spaces.length);
+      }
+      const members = [{id:account.user.id,email:account.user.email,role:"owner"}];
+      for (const entry of accounts.values()) {
+        if (additionalSpaces.get(entry.user.id)?.some(item=>item.organization_id===p_org && item.role==="member")) {
+          members.push({id:entry.user.id,email:entry.user.email,role:"member"});
+        }
+      }
+      const invitations = [...studioInvites.values()].filter(item=>item.organization===p_org);
+      return send(response,200,{members,invitations});
     }
     const commercialOrg = workspaces.get(account.user.id)?.organizationId;
     const scopedOrg=searchParams.get("organization_id")?.slice(3);

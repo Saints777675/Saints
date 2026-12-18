@@ -2,10 +2,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
-import { Bot, CircleHelp, ClipboardList, Columns3, CreditCard, Gauge, Headphones, MessageSquare, Settings, TrendingUp, Workflow } from "lucide-react";
+import { Bot, CalendarDays, CircleHelp, ClipboardList, Columns3, CreditCard, Gauge, Headphones, MessageSquare, Settings, TrendingUp, Users, Workflow } from "lucide-react";
 import { childrenBySection,tools } from "./catalog";
 import { useWorkspaceNavigation } from "./WorkspaceTools";
-import { essentialNavigation, organizationPlan, workspacePath, type CommandModule } from "./command-catalog";
+import { canOpenWorkspaceSettings, essentialNavigation, organizationPlan, segmentNavigation, workspacePath, type CommandModule } from "./command-catalog";
 
 const groups=[["Plataforma",[0,1,2,3]],["Operações",[4,5,6]],["Workspace",[7,8]],["Suporte",[9,10]]] as const;
 const icons=[Gauge,Bot,Columns3,Workflow,Headphones,TrendingUp,ClipboardList,CreditCard,Settings,MessageSquare,CircleHelp] as const;
@@ -13,6 +13,20 @@ const icons=[Gauge,Bot,Columns3,Workflow,Headphones,TrendingUp,ClipboardList,Cre
 function Menu({base,label,close,pathname}:{base:string;label:string;close?:()=>void;pathname:string}){
   const demo=base==="/demo";
   const workspace=useWorkspaceNavigation();
+  const studio = !demo && workspace?.active.segment;
+  if (studio) {
+    const segmentIcons = [Gauge, CalendarDays, ClipboardList, Users, Settings] as const;
+    return <nav aria-label={label} className="workspace-nav-group">{segmentNavigation[studio].map(([text,href],index)=>{
+      if (href === "/app/settings/workspace" && !canOpenWorkspaceSettings(workspace?.active)) return null;
+      const Icon = segmentIcons[index];
+      const current = pathname === href || (href === "/app/settings/workspace" && pathname === "/app/settings");
+      return <div key={href} className={current?"workspace-nav-active":undefined}>
+        <Link prefetch={false} href={workspacePath(href,workspace?.active.id)} aria-current={current?"page":undefined} onClick={close}>
+          <Icon size={16} aria-hidden="true"/>{text}
+        </Link>
+      </div>;
+    })}</nav>;
+  }
   if (!demo && organizationPlan(workspace?.active.plan)==="essential") {
     const essentialIcons=[Gauge,Columns3,ClipboardList,Bot,Settings] as const;
     return <nav aria-label={label} className="workspace-nav-group">{essentialNavigation.map(([text,href],index)=>{
@@ -58,7 +72,7 @@ function Menu({base,label,close,pathname}:{base:string;label:string;close?:()=>v
 export function WorkspaceNav({base}:{base:string}){
   const pathname=usePathname(), mobile=useRef<HTMLDetailsElement>(null);
   const workspace=useWorkspaceNavigation();
-  const collapsed=organizationPlan(workspace?.active.plan)==="pro"&&workspace?.preferences.collapsed;
+  const collapsed=!workspace?.active.segment&&organizationPlan(workspace?.active.plan)==="pro"&&workspace?.preferences.collapsed;
   const menuLabel=base==="/demo"?"Menu do workspace":"Menu do seu espaço";
   return <>
     <details open className="workspace-menu" data-collapsed={collapsed||undefined}><summary>{menuLabel}</summary><Menu base={base} label="Workspace" pathname={pathname}/></details>
@@ -74,6 +88,13 @@ export function WorkspaceBreadcrumbs({base}:{base:string}){
   const [section,view]=usePathname().slice(base.length).split("/").filter(Boolean);
   const workspace=useWorkspaceNavigation();
   if(!section)return null;
+  if (base === "/app" && workspace?.active.segment) {
+    const path = base+"/"+[section,view].filter(Boolean).join("/");
+    const label = segmentNavigation[workspace.active.segment].find(([,href])=>href===path)?.[0];
+    return label?<nav aria-label="Caminho" className="workspace-breadcrumb">
+      <Link prefetch={false} href={workspacePath(base,workspace.active.id)}>Hoje</Link><span aria-hidden="true">/</span><span aria-current="page">{label}</span>
+    </nav>:null;
+  }
   if (base==="/app" && organizationPlan(workspace?.active.plan)==="essential") {
     const path=base+"/"+[section,view].filter(Boolean).join("/");
     const extra:Record<string,string>={"/app/settings":"Minha Empresa","/app/sales":"Leads","/app/sales/leads":"Leads","/app/sales/contacts":"Contatos","/app/sales/documents":"Documentos","/app/sales/follow-ups":"Retornos","/app/sales/activities":"Histórico"};

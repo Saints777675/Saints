@@ -1,5 +1,9 @@
 # Saints · MVP demonstrativo
 
+## Acesso ao estúdio de Estética Automotiva
+
+O cenário local verifica entrada direta, convites, permissões de configurações, acesso de suporte registrado e bloqueio após desativação. O navegador usa autenticação simulada e o teste SQL aplica as migrations reais em PostgreSQL embarcado. [Relatório da Etapa 03](stages/ESTETICA_03_REPORT.md)
+
 ## Site comercial · Estética Automotiva
 
 A home e a página do piloto foram revisadas no build local a 390 e 1440 px. A suíte pública passou em quatro navegadores. O link do WhatsApp foi validado por navegação interceptada, e a home manteve CLS zero nas medições locais. [Relatório da Etapa 02](stages/ESTETICA_02_REPORT.md)

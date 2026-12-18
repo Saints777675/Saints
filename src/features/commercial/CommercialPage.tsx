@@ -23,7 +23,11 @@ export async function CommercialPage({organization,view="leads",record,deal,cont
   });
   if (!active) return <><h1>Vendas</h1><p>Escolha um espaço ao qual você tem acesso.</p></>;
   const essential=active.plan!=="pro";
-  const [title,description]=openOnly?["Orçamentos em aberto","Consulte os orçamentos abertos e organize o próximo retorno."]:essential&&view==="opportunities"
+  const [title,description]=active.segment && view==="contacts"
+    ? ["Clientes e veículos","Consulte os clientes do estúdio. O cadastro de veículos chega em uma próxima etapa do piloto."]
+    : active.segment && view==="opportunities" && !openOnly
+    ? ["Orçamentos","Acompanhe cada pedido de orçamento e a próxima conversa com o cliente."]
+    : openOnly?["Orçamentos em aberto","Consulte os orçamentos abertos e organize o próximo retorno."]:essential&&view==="opportunities"
     ? ["Funil","Veja em que ponto está cada negociação e escolha o próximo passo."]
     : commercialLabels[view];
   return <section className="commercial-page">
