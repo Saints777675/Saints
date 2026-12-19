@@ -11,6 +11,7 @@ import { Contacts } from "./Contacts";
 import { Deals } from "./Deals";
 import { Leads } from "./Leads";
 import { Documents } from "./Documents";
+import type { VehicleAsset } from "./customer-assets";
 
 type Item = {id:string;name:string};
 type Negotiation = {id:string;title:string;crm_id:string;contact_id?:string|null;next_contact?:string|null;next_action?:string};
@@ -23,8 +24,9 @@ export type CommercialData = {
   contacts:Contact[]; companies:(Item&{website:string})[]; members:{id:string;label:string}[]; templates:{id:string;name:string;kind:"proposal"|"quote"|"report"|"contract"|"document";scope:string;items:string;terms:string}[];
   views:(Item&{settings:ViewSettings})[]; weights:ScoreWeights; deals:Negotiation[]; entries:Activity[];
   relatedDeals:Negotiation[];relatedDocuments:Document[];relatedContacts:Contact[];offer?:Partial<import("./contracts").DocumentSnapshot>;today?:string;
+  vehicles?:VehicleAsset[]; moreVehicles?:boolean;
 };
-type Props = {organization:string; essential:boolean; role:"owner"|"admin"|"member"|"viewer"; view:CommercialView; record?:string; deal?:string; contact?:string; offer?:boolean;openOnly?:boolean};
+type Props = {organization:string; essential:boolean; role:"owner"|"admin"|"member"|"viewer"; view:CommercialView; record?:string; deal?:string; contact?:string; offer?:boolean;openOnly?:boolean;studioContacts?:boolean};
 const activityLabels:Record<string,string>={lead_created:"Lead criado",lead_status:"Status alterado",lead_follow_up:"Retorno atualizado",deal_created:"Negociação criada",stage_changed:"Etapa alterada",deal_archived:"Negociação arquivada",deal_restored:"Negociação restaurada",customer_created:"Cliente cadastrado",contact_updated:"Contato atualizado",note:"Anotação",response:"Resposta registrada",proposal_approved:"Proposta aprovada",proposal_version:"Nova versão de documento",complete:"Retorno concluído",reschedule:"Retorno reagendado",won:"Negociação ganha",lost:"Negociação perdida",reopen:"Negociação reaberta"};
 const initialSettings:ViewSettings = {layout:"board", group:"stage", columns:[...dealColumns],sort:"recent"};
 const filterable = new Set<CommercialView>(["leads","opportunities","contacts","proposals","documents"]);
@@ -80,7 +82,7 @@ function Related({organization,view,id,data,writable,dispatch}:{organization:str
   </>;
 }
 
-export function CommercialWorkspace({organization,role,view,record,deal,contact,offer,essential,openOnly}:Props) {
+export function CommercialWorkspace({organization,role,view,record,deal,contact,offer,essential,openOnly,studioContacts=false}:Props) {
   const [loaded,setLoaded]=useState<{query:string;data:CommercialData}>();
   const [failure,setFailure]=useState("");
   const [writeFailure,setWriteFailure]=useState("");
@@ -121,7 +123,10 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
     try {
       const result = await json<unknown>(path,{method:"POST",body:JSON.stringify(command)});
       refresh();return result;
-    } catch(error) {setWriteFailure(error instanceof Error?error.message:"Não foi possível salvar.");throw error;}
+    } catch(error) {
+      if (command.action!=="link_vehicle") setWriteFailure(error instanceof Error?error.message:"Não foi possível salvar.");
+      throw error;
+    }
   }
 
   async function exportCsv() {
@@ -143,7 +148,7 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
       event.preventDefault();const input=new FormData(event.currentTarget);
       setConditions(Object.fromEntries([...input].flatMap(([key,value])=>typeof value==="string"&&value.trim()?[[key,value.trim()]]:[])));setPage(1);
     }}>
-      <label>Pesquisar pelo nome<input className="sa-input" name="q" maxLength={80} placeholder="Nome ou título"/></label>
+      <label>{studioContacts?"Buscar por nome, WhatsApp ou placa":"Pesquisar pelo nome"}<input className="sa-input" name="q" maxLength={80} placeholder={studioContacts?"Ex.: Ana, (27) 99999-0000 ou ABC1D23":"Nome ou título"}/></label>
       {!essential&&view==="leads"&&<><label>Status<select className="sa-input" name="status"><option value="">Todos</option>{Object.entries(leadStates).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><label>Segmento<input className="sa-input" name="segment" maxLength={80}/></label><label>Lista<input className="sa-input" name="list" maxLength={80}/></label></>}
       {!essential&&view==="opportunities"&&<><label>Funil<select className="sa-input" value={settings.funnel??""} onChange={event=>{setSettings({...settings,funnel:event.target.value||undefined,stage:undefined});setPage(1);}}><option value="">Todos</option>{data?.pipelines.map(model=><option value={model.id} key={model.id}>{model.name}</option>)}</select></label>
         <label>Etapa<select className="sa-input" value={settings.stage??""} onChange={event=>{setSettings({...settings,stage:event.target.value||undefined});setPage(1);}}><option value="">Todas</option>{[...new Set(data?.pipelines.filter(model=>!settings.funnel||model.id===settings.funnel).flatMap(model=>model.configuration.stages))].map(stage=><option key={stage}>{stage}</option>)}</select></label>
@@ -155,7 +160,7 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
       {view==="contacts"&&<label>Empresa<select className="sa-input" name="company"><option value="">Todas</option>{data?.companies.map(company=><option key={company.id} value={company.id}>{company.name}</option>)}</select></label>}
       {!essential&&(view==="leads"||view==="contacts")&&<><label className="checkbox"><input type="checkbox" name="favorite" value="true"/> Favoritos</label><label className="checkbox"><input type="checkbox" name="archive" value="true"/> Arquivados</label></>}
       {view==="contacts"&&<label className="checkbox"><input type="checkbox" name="customer" value="true"/> Somente clientes</label>}
-      <Button type="submit" variant="secondary">Aplicar filtros</Button>
+      <Button type="submit" variant="secondary">{studioContacts?"Buscar":"Aplicar filtros"}</Button>
       <Button type="reset" variant="secondary" onClick={()=>{setConditions({});setSettings(initialSettings);setPage(1);}}>Limpar</Button>
       {!essential&&writable&&(["leads","contacts","opportunities"].includes(view))&&<Button variant="secondary" onClick={exportCsv}>Exportar CSV</Button>}
     </form>}
@@ -165,7 +170,7 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
     {data&&<>
       {view==="leads"&&<Leads essential={essential} organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} canSetWeights={role==="owner"||role==="admin"}/>}
       {view==="opportunities"&&<Deals essential={essential} organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} settings={settings} onSettings={next=>{setSettings(next);setPage(1);}}/>}
-      {view==="contacts"&&<Contacts organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} canDeleteHistory={role==="owner"||role==="admin"}/>}
+      {view==="contacts"&&<Contacts organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} canDeleteHistory={role==="owner"||role==="admin"} studio={studioContacts} vehiclePage={page} onVehiclePage={setPage}/>}
       {(view==="documents"||view==="proposals")&&<Documents organization={organization} data={data} record={record} defaultDeal={deal} defaultContact={contact} dispatch={dispatch} refresh={refresh} writable={writable}/>}
       {view==="activities"&&<History organization={organization} values={data.rows as Activity[]} members={data.members}/>}
       {view==="follow-ups"&&<Returns organization={organization} data={data}/>}

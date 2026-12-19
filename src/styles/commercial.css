@@ -19,6 +19,10 @@
 .commercial-rows li>span,.commercial-data dt {color:var(--secondary);font-size:.9rem}
 .commercial-rows li p,.commercial-data dd {margin:0}
 .commercial-rows li .button {margin-top:3px}
+.customer-vehicles {margin-block:var(--space-6)}
+.studio-contact-list a {display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
+.vehicle-service-dates {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin:0;color:var(--secondary);font-size:.9rem}
+.vehicle-service-dates dd {margin:0}
 .commercial-content .commercial-note,.commercial-document-preview p {white-space:pre-wrap}
 .commercial-detail-heading {display:flex;gap:12px;align-items:start;justify-content:space-between;flex-wrap:wrap}
 .commercial-detail-heading h2,.commercial-detail-heading p {margin:0}

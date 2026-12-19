@@ -8,6 +8,7 @@ const errors = {
   forbidden: [403,"Você não tem permissão para esta ação."],
   not_found: [404,"O recurso não está disponível neste workspace."],
   conflict: [409,"Já existe um modelo com este nome ou ele mudou. Atualize a página e tente novamente."],
+  duplicate_plate: [409,"Esta placa já está vinculada a um veículo deste estúdio."],
   too_large: [413,"A solicitação excede o tamanho permitido."],
   media_type: [415,"Envie os dados no formato JSON."],
   rate_limited: [429,"Aguarde um minuto antes de tentar novamente."],

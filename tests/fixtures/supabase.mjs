@@ -25,6 +25,8 @@ const notificationReads = new Map();
 const additionalSpaces = new Map();
 const saintsOperators = new Set();
 const studios = new Set();
+const studioContacts = new Map();
+const customerAssets = new Map();
 const studioInvites = new Map();
 const studioAccessEvents = [];
 const commercialContexts = new Map();
@@ -522,7 +524,54 @@ const server = createServer(async (request, response) => {
     }
     const commercialOrg = workspaces.get(account.user.id)?.organizationId;
     const scopedOrg=searchParams.get("organization_id")?.slice(3);
-    const canReadOrg=scopedOrg && (scopedOrg===commercialOrg || additionalSpaces.get(account.user.id)?.some(space=>space.organization_id===scopedOrg));
+    const canRead = org=>org && (org===commercialOrg || additionalSpaces.get(account.user.id)?.some(space=>space.organization_id===org));
+    const canWriteStudio = org=>studios.has(org) && (org===commercialOrg || additionalSpaces.get(account.user.id)?.some(space=>space.organization_id===org && space.role==="member"));
+    const canReadOrg=canRead(scopedOrg);
+    if (pathname==="/rest/v1/rpc/create_commercial_contact" && method==="POST") {
+      const {org,person_name,address,telephone,as_customer} = await read(request);
+      if (!canWriteStudio(org)) return send(response,403,{code:"42501"});
+      const id = randomUUID();
+      studioContacts.set(id,{id,organization_id:org,name:person_name,email:address,phone:telephone,
+        customer_at:as_customer?new Date().toISOString():null,archived_at:null,notes:"",company_id:null,favorite:false});
+      return send(response,200,id);
+    }
+    if (pathname==="/rest/v1/commercial_contacts" && method==="GET" && studios.has(scopedOrg)) {
+      const id = searchParams.get("id")?.slice(3);
+      const rows = canReadOrg ? [...studioContacts.values()].filter(contact=>contact.organization_id===scopedOrg && (!id || contact.id===id)) : [];
+      return sendRows(response,method,searchParams,rows);
+    }
+    if (pathname==="/rest/v1/rpc/search_vehicle_contacts" && method==="POST") {
+      const {org,term,include_archived,only_favorites,only_customers,company,page_offset,row_limit} = await read(request);
+      const plate = term.toUpperCase().replace(/[\s-]/g,"");
+      const digits = phone=>phone.replace(/[^0-9]/g,"").replace(/^55(?=\d{10,11}$)/,"");
+      const matches = contact => contact.name.toLowerCase().includes(term.toLowerCase())
+        || (/^[+0-9().\s-]+$/.test(term) && Boolean(digits(term)) && digits(contact.phone)===digits(term))
+        || [...customerAssets.values()].some(asset=>asset.organization_id===org && asset.contact_id===contact.id && asset.identifier===plate);
+      const rows = canRead(org) && studios.has(org) ? [...studioContacts.values()].filter(contact=>
+        contact.organization_id===org && Boolean(contact.archived_at)===include_archived &&
+        (!only_favorites || contact.favorite) && (!only_customers || contact.customer_at) &&
+        (!company || contact.company_id===company) && matches(contact)) : [];
+      return send(response,200,rows.slice(page_offset,page_offset+row_limit));
+    }
+    if (pathname==="/rest/v1/customer_assets" && method==="GET") {
+      const id = searchParams.get("contact_id")?.slice(3);
+      const rows = canReadOrg ? [...customerAssets.values()].filter(asset=>asset.organization_id===scopedOrg && asset.contact_id===id)
+        .sort((left,right)=>left.identifier.localeCompare(right.identifier)) : [];
+      return sendRows(response,method,searchParams,rows);
+    }
+    if (pathname==="/rest/v1/customer_assets" && method==="POST") {
+      const asset = await read(request);
+      const contact = studioContacts.get(asset.contact_id);
+      if (!canWriteStudio(asset.organization_id) || contact?.organization_id!==asset.organization_id) {
+        return send(response,403,{code:"42501"});
+      }
+      if ([...customerAssets.values()].some(row=>row.organization_id===asset.organization_id && row.identifier===asset.identifier)) {
+        return send(response,409,{code:"23505"});
+      }
+      const id = randomUUID();
+      customerAssets.set(id,{...asset,id});
+      return send(response,201,searchParams.get("select")==="id"?{id}:undefined);
+    }
     if (pathname === "/rest/v1/rpc/record_ai_simulator_use" && method === "POST") {
       const { p_organization_id: organizationId } = await read(request);
       if (organizationId !== commercialOrg) return send(response, 403, { code: "42501", message: "Forbidden" });

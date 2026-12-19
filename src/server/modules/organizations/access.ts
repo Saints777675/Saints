@@ -33,15 +33,16 @@ export async function listOrganizations(includePlan = false) {
   }));
 }
 
-export async function organizationAccess(id: string, action: "read"|"write"|"delete"|"settings") {
+export async function organizationAccess(id: string, action: "read"|"write"|"delete"|"settings", includeSegment = false) {
   const identity = await loadIdentity();
   if (!identity) throw new ApiError("unauthenticated");
   const organizationId = parse(z.uuid(),id);
   const select = (columns: string) => identity.client.from("organization_members").select(columns)
     .eq("organization_id",organizationId).eq("user_id",identity.user.id).maybeSingle();
   const fields = "organization_id,role";
-  const result = await select(action === "settings" ? fields + ",organizations!inner(segment)" : fields);
-  const {data,error} = action === "settings" && missingColumn(result.error?.code) ? await select(fields) : result;
+  const withSegment = includeSegment || action === "settings";
+  const result = await select(withSegment ? fields + ",organizations!inner(segment)" : fields);
+  const {data,error} = withSegment && missingColumn(result.error?.code) ? await select(fields) : result;
   if (error) throw new ApiError("unavailable");
   if (!data) throw new ApiError("not_found");
   const current = membership.extend({organizations:z.object({segment}).optional()}).parse(data);
@@ -51,5 +52,5 @@ export async function organizationAccess(id: string, action: "read"|"write"|"del
   if ((action === "write" || action === "delete") && (current.role === "viewer" || (action === "delete" && current.role === "member"))) {
     throw new ApiError("forbidden");
   }
-  return {client:identity.client, organizationId, userId:identity.user.id};
+  return {client:identity.client, organizationId, userId:identity.user.id, segment:current.organizations?.segment};
 }

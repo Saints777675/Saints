@@ -1,5 +1,9 @@
 # Saints · MVP demonstrativo
 
+## Clientes e veículos do estúdio
+
+O cenário local usa o CRM da Saints para cadastrar um cliente, vincular dois veículos e testar as três formas de busca. A validação do banco confirma a unicidade da placa por estúdio e o isolamento das relações. [Relatório da Etapa 04](stages/ESTETICA_04_REPORT.md)
+
 ## Acesso ao estúdio de Estética Automotiva
 
 O cenário local verifica entrada direta, convites, permissões de configurações, acesso de suporte registrado e bloqueio após desativação. O navegador usa autenticação simulada e o teste SQL aplica as migrations reais em PostgreSQL embarcado. [Relatório da Etapa 03](stages/ESTETICA_03_REPORT.md)

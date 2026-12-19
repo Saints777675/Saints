@@ -76,13 +76,23 @@ function commercialRows(client: DataClient, org: string, options: Query, count?:
   return query.order(order,{ascending:["name","title","expected_close","next_contact"].includes(order),nullsFirst:false}).order("id");
 }
 
+function vehicleContacts(client:DataClient,org:string,options:Query,offset:number,limit:number) {
+  return client.rpc("search_vehicle_contacts",{
+    org,term:options.q,include_archived:Boolean(options.archive),only_favorites:Boolean(options.favorite),
+    only_customers:Boolean(options.customer),company:options.company??null,page_offset:offset,row_limit:limit,
+  });
+}
+
 export async function commercialListing(org: string, raw: unknown, linked: {deal?:string;contact?:string;offer?:boolean} = {}) {
   const options = parse(commercialQuery,raw);
-  const {client,userId} = await organizationAccess(org,"read");
+  const {client,userId,segment} = await organizationAccess(org,"read",options.view==="contacts");
   limitRead(userId);
   const offset = (options.page-1)*pageSize;
   const view = options.view;
+  const studioContacts = view==="contacts" && segment==="estetica_automotiva";
   const selection = commercialRows(client,org,options);
+  const studioSearch = studioContacts && !options.id && options.q
+    ? vehicleContacts(client,org,options,offset,pageSize+1) : null;
   const countDealAmounts = view === "opportunities" && !options.id;
   const dealsWithConfirmation = async () => {
     const response = await commercialRows(client,org,options,undefined,true).range(offset,offset+pageSize);
@@ -100,7 +110,7 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     commercialRows(client,org,options).is("next_contact",null).range(offset,offset+pageSize),
   ]) : null;
   const [items, pipelines, members, contacts, companies, saved, templates, weights, deals, variants, amounts] = await Promise.all([
-    returns ?? (countDealAmounts ? dealsWithConfirmation() : options.id ? selection : selection.range(offset,offset+pageSize)),
+    returns ?? studioSearch ?? (countDealAmounts ? dealsWithConfirmation() : options.id ? selection : selection.range(offset,offset+pageSize)),
     ["leads","opportunities"].includes(view) ? client.from("crm_configurations").select("id,name,configuration,revision").eq("organization_id",org).order("name").limit(100) : null,
     !documents ? client.rpc("commercial_members",{org}) : null,
     view === "opportunities" || documents ? client.from("commercial_contacts").select(contactOptionFields).eq("organization_id",org).is("archived_at",null).order("name").limit(100) : null,
@@ -118,6 +128,13 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
   const groups = Array.isArray(items) ? items.map(result=>verified(result)??[]) : null;
   const list = groups ? groups.flatMap(group=>group.slice(0,pageSize)) : Array.isArray(items) ? [] : verified(items) ?? [];
   if (options.id && !list.length) throw new ApiError("not_found");
+  const assetResult = studioContacts && options.id
+    ? await client.from("customer_assets").select("id,identifier,brand,model,color,year,notes")
+      .eq("organization_id",org).eq("contact_id",options.id).eq("kind","vehicle").order("identifier").order("id")
+      .range(offset,offset+pageSize)
+    : null;
+  const assetRows = assetResult && !["42P01","PGRST205"].includes(assetResult.error?.code??"")
+    ? verified(assetResult) ?? [] : undefined;
   const current = options.id ? list[0] as unknown as {company_id?:string|null;contact_id?:string|null;opportunity_id?:string|null} : undefined;
   if (documents && current && ((requestedDeal && requestedDeal!==current.opportunity_id) || (requestedContact && requestedContact!==current.contact_id))) throw new ApiError("not_found");
   const dealOptions = deals ? verified(deals) ?? [] : [];
@@ -173,13 +190,13 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     offer = (await openOffer({org,model:selectedDeal.crm_id,opportunity:requestedDeal})).offer;
   }
   const versions = variants ? verified(variants) ?? [] : [];
-  const rows = variants ? list.map(item=>({...item as unknown as Record<string,unknown>,commercial_document_versions:versions})) : groups ? list : list.slice(0,pageSize);
+  const rows = variants ? list.map((item:unknown)=>({...item as Record<string,unknown>,commercial_document_versions:versions})) : groups ? list : list.slice(0,pageSize);
   return {
     rows, more:!options.id && (groups?groups.some(group=>group.length>pageSize):list.length>pageSize) && options.page<500,
     pipelines:pipelines ? verified(pipelines) ?? [] : [], members:members ? verified(members) ?? [] : [], contacts:contactOptions,
     companies:companyOptions, views:saved ? verified(saved) ?? [] : [], templates:templates ? verified(templates) ?? [] : [],
     weights:weights ? verified(weights) ?? defaultWeights : defaultWeights, deals:dealOptions, entries, relatedDeals, relatedDocuments, relatedContacts, offer,
-    today,
+    today, vehicles:assetRows?.slice(0,pageSize), moreVehicles:Boolean(assetRows && assetRows.length>pageSize && options.page<500),
     dealTotals: amounts && !amounts.error && amounts.data!==null ? dealAmountTotals.parse(amounts.data) : null,
   };
 }
@@ -187,12 +204,13 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
 export async function commercialExport(org:string,raw:unknown) {
   const query = parse(commercialQuery,raw);
   if (query.view !== "leads" && query.view !== "opportunities" && query.view !== "contacts") throw new ApiError("invalid");
-  const {client,userId} = await organizationAccess(org,"write");
+  const {client,userId,segment} = await organizationAccess(org,"write",query.view==="contacts");
   limitExport(userId);
-  const result = await commercialRows(client,org,query,"exact").limit(1000);
-  const data = verified(result);
-  if (result.count===null) throw new ApiError("unavailable");
-  if (result.count>1000) throw new ApiError("too_large");
+  const studioSearch = query.view==="contacts" && segment==="estetica_automotiva" && Boolean(query.q) && !query.id;
+  const result = await (studioSearch ? vehicleContacts(client,org,query,0,1001) : commercialRows(client,org,query,"exact").limit(1000));
+  const data:unknown[] = verified(result) ?? [];
+  if (!studioSearch && result.count===null) throw new ApiError("unavailable");
+  if ((studioSearch ? data.length : result.count??0)>1000) throw new ApiError("too_large");
   const headers = query.view === "leads" ? ["name","email","company","phone","source","segment","location","website","linkedin","tags","status","next_contact"] : query.view === "contacts" ? ["name","email","phone","customer_at"] : ["title","contact","stage","outcome","amount_cents","expected_close","next_contact"];
   return serializeCommercialCsv(headers,(data??[]).map(row=>{
     const values = row as unknown as Record<string,string|number|boolean|null|string[]>;
@@ -202,7 +220,7 @@ export async function commercialExport(org:string,raw:unknown) {
 
 export async function executeCommercial(org:string,raw:unknown) {
   const command = parse(commercialCommand,raw);
-  const {client,userId} = await organizationAccess(org,"write");
+  const {client,userId,segment} = await organizationAccess(org,"write",command.action==="link_vehicle");
   limitWrite(userId);
   async function rpc(name:string,args:Record<string,unknown>) {return verified(await client.rpc(name,{org,...args}));}
   async function revised(table:string,id:string,revision:number|undefined,values:Record<string,unknown>) {
@@ -230,6 +248,17 @@ export async function executeCommercial(org:string,raw:unknown) {
     }
     case "convert_lead": return {id:await rpc("convert_commercial_lead",{lead:command.id,funnel:command.funnel,target_stage:command.stage})};
     case "create_contact": return {id:await rpc("create_commercial_contact",{person_name:command.contact.name,address:command.contact.email,telephone:command.contact.phone,business:command.contact.company,as_customer:command.contact.customer})};
+    case "link_vehicle": {
+      if (segment !== "estetica_automotiva") throw new ApiError("forbidden");
+      const target = verified(await client.from("commercial_contacts").select("id")
+        .eq("organization_id",org).eq("id",command.contact).is("archived_at",null).maybeSingle());
+      if (!target) throw new ApiError("not_found");
+      const result = await client.from("customer_assets").insert({
+        ...command.vehicle,organization_id:org,contact_id:target.id,
+      }).select("id").single();
+      if (result.error?.code==="23505") throw new ApiError("duplicate_plate");
+      return verified(result);
+    }
     case "update_contact": {
       const {action:_,id,...values}=command;
       void _;

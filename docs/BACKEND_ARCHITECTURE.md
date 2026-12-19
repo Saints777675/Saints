@@ -1,5 +1,11 @@
 # Arquitetura do backend Saints V2.1
 
+## Clientes e ativos de Estética Automotiva
+
+O CRM mantém `commercial_contacts` como cadastro canônico. `customer_assets` representa ativos de clientes, com `vehicle` como primeiro tipo. A chave estrangeira composta por organização e contato garante que ambos pertençam ao mesmo workspace. A placa é o identificador normalizado do veículo e é única por organização e tipo.
+
+O contrato comercial reutiliza `PUT /api/v1/organizations/{org}/commercial` para a busca e o detalhe de contatos e `POST` na mesma rota para `link_vehicle`. A busca usa nome por prefixo de palavra, telefone com separadores removidos e placa normalizada. A RPC é invocadora e submetida à RLS. O cliente envia o termo no corpo e as respostas são privadas. [Relatório da Etapa 04](stages/ESTETICA_04_REPORT.md)
+
 ## Acesso ao workspace de Estética Automotiva
 
 `organizations.segment` define a navegação do estúdio independentemente de `plan`. Dono e Recepção são a apresentação de `owner` e `member` no vínculo atribuído à organização. A remoção do vínculo ativo revoga as operações protegidas pela RLS na próxima requisição. O histórico fica em `saints_private.organization_access_events`.

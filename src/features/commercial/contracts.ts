@@ -1,6 +1,7 @@
 import { z } from "@/lib/validation.mjs";
 import { configuration } from "@/features/crm/templates";
 import { maximumDealCents } from "./deal-money";
+import { vehicleInput } from "./customer-assets";
 
 const text = (max: number) => z.string().trim().max(max);
 const name = (max: number) => text(max).min(1);
@@ -79,6 +80,7 @@ export const commercialCommand = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("import_leads"),rows:z.array(csvLead).min(1).max(100),confirm:z.literal(true)}),
   z.strictObject({action:z.literal("convert_lead"),id,funnel:id,stage:name(40)}),
   z.strictObject({action:z.literal("create_contact"),contact}),
+  z.strictObject({action:z.literal("link_vehicle"),contact:id,vehicle:vehicleInput}),
   z.strictObject({action:z.literal("update_contact"),id,name:name(90),email,phone:text(40),company_id:id.nullable(),notes:text(2000)}),
   z.strictObject({action:z.literal("save_company"),id:id.optional(),name:name(120),website:url}),
   z.strictObject({action:z.literal("save_weights"),weights}),

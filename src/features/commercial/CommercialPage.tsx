@@ -23,8 +23,9 @@ export async function CommercialPage({organization,view="leads",record,deal,cont
   });
   if (!active) return <><h1>Vendas</h1><p>Escolha um espaço ao qual você tem acesso.</p></>;
   const essential=active.plan!=="pro";
-  const [title,description]=active.segment && view==="contacts"
-    ? ["Clientes e veículos","Consulte os clientes do estúdio. O cadastro de veículos chega em uma próxima etapa do piloto."]
+  const studioContacts=active.segment==="estetica_automotiva" && view==="contacts";
+  const [title,description]=studioContacts
+    ? ["Clientes e veículos","Encontre clientes pelo nome, WhatsApp ou placa e consulte os veículos vinculados."]
     : active.segment && view==="opportunities" && !openOnly
     ? ["Orçamentos","Acompanhe cada pedido de orçamento e a próxima conversa com o cliente."]
     : openOnly?["Orçamentos em aberto","Consulte os orçamentos abertos e organize o próximo retorno."]:essential&&view==="opportunities"
@@ -35,7 +36,7 @@ export async function CommercialPage({organization,view="leads",record,deal,cont
     {!essential&&<nav className="commercial-nav" aria-label="Áreas comerciais">
       {Object.entries(commercialLabels).map(([key,[label]])=><Link key={key} className="button secondary" aria-current={view===key?"page":undefined} prefetch={false} href={commercialUrl(active.id,key as CommercialView)}>{label}</Link>)}
     </nav>}
-    <CommercialWorkspace key={`${active.id}/${view}/${record??""}/${deal??""}/${contact??""}/${String(offer)}/${openOnly}`} organization={active.id} role={active.role} essential={essential} view={view} record={record} deal={deal} contact={contact} offer={offer} openOnly={openOnly}/>
+    <CommercialWorkspace key={`${active.id}/${view}/${record??""}/${deal??""}/${contact??""}/${String(offer)}/${openOnly}`} organization={active.id} role={active.role} essential={essential} view={view} record={record} deal={deal} contact={contact} offer={offer} openOnly={openOnly} studioContacts={studioContacts}/>
     {!essential&&view==="opportunities"&&!record&&active.role!=="viewer"&&<CommercialCrmBuilder organizationId={active.id}/>}
   </section>;
 }

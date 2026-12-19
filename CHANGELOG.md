@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-18 · Clientes e veículos de Estética Automotiva 04
+
+- Reaproveita os contatos do CRM para cadastrar clientes e vincular vários veículos por pessoa. A busca do estúdio aceita nome, WhatsApp com ou sem máscara e placa com ou sem hífen.
+- Normaliza a placa, impede duplicidade por estúdio e protege o vínculo com chave composta e RLS. O detalhe mostra os veículos e reserva espaço para último serviço e próxima manutenção.
+
 ## 2026-12-18 · Acesso ao estúdio de Estética Automotiva 03
 
 - Aplica ao workspace o segmento de Estética Automotiva e o menu de Dono e Recepção. O login abre diretamente o único estúdio da conta.
