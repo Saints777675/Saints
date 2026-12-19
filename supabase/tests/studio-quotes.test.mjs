@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
 
 const migrations = new URL("../migrations/",import.meta.url);
 
 test("orçamentos versionados isolam estúdios, calculam totais e aceitam uma decisão por documento",async()=>{
-  const db=new PGlite();
+  const db=new PGlite({ extensions: { btree_gist } });
   try {
     await db.exec(`create role anon; create role authenticated; create role service_role;
       create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);

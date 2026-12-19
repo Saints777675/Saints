@@ -37,6 +37,51 @@ const commercialContexts = new Map();
 const savedDocuments = new Map();
 const studioQuoteLinks = new Map();
 const studioQuoteRequests = new Map();
+const resourceReservations = new Map();
+const resourceReservationEvents = new Map();
+const serviceAttendances = new Map();
+const maintenanceReturns = new Map();
+const activeSlotStatuses = new Set(["pending_confirmation", "confirmed", "blocked"]);
+function saoPauloTodayYmd() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  return ["year", "month", "day"].map(key => parts.find(p => p.type === key)?.value).join("-");
+}
+function addDaysYmd(ymd, days) {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+function matchesFilter(filter, value) {
+  if (!filter) return true;
+  if (filter.startsWith("eq.")) return value === filter.slice(3);
+  if (filter.startsWith("in.(") && filter.endsWith(")")) {
+    const items = filter.slice(4, -1).split(",").map(item => item.replace(/^"|"$/g, ""));
+    return items.includes(value);
+  }
+  return true;
+}
+function hasSlotOverlap(org, resourceId, startsAt, endsAt, excludeId = null) {
+  const startMs = Date.parse(startsAt);
+  const endMs = Date.parse(endsAt);
+  for (const item of resourceReservations.values()) {
+    if (
+      item.organization_id === org &&
+      item.resource_id === resourceId &&
+      item.id !== excludeId &&
+      activeSlotStatuses.has(item.status) &&
+      Date.parse(item.starts_at) < endMs &&
+      Date.parse(item.ends_at) > startMs
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 const quoteStatus = quote=>quote.quote_decision??(Date.parse(quote.quote_expires_at)<=Date.now()?"expired":quote.quote_sent_at?"sent":"draft");
 const quoteHash = token=>createHash("sha256").update(token).digest("hex");
 const dashboardLeads = new Map();
@@ -301,6 +346,311 @@ const server = createServer(async (request, response) => {
     return send(response, 200, { org });
   }
 
+  if (pathname === "/test/seed-agenda" && method === "POST") {
+    const { email, date = "2026-12-21", seedReservations = true } = await read(request);
+    const userId = accounts.get(email)?.user.id;
+    const space = workspaces.get(userId);
+    const org = space?.organizationId;
+    if (!org) return send(response, 404);
+    studios.add(org);
+
+    const servicesMap = organizationCatalogs.organization_service_catalog;
+    const boxesMap = organizationCatalogs.organization_schedulable_resources;
+    const makeBox = (name, description, display_order) => {
+      const id = randomUUID();
+      boxesMap.set(id, { id, organization_id: org, name, description, display_order, active: true, revision: 1 });
+      return id;
+    };
+    const makeService = (name, duration_value, duration_unit, base_price_cents) => {
+      const id = randomUUID();
+      servicesMap.set(id, { id, organization_id: org, name, duration_value, duration_unit, base_price_cents, active: true, revision: 1 });
+      return id;
+    };
+
+    const box1 = makeBox("Box 1", "Preparação e polimento técnico", 1);
+    const box2 = makeBox("Box 2", "Lavagem técnica e detalhamento", 2);
+    const box3 = makeBox("Box 3", "Vitrificação e cura controlada", 3);
+
+    const lavagem = makeService("Lavagem técnica", 2, "hours", 35000);
+    const polimento = makeService("Polimento técnico", 6, "hours", 145000);
+    const vitrificacao = makeService("Vitrificação cerâmica 9H", 2, "days", 320000);
+
+    const marina = randomUUID();
+    const rafael = randomUUID();
+    studioContacts.set(marina, {
+      id: marina, organization_id: org, name: "Marina Costa", email: "marina@example.org",
+      phone: "27999991111", customer_at: new Date().toISOString(), archived_at: null, notes: "", company_id: null, favorite: false,
+    });
+    studioContacts.set(rafael, {
+      id: rafael, organization_id: org, name: "Rafael Mendes", email: "rafael@example.org",
+      phone: "27999992222", customer_at: new Date().toISOString(), archived_at: null, notes: "", company_id: null, favorite: false,
+    });
+
+    const porsche = randomUUID();
+    const bmw = randomUUID();
+    customerAssets.set(porsche, {
+      id: porsche, organization_id: org, contact_id: marina, kind: "vehicle",
+      brand: "Porsche", model: "911 Carrera", color: "Cinza", year: 2023, notes: "", identifier: "ABC1D23",
+      last_service_name: null, last_service_at: null, next_maintenance_on: null,
+    });
+    customerAssets.set(bmw, {
+      id: bmw, organization_id: org, contact_id: rafael, kind: "vehicle",
+      brand: "BMW", model: "M3 Competition", color: "Preto", year: 2024, notes: "", identifier: "DEF4G56",
+      last_service_name: null, last_service_at: null, next_maintenance_on: null,
+    });
+
+    const nowIso = new Date().toISOString();
+    const expiresOn = "2027-01-31";
+    const expiresAt = new Date(Date.parse(expiresOn) + 86_400_000).toISOString();
+    const approvedQuote = randomUUID();
+    savedDocuments.set(approvedQuote, {
+      id: approvedQuote, organization_id: org, kind: "quote", title: "Vitrificação 9H Porsche 911",
+      contact_id: marina, created_at: nowIso, current_version: 1, version: 1, approved_version: 1,
+      quote_asset_id: porsche, quote_expires_at: expiresAt, quote_sent_at: nowIso,
+      quote_decision: "approved", quote_decided_at: nowIso,
+      quote_details: {
+        studio: space.name,
+        vehicle: { brand: "Porsche", model: "911 Carrera", plate: "ABC1D23" },
+        lines: [{ service: vitrificacao, name: "Vitrificação cerâmica 9H", description: "Descontaminação, correção em 2 etapas e proteção 9H.", quantity: 1, unit_cents: 320000 }],
+      },
+      snapshot: { title: "Vitrificação 9H Porsche 911", client_name: "Marina Costa", amount_cents: 320000, expires_on: expiresOn },
+    });
+
+    const sentQuote = randomUUID();
+    savedDocuments.set(sentQuote, {
+      id: sentQuote, organization_id: org, kind: "quote", title: "Polimento técnico BMW M3",
+      contact_id: rafael, created_at: nowIso, current_version: 1, version: 1, approved_version: null,
+      quote_asset_id: bmw, quote_expires_at: expiresAt, quote_sent_at: nowIso,
+      quote_decision: null, quote_decided_at: null,
+      quote_details: {
+        studio: space.name,
+        vehicle: { brand: "BMW", model: "M3 Competition", plate: "DEF4G56" },
+        lines: [{ service: polimento, name: "Polimento técnico", description: "Corte, refino e lustro em verniz duro.", quantity: 1, unit_cents: 145000 }],
+      },
+      snapshot: { title: "Polimento técnico BMW M3", client_name: "Rafael Mendes", amount_cents: 145000, expires_on: expiresOn },
+    });
+
+    const seeded = {};
+    if (seedReservations) {
+      const nextDayDate = new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+      const addSeeded = entry => {
+        const id = randomUUID();
+        const row = {
+          id, organization_id: org, rescheduled_from_id: null, revision: 1,
+          created_by: userId, created_at: nowIso, updated_at: nowIso, ...entry,
+        };
+        resourceReservations.set(id, row);
+        const eventId = randomUUID();
+        resourceReservationEvents.set(eventId, {
+          id: eventId, organization_id: org, reservation_id: id, action: "created", actor_id: userId,
+          previous_status: null, next_status: row.status, previous_resource_id: null, next_resource_id: row.resource_id,
+          previous_starts_at: null, previous_ends_at: null, next_starts_at: row.starts_at, next_ends_at: row.ends_at,
+          note: row.kind === "block" ? row.block_reason : "", created_at: nowIso,
+        });
+        return id;
+      };
+      seeded.multiDay = addSeeded({
+        resource_id: box1, kind: "reservation", status: "confirmed",
+        starts_at: `${date}T09:00:00-03:00`, ends_at: `${nextDayDate}T17:00:00-03:00`,
+        contact_id: marina, asset_id: porsche, service_id: vitrificacao, quote_document_id: approvedQuote,
+        service_description: "Descontaminação de pintura, polimento técnico em 2 etapas e aplicação de vitrificação cerâmica 9H.",
+        operational_notes: "Cliente deixa chave reserva na recepção.", block_reason: "",
+      });
+      seeded.pending = addSeeded({
+        resource_id: box2, kind: "reservation", status: "pending_confirmation",
+        starts_at: `${date}T09:00:00-03:00`, ends_at: `${date}T11:00:00-03:00`,
+        contact_id: rafael, asset_id: bmw, service_id: lavagem, quote_document_id: null,
+        service_description: "Lavagem técnica detalhada com limpeza de rodas e higienização interna.",
+        operational_notes: "Confirmar chegada 30 minutos antes.", block_reason: "",
+      });
+      seeded.block = addSeeded({
+        resource_id: box3, kind: "block", status: "blocked",
+        starts_at: `${date}T13:00:00-03:00`, ends_at: `${date}T15:00:00-03:00`,
+        contact_id: null, asset_id: null, service_id: null, quote_document_id: null,
+        service_description: "", operational_notes: "Equipe elétrica confirmada.",
+        block_reason: "Calibração das luminárias de inspeção",
+      });
+    }
+
+    return send(response, 200, {
+      org, date,
+      boxes: { box1, box2, box3 },
+      services: { lavagem, polimento, vitrificacao },
+      contacts: { marina, rafael },
+      assets: { porsche, bmw },
+      quotes: { approved: approvedQuote, sent: sentQuote },
+      reservations: seeded,
+    });
+  }
+
+  if (pathname === "/test/seed-today" && method === "POST") {
+    const { email, date = saoPauloTodayYmd(), viewerEmail } = await read(request);
+    const userId = accounts.get(email)?.user.id;
+    const space = workspaces.get(userId);
+    const org = space?.organizationId;
+    if (!org) return send(response, 404);
+    studios.add(org);
+
+    if (viewerEmail) {
+      const viewerId = accounts.get(viewerEmail)?.user.id;
+      if (!viewerId) return send(response, 404);
+      const currentSpaces = additionalSpaces.get(viewerId) ?? [];
+      if (!currentSpaces.some(entry => entry.organization_id === org)) {
+        additionalSpaces.set(viewerId, [
+          ...currentSpaces,
+          { organization_id: org, role: "viewer", organizations: { name: space.name, plan: "pro" } },
+        ]);
+      }
+    }
+
+    const servicesMap = organizationCatalogs.organization_service_catalog;
+    const boxesMap = organizationCatalogs.organization_schedulable_resources;
+    const makeBox = (name, description, display_order) => {
+      const id = randomUUID();
+      boxesMap.set(id, { id, organization_id: org, name, description, display_order, active: true, revision: 1 });
+      return id;
+    };
+    const makeService = (name, duration_value, duration_unit, base_price_cents) => {
+      const id = randomUUID();
+      servicesMap.set(id, { id, organization_id: org, name, duration_value, duration_unit, base_price_cents, active: true, revision: 1 });
+      return id;
+    };
+
+    const box1 = makeBox("Box 1", "Preparação e polimento técnico", 1);
+    const box2 = makeBox("Box 2", "Lavagem técnica e acabamento", 2);
+    const box3 = makeBox("Box 3", "Vitrificação e cura controlada", 3);
+
+    const lavagem = makeService("Lavagem técnica", 2, "hours", 35000);
+    const polimento = makeService("Polimento técnico", 6, "hours", 145000);
+    const vitrificacao = makeService("Vitrificação cerâmica 9H", 2, "days", 320000);
+
+    const nowIso = new Date().toISOString();
+    const yesterdayDate = addDaysYmd(date, -1);
+    const yesterdayIso = `${yesterdayDate}T16:30:00-03:00`;
+    const dueIn7Days = addDaysYmd(date, 7);
+
+    const marina = randomUUID();
+    const rafael = randomUUID();
+    const camila = randomUUID();
+    studioContacts.set(marina, {
+      id: marina, organization_id: org, name: "Marina Costa", email: "marina@example.org",
+      phone: "27999991111", customer_at: nowIso, archived_at: null, notes: "", company_id: null, favorite: false,
+    });
+    studioContacts.set(rafael, {
+      id: rafael, organization_id: org, name: "Rafael Mendes", email: "rafael@example.org",
+      phone: "27999992222", customer_at: nowIso, archived_at: null, notes: "", company_id: null, favorite: false,
+    });
+    studioContacts.set(camila, {
+      id: camila, organization_id: org, name: "Camila Rocha", email: "camila@example.org",
+      phone: "27999993333", customer_at: nowIso, archived_at: null, notes: "", company_id: null, favorite: false,
+    });
+
+    const porsche = randomUUID();
+    const bmw = randomUUID();
+    const audi = randomUUID();
+    customerAssets.set(porsche, {
+      id: porsche, organization_id: org, contact_id: marina, kind: "vehicle",
+      brand: "Porsche", model: "911 Carrera", color: "Cinza", year: 2023, notes: "", identifier: "ABC1D23",
+      last_service_name: null, last_service_at: null, next_maintenance_on: null,
+    });
+    customerAssets.set(bmw, {
+      id: bmw, organization_id: org, contact_id: rafael, kind: "vehicle",
+      brand: "BMW", model: "M3 Competition", color: "Preto", year: 2024, notes: "", identifier: "DEF4G56",
+      last_service_name: null, last_service_at: null, next_maintenance_on: null,
+    });
+    customerAssets.set(audi, {
+      id: audi, organization_id: org, contact_id: camila, kind: "vehicle",
+      brand: "Audi", model: "Q5", color: "Branco", year: 2022, notes: "", identifier: "GHI7J89",
+      last_service_name: "Polimento técnico", last_service_at: yesterdayIso, next_maintenance_on: dueIn7Days,
+    });
+
+    const addSeedRes = entry => {
+      const id = randomUUID();
+      const row = {
+        id, organization_id: org, rescheduled_from_id: null, revision: 1,
+        created_by: userId, created_at: nowIso, updated_at: nowIso, ...entry,
+      };
+      resourceReservations.set(id, row);
+      const eventId = randomUUID();
+      resourceReservationEvents.set(eventId, {
+        id: eventId, organization_id: org, reservation_id: id, action: "created", actor_id: userId,
+        previous_status: null, next_status: row.status, previous_resource_id: null, next_resource_id: row.resource_id,
+        previous_starts_at: null, previous_ends_at: null, next_starts_at: row.starts_at, next_ends_at: row.ends_at,
+        note: "", created_at: nowIso,
+      });
+      return id;
+    };
+
+    const confirmed1 = addSeedRes({
+      resource_id: box1, kind: "reservation", status: "confirmed",
+      starts_at: `${date}T09:00:00-03:00`, ends_at: `${date}T15:00:00-03:00`,
+      contact_id: marina, asset_id: porsche, service_id: vitrificacao, quote_document_id: null,
+      service_description: "Descontaminação de pintura, correção em 2 etapas e proteção cerâmica 9H.",
+      operational_notes: "Cliente deixa chave reserva na recepção.", block_reason: "",
+    });
+    const confirmed2 = addSeedRes({
+      resource_id: box2, kind: "reservation", status: "confirmed",
+      starts_at: `${date}T10:00:00-03:00`, ends_at: `${date}T12:00:00-03:00`,
+      contact_id: rafael, asset_id: bmw, service_id: lavagem, quote_document_id: null,
+      service_description: "Lavagem técnica detalhada com limpeza de rodas e acabamento interno.",
+      operational_notes: "Veículo preparado para entrega rápida.", block_reason: "",
+    });
+    const historicalRes = addSeedRes({
+      resource_id: box3, kind: "reservation", status: "completed",
+      starts_at: `${yesterdayDate}T09:00:00-03:00`, ends_at: `${yesterdayDate}T16:00:00-03:00`,
+      contact_id: camila, asset_id: audi, service_id: polimento, quote_document_id: null,
+      service_description: "Polimento técnico em 2 etapas com selante protetor.",
+      operational_notes: "", block_reason: "",
+    });
+
+    const histAttId = randomUUID();
+    serviceAttendances.set(histAttId, {
+      id: histAttId, organization_id: org, reservation_id: historicalRes, resource_id: box3,
+      contact_id: camila, asset_id: audi, service_id: polimento,
+      service_name: "Polimento técnico",
+      service_description: "Polimento técnico em 2 etapas com selante protetor.",
+      stage: "delivered",
+      arrived_at: `${yesterdayDate}T09:05:00-03:00`,
+      started_at: `${yesterdayDate}T09:20:00-03:00`,
+      ready_at: `${yesterdayDate}T15:40:00-03:00`,
+      delivered_at: yesterdayIso,
+      next_maintenance_on: dueIn7Days,
+      skip_maintenance_reason: "",
+      revision: 4,
+      created_by: userId,
+      created_at: `${yesterdayDate}T09:05:00-03:00`,
+      updated_at: yesterdayIso,
+    });
+
+    const histRetId = randomUUID();
+    maintenanceReturns.set(histRetId, {
+      id: histRetId, organization_id: org, attendance_id: histAttId,
+      contact_id: camila, asset_id: audi, service_id: polimento,
+      service_name: "Polimento técnico",
+      due_on: dueIn7Days,
+      status: "pending",
+      contacted_at: null,
+      completed_at: null,
+      generated_reservation: false,
+      generated_reservation_id: null,
+      notes: "",
+      revision: 1,
+      created_at: yesterdayIso,
+      updated_at: yesterdayIso,
+    });
+
+    return send(response, 200, {
+      org, date,
+      boxes: { box1, box2, box3 },
+      services: { lavagem, polimento, vitrificacao },
+      contacts: { marina, rafael, camila },
+      assets: { porsche, bmw, audi },
+      reservations: { confirmed1, confirmed2, historical: historicalRes },
+      attendances: { historical: histAttId },
+      returns: { pending: histRetId },
+    });
+  }
+
   try {
     if(pathname==="/auth/v1/authorize"&&method==="GET"){
       const provider=searchParams.get("provider");
@@ -562,10 +912,10 @@ const server = createServer(async (request, response) => {
     const canWriteStudio = org=>studios.has(org) && (org===commercialOrg || additionalSpaces.get(account.user.id)?.some(space=>space.organization_id===org && space.role==="member"));
     const canReadOrg=canRead(scopedOrg);
     if (pathname==="/rest/v1/studio_quote_listing" && method==="GET") {
-      const id=searchParams.get("id")?.slice(3);
+      const idFilter=searchParams.get("id");
       const filter=searchParams.get("status")?.slice(3);
       const rows=canReadOrg?[...savedDocuments.values()].filter(quote=>quote.quote_details&&quote.organization_id===scopedOrg&&
-        (!id||quote.id===id)&&(!filter||quoteStatus(quote)===filter)).sort((a,b)=>b.created_at.localeCompare(a.created_at)):[];
+        matchesFilter(idFilter,quote.id)&&(!filter||quoteStatus(quote)===filter)).sort((a,b)=>b.created_at.localeCompare(a.created_at)):[];
       return sendRows(response,method,searchParams,rows.map(quote=>({...quote,status:quoteStatus(quote),
         client_name:quote.snapshot.client_name,expires_on:quote.snapshot.expires_on,total_cents:quote.snapshot.amount_cents})));
     }
@@ -610,8 +960,9 @@ const server = createServer(async (request, response) => {
     if (pathname.startsWith("/rest/v1/") && catalog instanceof Map) {
       if (method==="GET") {
         const active = searchParams.get("active")==="eq.true";
+        const idFilter = searchParams.get("id");
         const rows = canReadOrg && studios.has(scopedOrg) ? [...catalog.values()].filter(row=>
-          row.organization_id===scopedOrg && (row.active || (!active && scopedOrg===commercialOrg)),
+          row.organization_id===scopedOrg && matchesFilter(idFilter,row.id) && (row.active || (!active && scopedOrg===commercialOrg)),
         ) : [];
         const activeFirst = searchParams.get("order")?.startsWith("active.desc");
         rows.sort((a,b)=>(activeFirst?Number(b.active)-Number(a.active):0)
@@ -642,8 +993,11 @@ const server = createServer(async (request, response) => {
       return send(response,200,id);
     }
     if (pathname==="/rest/v1/commercial_contacts" && method==="GET" && studios.has(scopedOrg)) {
-      const id = searchParams.get("id")?.slice(3);
-      const rows = canReadOrg ? [...studioContacts.values()].filter(contact=>contact.organization_id===scopedOrg && (!id || contact.id===id)) : [];
+      const idFilter = searchParams.get("id");
+      const activeOnly = searchParams.get("archived_at")==="is.null";
+      const rows = canReadOrg ? [...studioContacts.values()].filter(contact=>
+        contact.organization_id===scopedOrg && matchesFilter(idFilter,contact.id) && (!activeOnly || !contact.archived_at),
+      ).sort((a,b)=>a.name.localeCompare(b.name)) : [];
       return sendRows(response,method,searchParams,rows);
     }
     if (pathname==="/rest/v1/rpc/search_vehicle_contacts" && method==="POST") {
@@ -660,10 +1014,457 @@ const server = createServer(async (request, response) => {
       return send(response,200,rows.slice(page_offset,page_offset+row_limit));
     }
     if (pathname==="/rest/v1/customer_assets" && method==="GET") {
-      const id = searchParams.get("contact_id")?.slice(3);
-      const rows = canReadOrg ? [...customerAssets.values()].filter(asset=>asset.organization_id===scopedOrg && asset.contact_id===id)
-        .sort((left,right)=>left.identifier.localeCompare(right.identifier)) : [];
+      const contactFilter = searchParams.get("contact_id");
+      const idFilter = searchParams.get("id");
+      const rows = canReadOrg ? [...customerAssets.values()].filter(asset=>
+        asset.organization_id===scopedOrg && matchesFilter(contactFilter,asset.contact_id) && matchesFilter(idFilter,asset.id),
+      ).sort((left,right)=>left.identifier.localeCompare(right.identifier)) : [];
       return sendRows(response,method,searchParams,rows);
+    }
+    if (pathname==="/rest/v1/organization_resource_reservations" && method==="GET") {
+      const idFilter = searchParams.get("id");
+      const resourceFilter = searchParams.get("resource_id");
+      const startsLt = searchParams.get("starts_at")?.startsWith("lt.") ? Date.parse(searchParams.get("starts_at").slice(3)) : null;
+      const endsGt = searchParams.get("ends_at")?.startsWith("gt.") ? Date.parse(searchParams.get("ends_at").slice(3)) : null;
+      const rows = canReadOrg && studios.has(scopedOrg)
+        ? [...resourceReservations.values()]
+            .filter(item =>
+              item.organization_id === scopedOrg &&
+              matchesFilter(idFilter, item.id) &&
+              matchesFilter(resourceFilter, item.resource_id) &&
+              (startsLt === null || Date.parse(item.starts_at) < startsLt) &&
+              (endsGt === null || Date.parse(item.ends_at) > endsGt),
+            )
+            .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.id.localeCompare(b.id))
+        : [];
+      return sendRows(response, method, searchParams, rows);
+    }
+    if (pathname==="/rest/v1/organization_resource_reservation_events" && method==="GET") {
+      const resFilter = searchParams.get("reservation_id");
+      const rows = canReadOrg && studios.has(scopedOrg)
+        ? [...resourceReservationEvents.values()]
+            .filter(item => item.organization_id === scopedOrg && matchesFilter(resFilter, item.reservation_id))
+            .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+        : [];
+      return sendRows(response, method, searchParams, rows);
+    }
+    if (pathname==="/rest/v1/organization_service_attendances" && method==="GET") {
+      const idFilter = searchParams.get("id");
+      const resFilter = searchParams.get("reservation_id");
+      const stageFilter = searchParams.get("stage");
+      const rows = canReadOrg && studios.has(scopedOrg)
+        ? [...serviceAttendances.values()]
+            .filter(item =>
+              item.organization_id === scopedOrg &&
+              matchesFilter(idFilter, item.id) &&
+              matchesFilter(resFilter, item.reservation_id) &&
+              matchesFilter(stageFilter, item.stage),
+            )
+            .sort((a, b) => a.arrived_at.localeCompare(b.arrived_at) || a.id.localeCompare(b.id))
+        : [];
+      return sendRows(response, method, searchParams, rows);
+    }
+    if (pathname==="/rest/v1/organization_maintenance_returns" && method==="GET") {
+      const idFilter = searchParams.get("id");
+      const attFilter = searchParams.get("attendance_id");
+      const statusFilter = searchParams.get("status");
+      const rows = canReadOrg && studios.has(scopedOrg)
+        ? [...maintenanceReturns.values()]
+            .filter(item =>
+              item.organization_id === scopedOrg &&
+              matchesFilter(idFilter, item.id) &&
+              matchesFilter(attFilter, item.attendance_id) &&
+              matchesFilter(statusFilter, item.status),
+            )
+            .sort((a, b) => a.due_on.localeCompare(b.due_on) || a.id.localeCompare(b.id))
+        : [];
+      return sendRows(response, method, searchParams, rows);
+    }
+    if (pathname==="/rest/v1/rpc/start_service_attendance" && method==="POST") {
+      const { org, reservation } = await read(request);
+      if (!canWriteStudio(org)) return send(response, 403, { code: "42501" });
+      if (!reservation) return send(response, 400, { code: "23514" });
+      const res = resourceReservations.get(reservation);
+      if (!res || res.organization_id !== org) return send(response, 404, { code: "P0002" });
+      const existing = [...serviceAttendances.values()].find(
+        item => item.organization_id === org && item.reservation_id === reservation,
+      );
+      if (existing) return send(response, 200, existing.id);
+      if (res.kind !== "reservation") return send(response, 400, { code: "23514" });
+      if (res.status !== "confirmed") return send(response, 409, { code: "P0409" });
+      const service = organizationCatalogs.organization_service_catalog.get(res.service_id);
+      if (!service || service.organization_id !== org) return send(response, 404, { code: "P0002" });
+      const id = randomUUID();
+      const stamp = new Date().toISOString();
+      serviceAttendances.set(id, {
+        id,
+        organization_id: org,
+        reservation_id: res.id,
+        resource_id: res.resource_id,
+        contact_id: res.contact_id,
+        asset_id: res.asset_id,
+        service_id: res.service_id,
+        service_name: service.name,
+        service_description: res.service_description,
+        stage: "arrived",
+        arrived_at: stamp,
+        started_at: null,
+        ready_at: null,
+        delivered_at: null,
+        next_maintenance_on: null,
+        skip_maintenance_reason: "",
+        revision: 1,
+        created_by: account.user.id,
+        created_at: stamp,
+        updated_at: stamp,
+      });
+      return send(response, 200, id);
+    }
+    if (pathname==="/rest/v1/rpc/advance_service_attendance" && method==="POST") {
+      const {
+        org,
+        attendance,
+        expected_revision,
+        next_stage,
+        next_maintenance_on = null,
+        skip_reason = null,
+      } = await read(request);
+      if (!canWriteStudio(org)) return send(response, 403, { code: "42501" });
+      if (!attendance || !expected_revision || expected_revision < 1 || !["in_progress", "ready", "delivered"].includes(next_stage)) {
+        return send(response, 400, { code: "23514" });
+      }
+      const skipTrimmed = (skip_reason ?? "").trim();
+      if (skipTrimmed.length > 400) return send(response, 400, { code: "23514" });
+      const current = serviceAttendances.get(attendance);
+      if (!current || current.organization_id !== org) return send(response, 404, { code: "P0002" });
+      if (current.revision !== expected_revision) return send(response, 409, { code: "40001" });
+      const validNext =
+        (current.stage === "arrived" && next_stage === "in_progress") ||
+        (current.stage === "in_progress" && next_stage === "ready") ||
+        (current.stage === "ready" && next_stage === "delivered");
+      if (!validNext) return send(response, 409, { code: "P0409" });
+
+      const stamp = new Date().toISOString();
+      const nextRevision = current.revision + 1;
+      let maintenanceReturnId = null;
+
+      if (next_stage === "in_progress") {
+        serviceAttendances.set(current.id, {
+          ...current, stage: "in_progress", started_at: stamp, revision: nextRevision, updated_at: stamp,
+        });
+      } else if (next_stage === "ready") {
+        serviceAttendances.set(current.id, {
+          ...current, stage: "ready", ready_at: stamp, revision: nextRevision, updated_at: stamp,
+        });
+      } else {
+        const nextMaint = next_maintenance_on || null;
+        if (!nextMaint && !skipTrimmed) {
+          return send(response, 422, { code: "P0422" });
+        }
+        const finalSkip = nextMaint ? "" : skipTrimmed;
+        serviceAttendances.set(current.id, {
+          ...current,
+          stage: "delivered",
+          delivered_at: stamp,
+          next_maintenance_on: nextMaint,
+          skip_maintenance_reason: finalSkip,
+          revision: nextRevision,
+          updated_at: stamp,
+        });
+        const res = resourceReservations.get(current.reservation_id);
+        if (res && res.organization_id === org && res.status !== "completed") {
+          const prevStatus = res.status;
+          resourceReservations.set(res.id, {
+            ...res, status: "completed", revision: res.revision + 1, updated_at: stamp,
+          });
+          const eventId = randomUUID();
+          resourceReservationEvents.set(eventId, {
+            id: eventId, organization_id: org, reservation_id: res.id, action: "completed",
+            actor_id: account.user.id, previous_status: prevStatus, next_status: "completed",
+            previous_resource_id: null, next_resource_id: null,
+            previous_starts_at: null, previous_ends_at: null, next_starts_at: null, next_ends_at: null,
+            note: "Entrega registrada na operação do dia.", created_at: stamp,
+          });
+        }
+        const asset = customerAssets.get(current.asset_id);
+        if (asset && asset.organization_id === org && asset.contact_id === current.contact_id) {
+          customerAssets.set(asset.id, {
+            ...asset,
+            last_service_name: current.service_name,
+            last_service_at: stamp,
+            next_maintenance_on: nextMaint,
+          });
+        }
+        if (nextMaint) {
+          maintenanceReturnId = randomUUID();
+          maintenanceReturns.set(maintenanceReturnId, {
+            id: maintenanceReturnId,
+            organization_id: org,
+            attendance_id: current.id,
+            contact_id: current.contact_id,
+            asset_id: current.asset_id,
+            service_id: current.service_id,
+            service_name: current.service_name,
+            due_on: nextMaint,
+            status: "pending",
+            contacted_at: null,
+            completed_at: null,
+            generated_reservation: false,
+            generated_reservation_id: null,
+            notes: "",
+            revision: 1,
+            created_at: stamp,
+            updated_at: stamp,
+          });
+        }
+      }
+
+      return send(response, 200, {
+        id: current.id,
+        stage: next_stage,
+        revision: nextRevision,
+        maintenance_return_id: maintenanceReturnId,
+      });
+    }
+    if (pathname==="/rest/v1/rpc/update_maintenance_return" && method==="POST") {
+      const {
+        org,
+        return_id,
+        expected_revision,
+        action,
+        generated_reservation = false,
+        generated_reservation_id = null,
+        notes = null,
+      } = await read(request);
+      if (!canWriteStudio(org)) return send(response, 403, { code: "42501" });
+      if (!return_id || !expected_revision || expected_revision < 1 || !["mark_contacted", "complete"].includes(action)) {
+        return send(response, 400, { code: "23514" });
+      }
+      const current = maintenanceReturns.get(return_id);
+      if (!current || current.organization_id !== org) return send(response, 404, { code: "P0002" });
+      if (current.revision !== expected_revision) return send(response, 409, { code: "40001" });
+      if (current.status === "completed") return send(response, 409, { code: "P0409" });
+
+      const nextNotes = notes === null ? current.notes : String(notes).trim();
+      if (nextNotes.length > 800) return send(response, 400, { code: "23514" });
+      const stamp = new Date().toISOString();
+      const nextRevision = current.revision + 1;
+
+      if (action === "mark_contacted") {
+        maintenanceReturns.set(current.id, {
+          ...current,
+          status: "contacted",
+          contacted_at: current.contacted_at ?? stamp,
+          notes: nextNotes,
+          revision: nextRevision,
+          updated_at: stamp,
+        });
+        return send(response, 200, {
+          id: current.id,
+          status: "contacted",
+          revision: nextRevision,
+          generated_reservation: false,
+        });
+      }
+
+      const genRes = Boolean(generated_reservation);
+      const genResId = generated_reservation_id || null;
+      if (genResId) {
+        if (!genRes) return send(response, 400, { code: "23514" });
+        const targetRes = resourceReservations.get(genResId);
+        if (!targetRes || targetRes.organization_id !== org || targetRes.kind !== "reservation") {
+          return send(response, 404, { code: "P0002" });
+        }
+      }
+
+      maintenanceReturns.set(current.id, {
+        ...current,
+        status: "completed",
+        contacted_at: current.contacted_at ?? stamp,
+        completed_at: stamp,
+        generated_reservation: genRes,
+        generated_reservation_id: genResId,
+        notes: nextNotes,
+        revision: nextRevision,
+        updated_at: stamp,
+      });
+      return send(response, 200, {
+        id: current.id,
+        status: "completed",
+        revision: nextRevision,
+        generated_reservation: genRes,
+      });
+    }
+    if (pathname==="/rest/v1/rpc/create_resource_reservation" && method==="POST") {
+      const {
+        p_org, p_resource_id, p_kind, p_starts_at, p_ends_at,
+        p_contact_id, p_asset_id, p_service_id, p_quote_document_id,
+        p_service_description = "", p_operational_notes = "", p_block_reason = "",
+        p_initial_status = "pending_confirmation",
+      } = await read(request);
+      if (!canWriteStudio(p_org)) return send(response, 403, { code: "42501" });
+      if (!p_resource_id || !p_starts_at || !p_ends_at || Date.parse(p_ends_at) <= Date.parse(p_starts_at)) {
+        return send(response, 400, { code: "23514" });
+      }
+      const box = organizationCatalogs.organization_schedulable_resources.get(p_resource_id);
+      if (!box || box.organization_id !== p_org || !box.active) return send(response, 404, { code: "P0002" });
+      const desc = (p_service_description ?? "").trim();
+      const notes = (p_operational_notes ?? "").trim();
+      const reason = (p_block_reason ?? "").trim();
+      let status;
+      if (p_kind === "block") {
+        if (p_contact_id || p_asset_id || p_service_id || p_quote_document_id || !reason || reason.length > 400 || notes.length > 1200) {
+          return send(response, 400, { code: "23514" });
+        }
+        status = "blocked";
+      } else if (p_kind === "reservation") {
+        if (!p_contact_id || !p_asset_id || !p_service_id || !desc || desc.length > 1200 || notes.length > 1200 || !["pending_confirmation", "confirmed"].includes(p_initial_status)) {
+          return send(response, 400, { code: "23514" });
+        }
+        const contact = studioContacts.get(p_contact_id);
+        const asset = customerAssets.get(p_asset_id);
+        const service = organizationCatalogs.organization_service_catalog.get(p_service_id);
+        if (!contact || contact.organization_id !== p_org || contact.archived_at) return send(response, 404, { code: "P0002" });
+        if (!asset || asset.organization_id !== p_org || asset.contact_id !== p_contact_id) return send(response, 404, { code: "P0002" });
+        if (!service || service.organization_id !== p_org || !service.active) return send(response, 404, { code: "P0002" });
+        if (p_quote_document_id) {
+          const quote = savedDocuments.get(p_quote_document_id);
+          if (!quote || quote.organization_id !== p_org || !quote.quote_details) return send(response, 404, { code: "P0002" });
+          if (quote.quote_decision !== "approved") return send(response, 422, { code: "P0422" });
+          if (quote.contact_id !== p_contact_id || quote.quote_asset_id !== p_asset_id) return send(response, 400, { code: "23514" });
+        }
+        status = p_initial_status;
+      } else {
+        return send(response, 400, { code: "23514" });
+      }
+      if (hasSlotOverlap(p_org, p_resource_id, p_starts_at, p_ends_at)) {
+        return send(response, 409, { code: "23P01", message: "exclusion_violation" });
+      }
+      const id = randomUUID();
+      const stamp = new Date().toISOString();
+      resourceReservations.set(id, {
+        id, organization_id: p_org, resource_id: p_resource_id, kind: p_kind, status,
+        starts_at: new Date(Date.parse(p_starts_at)).toISOString(),
+        ends_at: new Date(Date.parse(p_ends_at)).toISOString(),
+        contact_id: p_kind === "block" ? null : p_contact_id,
+        asset_id: p_kind === "block" ? null : p_asset_id,
+        service_id: p_kind === "block" ? null : p_service_id,
+        quote_document_id: p_kind === "block" ? null : (p_quote_document_id ?? null),
+        service_description: p_kind === "block" ? "" : desc,
+        operational_notes: notes,
+        block_reason: p_kind === "block" ? reason : "",
+        rescheduled_from_id: null,
+        revision: 1,
+        created_by: account.user.id,
+        created_at: stamp,
+        updated_at: stamp,
+      });
+      const eventId = randomUUID();
+      resourceReservationEvents.set(eventId, {
+        id: eventId, organization_id: p_org, reservation_id: id, action: "created", actor_id: account.user.id,
+        previous_status: null, next_status: status, previous_resource_id: null, next_resource_id: p_resource_id,
+        previous_starts_at: null, previous_ends_at: null,
+        next_starts_at: new Date(Date.parse(p_starts_at)).toISOString(),
+        next_ends_at: new Date(Date.parse(p_ends_at)).toISOString(),
+        note: p_kind === "block" ? reason : "", created_at: stamp,
+      });
+      return send(response, 200, id);
+    }
+    if (pathname==="/rest/v1/rpc/transition_resource_reservation" && method==="POST") {
+      const {
+        p_org, p_reservation_id, p_action, p_expected_revision,
+        p_resource_id = null, p_starts_at = null, p_ends_at = null,
+        p_service_description = null, p_operational_notes = null, p_block_reason = null, p_note = "",
+      } = await read(request);
+      if (!canWriteStudio(p_org)) return send(response, 403, { code: "42501" });
+      const current = resourceReservations.get(p_reservation_id);
+      if (!current || current.organization_id !== p_org) return send(response, 404, { code: "P0002" });
+      if (current.revision !== p_expected_revision || !activeSlotStatuses.has(current.status)) {
+        return send(response, 409, { code: "40001" });
+      }
+      const note = (p_note ?? "").trim();
+      const stamp = new Date().toISOString();
+      if (p_action === "reschedule") {
+        if (!p_starts_at || !p_ends_at || Date.parse(p_ends_at) <= Date.parse(p_starts_at)) {
+          return send(response, 400, { code: "23514" });
+        }
+        const targetResource = p_resource_id ?? current.resource_id;
+        const box = organizationCatalogs.organization_schedulable_resources.get(targetResource);
+        if (!box || box.organization_id !== p_org || !box.active) return send(response, 404, { code: "P0002" });
+        if (hasSlotOverlap(p_org, targetResource, p_starts_at, p_ends_at, current.id)) {
+          return send(response, 409, { code: "23P01", message: "exclusion_violation" });
+        }
+        const prevStatus = current.status;
+        const nextStartsIso = new Date(Date.parse(p_starts_at)).toISOString();
+        const nextEndsIso = new Date(Date.parse(p_ends_at)).toISOString();
+        resourceReservations.set(current.id, { ...current, status: "rescheduled", revision: current.revision + 1, updated_at: stamp });
+        const oldEventId = randomUUID();
+        resourceReservationEvents.set(oldEventId, {
+          id: oldEventId, organization_id: p_org, reservation_id: current.id, action: "rescheduled", actor_id: account.user.id,
+          previous_status: prevStatus, next_status: "rescheduled",
+          previous_resource_id: current.resource_id, next_resource_id: targetResource,
+          previous_starts_at: current.starts_at, previous_ends_at: current.ends_at,
+          next_starts_at: nextStartsIso, next_ends_at: nextEndsIso, note, created_at: stamp,
+        });
+        const newId = randomUUID();
+        const nextStatus = current.kind === "block" ? "blocked" : "pending_confirmation";
+        resourceReservations.set(newId, {
+          ...current, id: newId, resource_id: targetResource, status: nextStatus,
+          starts_at: nextStartsIso, ends_at: nextEndsIso, rescheduled_from_id: current.id,
+          revision: 1, created_by: account.user.id, created_at: stamp, updated_at: stamp,
+        });
+        const newEventId = randomUUID();
+        resourceReservationEvents.set(newEventId, {
+          id: newEventId, organization_id: p_org, reservation_id: newId, action: "created", actor_id: account.user.id,
+          previous_status: null, next_status: nextStatus,
+          previous_resource_id: current.resource_id, next_resource_id: targetResource,
+          previous_starts_at: current.starts_at, previous_ends_at: current.ends_at,
+          next_starts_at: nextStartsIso, next_ends_at: nextEndsIso, note, created_at: stamp,
+        });
+        return send(response, 200, { id: newId, previous_id: current.id, status: nextStatus, revision: 1 });
+      }
+      if (p_action === "update_details") {
+        const nextDesc = current.kind === "block" ? "" : (p_service_description === null ? current.service_description : p_service_description.trim());
+        const nextNotes = p_operational_notes === null ? current.operational_notes : p_operational_notes.trim();
+        const nextReason = current.kind === "block" ? (p_block_reason === null ? current.block_reason : p_block_reason.trim()) : "";
+        if ((current.kind === "block" && !nextReason) || (current.kind === "reservation" && !nextDesc)) {
+          return send(response, 400, { code: "23514" });
+        }
+        const nextRevision = current.revision + 1;
+        resourceReservations.set(current.id, {
+          ...current, service_description: nextDesc, operational_notes: nextNotes, block_reason: nextReason,
+          revision: nextRevision, updated_at: stamp,
+        });
+        const eventId = randomUUID();
+        resourceReservationEvents.set(eventId, {
+          id: eventId, organization_id: p_org, reservation_id: current.id, action: "details_updated", actor_id: account.user.id,
+          previous_status: current.status, next_status: current.status,
+          previous_resource_id: null, next_resource_id: null,
+          previous_starts_at: null, previous_ends_at: null, next_starts_at: null, next_ends_at: null,
+          note, created_at: stamp,
+        });
+        return send(response, 200, { id: current.id, status: current.status, revision: nextRevision });
+      }
+      const transitions = {
+        confirm: current.kind === "reservation" && current.status === "pending_confirmation" ? ["confirmed", "confirmed"] : null,
+        no_show: current.kind === "reservation" ? ["no_show", "no_show"] : null,
+        complete: current.kind === "reservation" ? ["completed", "completed"] : null,
+        cancel: ["cancelled", "cancelled"],
+      };
+      const mapped = transitions[p_action];
+      if (!mapped) return send(response, 409, { code: "40001" });
+      const [nextStatus, eventAction] = mapped;
+      const nextRevision = current.revision + 1;
+      resourceReservations.set(current.id, { ...current, status: nextStatus, revision: nextRevision, updated_at: stamp });
+      const eventId = randomUUID();
+      resourceReservationEvents.set(eventId, {
+        id: eventId, organization_id: p_org, reservation_id: current.id, action: eventAction, actor_id: account.user.id,
+        previous_status: current.status, next_status: nextStatus,
+        previous_resource_id: null, next_resource_id: null,
+        previous_starts_at: null, previous_ends_at: null, next_starts_at: null, next_ends_at: null,
+        note, created_at: stamp,
+      });
+      return send(response, 200, { id: current.id, status: nextStatus, revision: nextRevision });
     }
     if (pathname==="/rest/v1/customer_assets" && method==="POST") {
       const asset = await read(request);
@@ -675,7 +1476,10 @@ const server = createServer(async (request, response) => {
         return send(response,409,{code:"23505"});
       }
       const id = randomUUID();
-      customerAssets.set(id,{...asset,id});
+      customerAssets.set(id, {
+        last_service_name: null, last_service_at: null, next_maintenance_on: null,
+        ...asset, id,
+      });
       return send(response,201,searchParams.get("select")==="id"?{id}:undefined);
     }
     if (pathname === "/rest/v1/rpc/record_ai_simulator_use" && method === "POST") {

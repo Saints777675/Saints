@@ -64,6 +64,7 @@ export async function StudioQuotes({organization,timeZone,id,options,writable}:{
         <dl className="quote-facts"><div><dt>Total</dt><dd className="quote-total">{formatDealAmount(quote.total_cents)}</dd></div>
           <div><dt>Válido até</dt><dd><time dateTime={quote.expires_on}>{displayDate(quote.expires_on)}</time></dd></div></dl>
         {writable&&quote.status==="draft"&&<Link href={detail+"&editar=1"} prefetch={false} className="button secondary">Editar rascunho</Link>}
+        {writable&&quote.status==="approved"&&<Link href={`/app/agenda?${new URLSearchParams({organization,novo:"1",quote:quote.id})}`} prefetch={false} className="button primary">Reservar box</Link>}
       </section><QuoteHistory quote={quote} timeZone={timeZone}/></div>
       {writable&&(quote.status==="draft"||quote.status==="sent")&&<StudioQuoteShare organization={organization} id={quote.id} version={quote.current_version}/>}
     </section>;

@@ -31,7 +31,7 @@ export const workspaceResourceLabels = {
     plural:"boxes",
     title:"Boxes disponíveis",
     description:"Organize as áreas de trabalho e a ordem em que aparecem na agenda.",
-    agendaNote:"As reservas por box fazem parte de uma próxima etapa do piloto.",
+    agendaNote:"Acompanhe reservas por box, bloqueios e confirmações diretamente na agenda do estúdio.",
   },
 } as const satisfies Record<string,WorkspaceResourceLabels>;
 

@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
 
 const directory = new URL("../migrations/",import.meta.url);
 
 test("catálogos mantêm duração, centavos, histórico e permissões isoladas por estúdio",async()=>{
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { btree_gist } });
   try {
     await db.exec(`
       create role anon; create role authenticated; create role service_role;

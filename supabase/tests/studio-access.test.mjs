@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
 
 const [ownerA, ownerB, receptionist, operator, generalOwner, generalMember] =
   Array.from({length:6}, (_, index) => `30000000-0000-4000-8000-00000000000${index+1}`);
@@ -9,7 +10,7 @@ const receptionEmail = "recepcao@saints.example";
 const directory = new URL("../migrations/",import.meta.url);
 
 test("estúdios: ativação e suporte auditados, convite restrito, isolamento e revogação", async () => {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { btree_gist } });
   try {
     await db.exec(`
       create role anon; create role authenticated; create role service_role;

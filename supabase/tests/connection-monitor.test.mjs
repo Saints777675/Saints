@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
 
 const alice = "10000000-0000-4000-8000-000000000001";
 const bob = "10000000-0000-4000-8000-000000000002";
@@ -9,7 +10,7 @@ const viewer = "10000000-0000-4000-8000-000000000003";
 const migrationDirectory = new URL("../migrations/", import.meta.url);
 
 async function setup(t) {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { btree_gist } });
   t.after(() => db.close());
   await db.exec(`
     create role anon;

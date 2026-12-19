@@ -10,4 +10,9 @@ export const vehicleInput = z.strictObject({
   notes:z.string().trim().max(1000,"Use até 1.000 caracteres nas observações."),
 });
 
-export type VehicleAsset = z.output<typeof vehicleInput> & {id:string};
+export type VehicleAsset = z.output<typeof vehicleInput> & {
+  id: string;
+  last_service_name?: string | null;
+  last_service_at?: string | null;
+  next_maintenance_on?: string | null;
+};

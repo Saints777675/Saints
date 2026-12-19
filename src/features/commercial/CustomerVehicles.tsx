@@ -2,7 +2,19 @@
 
 import { useState, type FormEvent } from "react";
 import { Button, Field } from "@/components/ui/controls";
+import { workspaceDate } from "@/features/crm/follow-ups";
+import { formatYmdPtBr } from "@/features/operations/studio-today-contract";
 import { vehicleInput, type VehicleAsset } from "./customer-assets";
+import "@/styles/studio-today.css";
+
+function formatLastService(name?: string | null, at?: string | null): string {
+  if (!name) return "—";
+  if (!at) return name;
+  const parsed = new Date(at);
+  if (Number.isNaN(parsed.getTime())) return name;
+  const dateLabel = formatYmdPtBr(workspaceDate("America/Sao_Paulo", parsed));
+  return dateLabel ? `${name} (${dateLabel})` : name;
+}
 
 type Props = {
   vehicles?:VehicleAsset[];
@@ -53,15 +65,23 @@ export function CustomerVehicles({vehicles,page,more,onPage,writable,onLink}:Pro
 
   return <section className="customer-vehicles" aria-labelledby="vehicles-heading">
     <h3 id="vehicles-heading">Veículos</h3>
-    {vehicles.length ? <ul className="commercial-rows">{vehicles.map(vehicle=><li key={vehicle.id}>
-      <strong>{vehicle.brand} {vehicle.model}</strong>
-      <span>{[vehicle.identifier,vehicle.color,vehicle.year].filter(Boolean).join(" · ")}</span>
-      {vehicle.notes && <p>{vehicle.notes}</p>}
-      <dl className="vehicle-service-dates">
-        <dt>Último serviço</dt><dd>—</dd>
-        <dt>Próxima manutenção</dt><dd>—</dd>
-      </dl>
-    </li>)}</ul> : <p>Nenhum veículo vinculado.</p>}
+    {vehicles.length ? <ul className="commercial-rows studio-vehicle-list">{vehicles.map(vehicle=>{
+      const lastService = formatLastService(vehicle.last_service_name, vehicle.last_service_at);
+      const nextMaintenance = vehicle.next_maintenance_on ? formatYmdPtBr(vehicle.next_maintenance_on) : "";
+      return <li key={vehicle.id}>
+        <article className="studio-vehicle-card">
+          <div className="studio-vehicle-top">
+            <strong>{vehicle.brand} {vehicle.model}</strong>
+            <span>{[vehicle.identifier,vehicle.color,vehicle.year].filter(Boolean).join(" · ")}</span>
+          </div>
+          {vehicle.notes && <p>{vehicle.notes}</p>}
+          <dl className="vehicle-service-dates studio-vehicle-dates">
+            <div><dt>Último serviço</dt><dd>{lastService}</dd></div>
+            <div><dt>Próxima manutenção</dt><dd className={nextMaintenance ? "vehicle-next-maintenance" : undefined}>{nextMaintenance || "—"}</dd></div>
+          </dl>
+        </article>
+      </li>;
+    })}</ul> : <p>Nenhum veículo vinculado.</p>}
     {(page>1||more) && <nav className="sa-actions" aria-label="Paginação de veículos">
       <Button variant="secondary" disabled={page===1} onClick={()=>onPage(page-1)}>Anterior</Button>
       <span>Página {page}</span>

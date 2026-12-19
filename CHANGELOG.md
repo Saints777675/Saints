@@ -1,5 +1,17 @@
 # Histórico de mudanças
 
+## 2026-12-19 · Operação do dia e lista de retorno manual 08
+
+- Torna **Hoje** (`/app`) a tela inicial pós-login dos estúdios de Estética Automotiva, exibindo indicadores do dia, veículos agrupados por box com descrição detalhada do serviço e linha de progresso com horários (`Chegada -> Em execução -> Pronto -> Entregue`), preservando o workspace padrão para contas sem segmento.
+- Bloqueia a entrega na interface, na API (`422`) e no banco (`P0422`) quando não há data de próxima manutenção nem justificativa explícita, sugere a data conforme o serviço, atualiza **Último serviço** e **Próxima manutenção** no veículo em **Clientes e veículos** e cria automaticamente a tarefa na **Lista de retorno manual**.
+- Adiciona a **Lista de retorno manual** em **Hoje** e ao lado de **Clientes e veículos**, com editor de mensagem para abertura manual do WhatsApp (`wa.me`, sem envio automático) e conclusão registrando se o contato gerou nova reserva (`generated_reservation`), protegida por RLS e isolamento por estúdio.
+
+## 2026-12-19 · Agenda por box de Estética Automotiva 07
+
+- Adiciona a rota `/app/agenda` com grade diária por box (`Dia`) e visão semanal completa (`Semana`, com filtro por box e alternância `Seg–Sáb` / `Seg–Dom`), preservando contexto da organização na URL.
+- Permite reservar box a partir de um orçamento aprovado (`Reservar box`), por clique em horário livre na grade ou pelo botão `+ Nova reserva`, além de registrar bloqueios operacionais com descrição detalhada do serviço no dia, suporte a serviços de vários dias (`Dia 1/2`, `Dia 2/2`) e painel lateral de detalhes com confirmação, remarcação, edição de descrição, registro de falta, cancelamento e histórico.
+- Protege a integridade de horários no servidor e no banco com `btree_gist` (exclusão parcial por box e intervalo), RLS por estúdio, auditoria por eventos e respostas `409` em reservas simultâneas.
+
 ## 2026-12-19 · Orçamentos de Estética Automotiva 06
 
 - Adapta propostas do workspace para orçamentos com cliente, veículo, itens, validade, filtros por status e histórico de decisão.

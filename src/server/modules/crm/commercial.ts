@@ -136,9 +136,17 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
   const list = groups ? groups.flatMap(group=>group.slice(0,pageSize)) : Array.isArray(items) ? [] : verified(items) ?? [];
   if (options.id && !list.length) throw new ApiError("not_found");
   const assetResult = studioContacts && options.id
-    ? await client.from("customer_assets").select("id,identifier,brand,model,color,year,notes")
-      .eq("organization_id",org).eq("contact_id",options.id).eq("kind","vehicle").order("identifier").order("id")
-      .range(offset,offset+pageSize)
+    ? await (async () => {
+        const full = await client.from("customer_assets")
+          .select("id,identifier,brand,model,color,year,notes,last_service_name,last_service_at,next_maintenance_on")
+          .eq("organization_id",org).eq("contact_id",options.id).eq("kind","vehicle").order("identifier").order("id")
+          .range(offset,offset+pageSize);
+        return ["42703","PGRST204"].includes(full.error?.code??"")
+          ? client.from("customer_assets").select("id,identifier,brand,model,color,year,notes")
+              .eq("organization_id",org).eq("contact_id",options.id).eq("kind","vehicle").order("identifier").order("id")
+              .range(offset,offset+pageSize)
+          : full;
+      })()
     : null;
   const assetRows = assetResult && !["42P01","PGRST205"].includes(assetResult.error?.code??"")
     ? verified(assetResult) ?? [] : undefined;

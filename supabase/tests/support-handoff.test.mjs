@@ -3,12 +3,13 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
 
 const [owner, member, teammate, viewer, outsider] = Array.from({ length: 5 }, randomUUID);
 const migrations = new URL("../migrations/", import.meta.url);
 
 async function setup(t) {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { btree_gist } });
   t.after(() => db.close());
   await db.exec(`
     create role anon;

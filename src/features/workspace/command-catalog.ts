@@ -15,7 +15,7 @@ export type WorkspaceSegment = "estetica_automotiva";
 export const segmentNavigation = {
   estetica_automotiva: [
     ["Hoje", "/app"],
-    ["Agenda", "/app#agenda"],
+    ["Agenda", "/app/agenda"],
     ["Orçamentos", "/app/sales/proposals?mode=quotes"],
     ["Clientes e veículos", "/app/sales/contacts"],
     ["Configurações", "/app/settings/workspace"],
