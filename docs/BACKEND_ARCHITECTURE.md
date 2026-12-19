@@ -1,5 +1,9 @@
 # Arquitetura do backend Saints V2.1
 
+## Métricas do piloto de Estética Automotiva
+
+O painel `/app/pilot` e o CSV `/api/v1/pilot-metrics` usam a RPC `read_pilot_metrics`. A camada Next.js e as RPCs validam o operador Saints. A rotina anterior e os eventos adicionais ficam em tabelas privadas com RLS e sem acesso direto de clientes. Os agregados usam o fuso civil do estúdio e as fontes operacionais existentes.
+
 ## Operação do dia e lista de retorno manual
 
 A operação diária do estúdio usa `organization_service_attendances` e `organization_maintenance_returns`, além das colunas `last_service_name`, `last_service_at` e `next_maintenance_on` adicionadas a `customer_assets` pela migration `20261219163000_studio_operations_returns.sql`. Cada atendimento vincula-se de forma única a uma reserva confirmada do mesmo estúdio por chave estrangeira composta, registra horários por etapa (`arrived_at`, `started_at`, `ready_at`, `delivered_at`) com restrições `CHECK` de coerência e exige `next_maintenance_on` ou `skip_maintenance_reason` preenchido ao registrar `delivered`.

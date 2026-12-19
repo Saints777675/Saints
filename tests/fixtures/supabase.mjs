@@ -41,6 +41,7 @@ const resourceReservations = new Map();
 const resourceReservationEvents = new Map();
 const serviceAttendances = new Map();
 const maintenanceReturns = new Map();
+const pilotBaselines = new Map();
 const activeSlotStatuses = new Set(["pending_confirmation", "confirmed", "blocked"]);
 function saoPauloTodayYmd() {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -857,6 +858,36 @@ const server = createServer(async (request, response) => {
     }
     if (pathname === "/rest/v1/rpc/is_saints_operator" && method === "POST") {
       return send(response,200,saintsOperators.has(account.user.id));
+    }
+    if (["/rest/v1/rpc/read_pilot_metrics","/rest/v1/rpc/save_pilot_baseline"].includes(pathname) && method==="POST") {
+      if (!saintsOperators.has(account.user.id)) return send(response,403,{code:"42501"});
+      const {p_org,p_days,p_routine,p_figures}=await read(request);
+      if(pathname.endsWith("save_pilot_baseline")) {
+        if(!studios.has(p_org)) return send(response,404,{code:"P0002"});
+        pilotBaselines.set(p_org,{routine:p_routine,figures:p_figures});
+        return send(response,200,null);
+      }
+      const now=Date.now();
+      const day=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(now);
+      const since=Date.parse(day+"T00:00:00-03:00")-(p_days-1)*86400000;
+      const inPeriod=stamp=>Date.parse(stamp)>=since&&Date.parse(stamp)<=now;
+      const rows=[...workspaces.values()].filter(space=>studios.has(space.organizationId)&&(!p_org||p_org===space.organizationId)).map(space=>{
+        const id=space.organizationId;
+        const quotes=[...savedDocuments.values()].filter(row=>row.organization_id===id&&row.quote_asset_id);
+        const reservations=[...resourceReservations.values()].filter(row=>row.organization_id===id&&row.kind==="reservation");
+        const elapsed=reservations.filter(row=>inPeriod(row.starts_at)&&!["cancelled","rescheduled"].includes(row.status));
+        const absences=elapsed.filter(row=>row.status==="no_show").length;
+        const decided=quotes.filter(row=>inPeriod(row.quote_decided_at));
+        const activity=reservations.filter(row=>inPeriod(row.created_at)&&row.created_by&&!saintsOperators.has(row.created_by));
+        return {id,name:space.name,...(pilotBaselines.get(id)??{routine:"",figures:""}),
+          sent:quotes.filter(row=>inPeriod(row.quote_sent_at)).length,responded:decided.length,
+          decision_minutes:decided.length?Math.round(decided.reduce((total,row)=>total+(Date.parse(row.quote_decided_at)-Date.parse(row.quote_sent_at))/60000,0)*100/decided.length)/100:null,
+          reservations:reservations.filter(row=>inPeriod(row.created_at)&&!row.rescheduled_from_id).length,
+          elapsed:elapsed.length,absences,absence_rate:elapsed.length?Math.round(absences*10000/elapsed.length)/100:null,
+          return_bookings:[...maintenanceReturns.values()].filter(row=>row.organization_id===id&&row.generated_reservation&&inPeriod(row.completed_at)).length,
+          active_days:new Set(activity.map(row=>row.created_at.slice(0,10))).size,active_users:new Set(activity.map(row=>row.created_by)).size};
+      });
+      return send(response,200,rows);
     }
     if (pathname === "/rest/v1/rpc/manage_studio_access" && method === "POST") {
       if (!saintsOperators.has(account.user.id)) return send(response,403,{code:"42501"});

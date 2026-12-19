@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-19 · Dados do piloto de Estética Automotiva 09
+
+- Adiciona painel de equipe, CSV e registro da rotina anterior por estúdio.
+- Calcula indicadores a partir de orçamentos, Agenda, operação e retornos. A taxa de faltas usa horários decorridos elegíveis.
+- Adiciona seed local com dois estúdios de demonstração e amplia a jornada autenticada do Playwright.
+
 ## 2026-12-19 · Operação do dia e lista de retorno manual 08
 
 - Torna **Hoje** (`/app`) a tela inicial pós-login dos estúdios de Estética Automotiva, exibindo indicadores do dia, veículos agrupados por box com descrição detalhada do serviço e linha de progresso com horários (`Chegada -> Em execução -> Pronto -> Entregue`), preservando o workspace padrão para contas sem segmento.

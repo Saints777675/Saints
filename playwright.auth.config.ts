@@ -1,7 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
-const provider = "http://127.0.0.1:3182";
-const site = "http://127.0.0.1:3183";
+const providerPort = process.env.SAINTS_FIXTURE_SUPABASE_PORT ?? "3182";
+const sitePort = process.env.SAINTS_FIXTURE_SITE_PORT ?? "3183";
+const provider = `http://127.0.0.1:${providerPort}`;
+const site = `http://127.0.0.1:${sitePort}`;
 export default defineConfig({
   testDir: "./tests/auth",
   testIgnore: ["**/gemini.spec.ts", "**/connection-monitor-ai.spec.ts", "**/ai-simulator.spec.ts", "**/support-handoff.spec.ts"],
@@ -11,7 +13,7 @@ export default defineConfig({
   use: { baseURL: site, channel: "chromium" },
   webServer: [
     { command: "node tests/fixtures/supabase.mjs", url: provider + "/auth/v1/health" },
-    { command: process.env.SAINTS_TEST_PRODUCTION === "1" ? "pnpm start --port 3183" : "pnpm dev --port 3183", url: site + "/login", timeout: 120_000, env: {
+    { command: process.env.SAINTS_TEST_PRODUCTION === "1" ? `pnpm start --port ${sitePort}` : `pnpm dev --port ${sitePort}`, url: site + "/login", timeout: 120_000, env: {
       SAINTS_AUTH_TEST: "1",
       SAINTS_CAPTURE_METRICS_SERVICE_KEY: "saints-capture-fixture-only",
       SAINTS_INTERNAL_DEMO: "0",

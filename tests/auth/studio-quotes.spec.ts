@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-const provider="http://127.0.0.1:3182";
+const provider=`http://127.0.0.1:${process.env.SAINTS_FIXTURE_SUPABASE_PORT??"3182"}`;
 const api="/api/v1/organizations";
 
 async function studio(page:Page,request:APIRequestContext,baseURL:string,email:string,name:string) {
@@ -19,7 +19,7 @@ async function studio(page:Page,request:APIRequestContext,baseURL:string,email:s
   return org;
 }
 
-test("orçamento do estúdio preserva a versão enviada e registra uma decisão pública",async({page,browser,request,baseURL},info)=>{
+for (const width of [390,1440]) test(`jornada do piloto com decisão pública e operação do box em ${width} px`,async({page,browser,request,baseURL},info)=>{
   test.setTimeout(120_000);
   const anonymous=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"});
   const other=await browser.newContext();
@@ -39,14 +39,19 @@ test("orçamento do estúdio preserva a versão enviada e registra uma decisão 
     const contact=(await post({action:"create_contact",contact:{name:"Ana Teste",email:"ana@saints.example",phone:"(27) 99999-1234",company:"",customer:true}})).id;
     const asset=(await post({action:"link_vehicle",contact,vehicle:{brand:"Fiat",model:"Uno",identifier:"ABC1D23",color:"Prata",year:2020,notes:"Nota privada"}})).id;
     const serviceResponse=await page.request.post(`${api}/${org}/settings/catalog`,{headers,
-      data:{action:"save_service",value:{name:"Vitrificação",duration_value:2,duration_unit:"days",base_price_cents:80000}},
+      data:{action:"save_service",value:{name:"Vitrificação",duration_value:2,duration_unit:"hours",base_price_cents:80000}},
     });
     expect(serviceResponse.ok()).toBe(true);
     const {data:{id:service}}=await serviceResponse.json();
+    const boxResponse=await page.request.post(`${api}/${org}/settings/catalog`,{headers,
+      data:{action:"save_box",value:{name:"Box Jornada",description:"Demonstração",display_order:1}}});
+    expect(boxResponse.ok()).toBe(true);
+    const {data:{id:box}}=await boxResponse.json();
 
     await page.goto(`/app?organization=${org}`);
     await page.getByRole("navigation",{name:"Workspace",exact:true}).getByRole("link",{name:"Orçamentos"}).click();
     await expect(page.getByRole("heading",{name:"Orçamentos",exact:true})).toBeVisible();
+    await page.setViewportSize({width,height:900});
     await page.getByRole("link",{name:"Novo orçamento"}).click();
     await page.getByLabel("Buscar cliente").fill("ABC-1D23");
     await page.getByRole("button",{name:"Buscar",exact:true}).click();
@@ -121,6 +126,42 @@ test("orçamento do estúdio preserva a versão enviada e registra uma decisão 
     await expect(history.getByText("Aprovado pelo cliente")).toBeVisible();
     await expect(history.locator("time")).toHaveCount(3);
 
+    await page.getByRole("link",{name:"Reservar box"}).click();
+    const dialog=page.getByRole("dialog",{name:"Nova reserva no box"});
+    await expect(dialog.locator("#res-asset")).toHaveValue(asset);
+    const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());
+    await dialog.locator("#res-box").selectOption(box);
+    await dialog.locator("#res-start-date").fill(today);
+    await dialog.locator("#res-start-time").fill("09:00");
+    await dialog.getByRole("button",{name:"Criar reserva"}).click();
+    await expect(dialog).toBeHidden();
+    const detailPanel=page.locator(".agenda-detail-panel");
+    await expect(detailPanel).toContainText("Fiat Uno");
+    await detailPanel.getByRole("button",{name:"Confirmar reserva no box"}).click();
+    const range=page.getByRole("group",{name:"Alternar visualização da agenda"});
+    const slot=page.getByRole("button",{name:/Fiat Uno · ABC1D23/}).filter({visible:true}).first();
+    await expect(slot).toBeVisible();
+    await range.getByRole("button",{name:"Semana",exact:true}).click();
+    if(new Date(today+"T12:00:00Z").getUTCDay()===0) {
+      await page.locator(".agenda-toolbar").getByRole("checkbox").check();
+    }
+    await expect(slot).toBeVisible();
+    const conflict={kind:"reservation",resource_id:box,starts_at:`${today}T09:00:00-03:00`,
+      ends_at:`${today}T11:00:00-03:00`,contact_id:contact,asset_id:asset,service_id:service,
+      service_description:"Conflito de demonstração",initial_status:"pending_confirmation"};
+    expect((await page.request.post(`${api}/${org}/agenda`,{headers,data:conflict})).status()).toBe(409);
+    expect((await secondOwner.request.post(`${api}/${org}/agenda`,{headers,data:conflict})).status()).toBe(404);
+    await page.goto(`/app?organization=${org}`);
+    const card=page.locator("article.today-box-card",{hasText:"Box Jornada"});
+    for(const name of ["Registrar chegada","Iniciar execução","Marcar pronto para entrega","Registrar entrega"]){
+      await card.getByRole("button",{name,exact:true}).click();
+    }
+    const delivery=page.locator("section.today-delivery-bar");
+    await delivery.locator('input[name="next_maintenance_on"]').fill(validity);
+    await delivery.getByRole("button",{name:"Concluir entrega e salvar retorno manual"}).click();
+    await expect(page.locator("#lista-retorno-manual")).toContainText("Ana Teste");
+    await page.goto(detail);
+
     await client.goto(secondLink);
     await expect(client.locator(".quote-total")).toContainText("740,67");
     const results=await Promise.all([decision(secondLink,{decision:"declined"}),decision(secondCopy,{decision:"approved"})]);
@@ -142,6 +183,24 @@ test("orçamento do estúdio preserva a versão enviada e registra uma decisão 
     const list=page.getByRole("region",{name:"Lista de orçamentos"});
     await expect(list.getByRole("link",{name:"Documento expirado"})).toBeVisible();
     await expect(list.getByRole("link")).toHaveCount(1);
+
+    expect((await anonymous.request.get("/api/v1/pilot-metrics")).status()).toBe(401);
+    await page.goto(`/app/pilot?days=7&org=${org}`);
+    const pilot=page.getByRole("region",{name:"Estúdio Aurora fictício"});
+    await expect(pilot.getByText("Reservas criadas",{exact:true})).toBeVisible();
+    await pilot.getByText("Rotina anterior ao piloto",{exact:true}).click();
+    await pilot.getByLabel("Rotina informada").fill("Agenda manual de demonstração");
+    await pilot.getByLabel("Números informados e período de referência").fill("10 por semana");
+    const saved=page.waitForResponse(response=>response.request().method()==="POST"&&response.url().includes("/app/pilot"));
+    await pilot.getByRole("button",{name:"Salvar rotina anterior"}).click();
+    expect((await saved).ok()).toBe(true);
+    await page.reload();
+    await pilot.getByText("Rotina anterior ao piloto",{exact:true}).click();
+    await expect(pilot.getByLabel("Rotina informada")).toHaveValue("Agenda manual de demonstração");
+    const csv=await page.request.get(`/api/v1/pilot-metrics?days=7&org=${org}`);
+    expect(csv.ok()).toBe(true);
+    expect((await csv.text()).split(/\r?\n/)).toHaveLength(2);
+    expect(await csv.text()).toContain('"Estúdio Aurora fictício","3","2"');
   } finally {
     await Promise.all([anonymous.close(),other.close()]);
   }

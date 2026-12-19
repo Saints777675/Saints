@@ -70,7 +70,7 @@ export async function Settings({ demo, view, organization }: { demo: boolean; vi
       </header>
       <StudioCatalogSettings key={active.id} organization={active.id} initial={catalog} resource={workspaceResourceLabels[active.segment]}/>
       <StudioTeam key={`${active.id}-team`} organization={active.id} initial={team}/>
-      {operator&&<SaintsStudioAccess/>}
+      {operator&&<><SaintsStudioAccess/><Link className="button secondary" href="/app/pilot">Dados do piloto</Link></>}
       <details className="sa-card studio-other-settings">
         <summary>Outras configurações da empresa</summary>
         {business}
@@ -81,7 +81,7 @@ export async function Settings({ demo, view, organization }: { demo: boolean; vi
       </footer>
     </div>;
   }
-  const studioControls = operator ? <SaintsStudioAccess/> : null;
+  const studioControls = operator ? <><SaintsStudioAccess/><Link className="button secondary" href="/app/pilot">Dados do piloto</Link></> : null;
   if (essentialBusiness) {
     return (
       <>
