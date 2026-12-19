@@ -1,5 +1,9 @@
 # Saints · MVP demonstrativo
 
+## Cadastros do estúdio
+
+Em **Configurações**, o Dono acompanha o segmento ativo e gerencia serviços, boxes e equipe. O catálogo aceita duração em horas ou dias, preço base em reais, ordem de exibição dos boxes e desativação com histórico. A Recepção consulta serviços ativos ao criar orçamentos e boxes ativos na **Agenda**. O agendamento por box está previsto nas próximas etapas do piloto.
+
 ## Clientes e veículos do estúdio
 
 O cenário local usa o CRM da Saints para cadastrar um cliente, vincular dois veículos e testar as três formas de busca. A validação do banco confirma a unicidade da placa por estúdio e o isolamento das relações. [Relatório da Etapa 04](stages/ESTETICA_04_REPORT.md)

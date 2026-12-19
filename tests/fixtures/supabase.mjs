@@ -27,6 +27,10 @@ const saintsOperators = new Set();
 const studios = new Set();
 const studioContacts = new Map();
 const customerAssets = new Map();
+const organizationCatalogs = {
+  organization_service_catalog:new Map(),
+  organization_schedulable_resources:new Map(),
+};
 const studioInvites = new Map();
 const studioAccessEvents = [];
 const commercialContexts = new Map();
@@ -527,6 +531,33 @@ const server = createServer(async (request, response) => {
     const canRead = org=>org && (org===commercialOrg || additionalSpaces.get(account.user.id)?.some(space=>space.organization_id===org));
     const canWriteStudio = org=>studios.has(org) && (org===commercialOrg || additionalSpaces.get(account.user.id)?.some(space=>space.organization_id===org && space.role==="member"));
     const canReadOrg=canRead(scopedOrg);
+    const catalog = organizationCatalogs[pathname.slice("/rest/v1/".length)];
+    if (pathname.startsWith("/rest/v1/") && catalog instanceof Map) {
+      if (method==="GET") {
+        const active = searchParams.get("active")==="eq.true";
+        const rows = canReadOrg && studios.has(scopedOrg) ? [...catalog.values()].filter(row=>
+          row.organization_id===scopedOrg && (row.active || (!active && scopedOrg===commercialOrg)),
+        ) : [];
+        const activeFirst = searchParams.get("order")?.startsWith("active.desc");
+        rows.sort((a,b)=>(activeFirst?Number(b.active)-Number(a.active):0)
+          || (a.display_order??0)-(b.display_order??0) || a.name.localeCompare(b.name));
+        return sendRows(response,method,searchParams,rows);
+      }
+      const input = await read(request);
+      const org = input.organization_id??scopedOrg;
+      if (!studios.has(org) || org!==commercialOrg) return send(response,403,{code:"42501"});
+      const id = method==="POST"?randomUUID():searchParams.get("id")?.slice(3);
+      const previous = catalog.get(id);
+      if (method==="PATCH" && (previous?.organization_id!==org || searchParams.get("revision")!==`eq.${previous.revision}`)) {
+        return send(response,200,[]);
+      }
+      if (input.name && [...catalog.values()].some(row=>
+        row.id!==id && row.organization_id===org && row.name.toLowerCase()===input.name.toLowerCase())) {
+        return send(response,409,{code:"23505"});
+      }
+      catalog.set(id,{active:true,revision:1,...previous,...input,id});
+      return method==="POST"?send(response,201,{id}):send(response,200,[{id}]);
+    }
     if (pathname==="/rest/v1/rpc/create_commercial_contact" && method==="POST") {
       const {org,person_name,address,telephone,as_customer} = await read(request);
       if (!canWriteStudio(org)) return send(response,403,{code:"42501"});

@@ -1,5 +1,11 @@
 # Arquitetura do backend Saints V2.1
 
+## Catálogo de serviços e recursos agendáveis
+
+`src/server/modules/organizations/catalog.ts` atende o workspace a partir da sessão Supabase e revalida o vínculo com a organização. `GET` e `POST` em `/api/v1/organizations/[organizationId]/settings/catalog` listam e alteram os cadastros para o Dono. A gravação valida origem, dados e revisão. A composição da Agenda e dos formulários comerciais usa a leitura operacional dos registros ativos.
+
+`20261218202500_organization_catalog.sql` adiciona `organization_service_catalog` e `organization_schedulable_resources`, com `organization_id`, unicidade de nome por organização e chave composta para vínculos futuros. O banco permite escrita ao Dono e restringe a leitura operacional ao próprio estúdio. Recepção vê apenas registros ativos. A desativação conserva a identidade do cadastro. Os documentos existentes continuam usando as versões do domínio comercial com valores em centavos. As reservas por recurso ficam para a etapa da Agenda.
+
 ## Clientes e ativos de Estética Automotiva
 
 O CRM mantém `commercial_contacts` como cadastro canônico. `customer_assets` representa ativos de clientes, com `vehicle` como primeiro tipo. A chave estrangeira composta por organização e contato garante que ambos pertençam ao mesmo workspace. A placa é o identificador normalizado do veículo e é única por organização e tipo.

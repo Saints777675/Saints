@@ -10,10 +10,12 @@ import { dealAmountInput, formatDealAmount, parseDealAmount } from "./deal-money
 import { essentialStage, essentialStages } from "./essential-stages";
 import { commercialCommand, commercialUrl, dealColumns, viewSettings, type CommercialCommand, type DealAmountTotals, type ViewSettings } from "./contracts";
 import { DealReviewInvite } from "@/features/reviews/DealReviewInvite";
+import { StudioServicePicker } from "@/features/workspace/StudioServicePicker";
+import type { StudioService } from "@/features/workspace/catalog-contract";
 
 type Pipeline = { id: string; name: string; configuration: Configuration; revision: number };
 type Choice = { id: string; name: string };
-type DealData = { rows: unknown[]; dealTotals?:DealAmountTotals|null; pipelines: Pipeline[]; contacts: Choice[]; members: { id: string; label: string }[]; views: { id: string; name: string; settings: unknown }[] };
+type DealData = { rows: unknown[]; dealTotals?:DealAmountTotals|null; pipelines: Pipeline[]; contacts: Choice[]; members: { id: string; label: string }[]; views: { id: string; name: string; settings: unknown }[]; services?:StudioService[] };
 type Dispatch = (payload: CommercialCommand) => Promise<unknown>;
 type Save = (payload: CommercialCommand, success: string) => Promise<boolean>;
 type Props = { essential:boolean; organization: string; data: DealData; record?: string; writable: boolean; dispatch: Dispatch; settings: ViewSettings; onSettings: (settings: ViewSettings) => void };
@@ -77,6 +79,8 @@ function Pipelines({ data, dispatch }: { data: DealData; dispatch: Dispatch }) {
 }
 
 function DealEditor({ organization, item, data, defaultFunnel, dispatch }: { organization: string; item?: DealRow; data: DealData; defaultFunnel?: string; dispatch: Dispatch }) {
+  const titleInput = useRef<HTMLInputElement>(null);
+  const amountInput = useRef<HTMLInputElement>(null);
   const [chosenFunnel, setFunnel] = useState<string>();
   const [saved, setSaved] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -116,7 +120,11 @@ function DealEditor({ organization, item, data, defaultFunnel, dispatch }: { org
   if (!data.pipelines.length) return <p>Crie um funil para registrar a primeira negociação.</p>;
   if (!contacts.length) return <p>Cadastre um <Link href={commercialUrl(organization, "contacts", { new: true })} prefetch={false}>contato</Link> para vincular à negociação.</p>;
   return <form className="sa-form" onSubmit={event => void save(event)}>
-    <Field name="title" label="Nome da negociação" help="" required maxLength={90} defaultValue={item?.title}/>
+    {!item&&data.services&&<StudioServicePicker services={data.services} label="Preencher negociação" onApply={service=>{
+      if (titleInput.current) titleInput.current.value=service.name;
+      if (amountInput.current) amountInput.current.value=dealAmountInput(service.base_price_cents);
+    }}/>}
+    <Field ref={titleInput} name="title" label="Nome da negociação" help="" required maxLength={90} defaultValue={item?.title}/>
     <label>Contato<select name="contact_id" required defaultValue={item?.contact_id ?? ""}><option value="" disabled>Selecione o contato</option>
       {contacts.map(contact => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
     </select></label>
@@ -126,7 +134,7 @@ function DealEditor({ organization, item, data, defaultFunnel, dispatch }: { org
     <label>Etapa<select key={funnel} name="stage" required defaultValue={item && stages.includes(item.stage) ? item.stage : stages[0] ?? ""}>
       <option value="" disabled>Selecione a etapa</option>{stages.map(stage => <option key={stage}>{stage}</option>)}
     </select></label>
-    <Field name="amount_cents" label="Valor estimado em reais" help="Ex.: 1490,00." inputMode="decimal" maxLength={13}
+    <Field ref={amountInput} name="amount_cents" label="Valor estimado em reais" help="Ex.: 1490,00." inputMode="decimal" maxLength={13}
       defaultValue={dealAmountInput(item?.amount_cents??null)}/>
     <label>Responsável<select name="owner_id" defaultValue={item?.owner_id ?? ""}><option value="">Sem responsável</option>
       {data.members.map(member => <option key={member.id} value={member.id}>{member.label}</option>)}

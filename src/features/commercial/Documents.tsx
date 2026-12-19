@@ -7,6 +7,9 @@ import { Button, Field } from "@/components/ui/controls";
 import { displayDate } from "@/features/crm/follow-ups";
 import { commercialUrl, type CommercialCommand, type DocumentSnapshot } from "./contracts";
 import { downloadCommercialPdf, resizeCommercialLogo, safeCommercialLogo } from "./document-pdf";
+import { StudioServicePicker } from "@/features/workspace/StudioServicePicker";
+import type { StudioService } from "@/features/workspace/catalog-contract";
+import { dealAmountInput } from "./deal-money";
 
 const documentKinds = {proposal:"Proposta comercial",quote:"Orçamento",report:"Relatório",contract:"Modelo de contrato",document:"Documento comercial"} as const;
 type Kind = keyof typeof documentKinds;
@@ -99,6 +102,7 @@ type DocumentData = {
   templates:TemplateOption[];
   deals?:DealOption[];
   offer?:Partial<DocumentSnapshot>|null;
+  services?:StudioService[];
 };
 
 type Props = {
@@ -118,6 +122,8 @@ function resultId(result:unknown):string|undefined {
 }
 
 function DocumentEditor({data,document,version,defaultDeal,defaultContact,dispatch,onSaved}:{data:DocumentData;document?:DocumentRow;version?:Version;defaultDeal?:string;defaultContact?:string;dispatch:Props["dispatch"];onSaved:(id?:string)=>void}) {
+  const itemsInput = useRef<HTMLTextAreaElement>(null);
+  const totalInput = useRef<HTMLInputElement>(null);
   const [kind,setKind] = useState<Kind>(document?.kind ?? "proposal");
   const initialDeal = (data.deals ?? []).find(item=>item.id===defaultDeal);
   const [deal,setDeal] = useState(defaultDeal ?? "");
@@ -173,6 +179,12 @@ function DocumentEditor({data,document,version,defaultDeal,defaultContact,dispat
         {deal ? <p>Contato vinculado · {recipient ?? "Nenhum contato nesta negociação"}</p> : <label>Contato<select value={contact} onChange={event=>setContact(event.target.value)}><option value="">Sem contato</option>{data.contacts.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}
       </>}
       {kind==="contract"&&<p>{legalNotice}</p>}
+      {!document&&data.services&&(kind==="quote"||kind==="proposal")&&<StudioServicePicker services={data.services}
+        label="Preencher itens e valor base" onApply={service=>{
+          if (itemsInput.current) itemsInput.current.value=service.name;
+          if (totalInput.current) totalInput.current.value=dealAmountInput(service.base_price_cents);
+          setPreview(undefined);setError("");
+        }}/>}
       <Field name="title" label="Título" help="" maxLength={120} required defaultValue={values?.title ?? (initialDeal ? `${documentKinds[kind]} · ${initialDeal.title}`.slice(0,120) : "")}/>
       <Field name="brand" label="Nome da empresa emissora" help="" maxLength={120} defaultValue={values?.brand}/>
       {!linkedContact&&<Field name="client_name" label="Nome do destinatário" help="Opcional. Use o contato do CRM para criar o vínculo." maxLength={120} defaultValue={values?.client_name}/>}
@@ -191,8 +203,8 @@ function DocumentEditor({data,document,version,defaultDeal,defaultContact,dispat
       }}/>
       {logo&&<Button variant="secondary" onClick={()=>{fileVersion.current++;setImageBusy(false);setLogo("");setPreview(undefined);}}>Remover logotipo</Button>}
       <label key={templateKey+"-scope"}>Escopo<textarea name="scope" defaultValue={usableTemplate?.scope??values?.scope} required={kind==="proposal"||kind==="quote"} maxLength={1500}/></label>
-      <label key={templateKey+"-items"}>Itens<textarea name="items" defaultValue={usableTemplate?.items??values?.items} required={kind==="proposal"||kind==="quote"} maxLength={1500}/></label>
-      <Field name="amount" label="Valor em reais" help="Ex.: 180,00." inputMode="decimal" maxLength={10} defaultValue={((values?.amount_cents??0)/100).toFixed(2).replace(".",",")}/>
+      <label key={templateKey+"-items"}>Itens<textarea ref={itemsInput} name="items" defaultValue={usableTemplate?.items??values?.items} required={kind==="proposal"||kind==="quote"} maxLength={1500}/></label>
+      <Field ref={totalInput} name="amount" label="Valor em reais" help="Ex.: 180,00." inputMode="decimal" maxLength={10} defaultValue={((values?.amount_cents??0)/100).toFixed(2).replace(".",",")}/>
       <Field name="discount" label="Desconto em reais" help="" inputMode="decimal" maxLength={10} defaultValue={((values?.discount_cents??0)/100).toFixed(2).replace(".",",")}/>
       <Field name="expires" label="Validade" help="" type="date" min="1900-01-01" max="9999-12-31" defaultValue={values?.expires_on ?? undefined} required={kind==="proposal"||kind==="quote"}/>
       <label key={templateKey+"-terms"}>Condições<textarea name="terms" defaultValue={usableTemplate?.terms??values?.terms} required={kind==="proposal"||kind==="quote"} maxLength={1000}/></label>

@@ -17,6 +17,10 @@ import { canOpenWorkspaceSettings } from "./command-catalog";
 import { isSaintsOperator, readStudioTeam } from "@/server/modules/organizations/studio-access";
 import { SaintsStudioAccess, StudioTeam } from "./StudioAccess";
 import { ApiError } from "@/server/core/api";
+import { readCatalogSettings } from "@/server/modules/organizations/catalog";
+import { StudioCatalogSettings } from "./StudioCatalogSettings";
+import { automotiveSegment, workspaceResourceLabels } from "@/config/segments";
+import { CheckCircle2 } from "lucide-react";
 
 const settingsTitles: Record<string, string> = {
   profile: "Perfil",
@@ -52,14 +56,32 @@ export async function Settings({ demo, view, organization }: { demo: boolean; vi
   const businessView = !view || view === "workspace";
   const essentialBusiness = businessView && (Boolean(active?.segment) || active?.plan !== "pro");
   const business = essentialBusiness || view === "workspace" ? <BusinessSettings workspace={active} /> : null;
-  const [team, operator] = await Promise.all([
+  const [team, operator, catalog] = await Promise.all([
     businessView && active?.segment ? readStudioTeam(active.id).catch(()=>null) : null,
     businessView ? isSaintsOperator() : false,
+    businessView && active?.segment ? readCatalogSettings(active.id).catch(()=>null) : null,
   ]);
-  const studioControls = <>
-    {active?.segment && businessView && <StudioTeam key={active.id} organization={active.id} initial={team}/>}
-    {operator && <SaintsStudioAccess/>}
-  </>;
+  if (active?.segment && businessView) {
+    return <div className="studio-settings">
+      <header className="studio-settings-heading">
+        <h1>Configurações</h1>
+        <p className="studio-segment"><CheckCircle2 size={16} aria-hidden="true"/><span>Segmento ativo</span>
+          <strong>{automotiveSegment.name}</strong></p>
+      </header>
+      <StudioCatalogSettings key={active.id} organization={active.id} initial={catalog} resource={workspaceResourceLabels[active.segment]}/>
+      <StudioTeam key={`${active.id}-team`} organization={active.id} initial={team}/>
+      {operator&&<SaintsStudioAccess/>}
+      <details className="sa-card studio-other-settings">
+        <summary>Outras configurações da empresa</summary>
+        {business}
+      </details>
+      <footer className="essential-business-footer">
+        <Link prefetch={false} href="/forgot-password">Alterar senha</Link>
+        <SignOutForm/>
+      </footer>
+    </div>;
+  }
+  const studioControls = operator ? <SaintsStudioAccess/> : null;
   if (essentialBusiness) {
     return (
       <>

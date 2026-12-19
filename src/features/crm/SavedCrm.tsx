@@ -14,6 +14,7 @@ import { modelWorkflow,openOffer } from "@/server/modules/crm/workflow";
 import { BudgetStart } from "./BudgetStart";
 import { internalDemoEnabled } from "@/config/environment";
 import { displayDate } from "./follow-ups";
+import { readActiveCatalog } from "@/server/modules/organizations/catalog";
 
 const unavailable = <p className="sa-card" role="status">O catálogo está temporariamente indisponível. Atualize a página em instantes.</p>;
 
@@ -34,15 +35,16 @@ export async function SavedCrm({organization,record,part,page,opportunity,start,
     if(!model) notFound();
     const selected=z.uuid().safeParse(opportunity).data;
     const board=!part || part==="pipeline";
-    const [opportunities,history,saved,creationRequest]=await Promise.all([
+    const [opportunities,history,saved,creationRequest,services]=await Promise.all([
       board||part==="contacts"?listOpportunities(context.id,record,selected).catch(()=>null):undefined,
       board?modelWorkflow(context.id,record,selected).catch(()=>null):undefined,
       board&&selected?openOffer({org:context.id,model:record,opportunity:selected}).catch(()=>undefined):undefined,
       board&&context.role!=="viewer"?workspaceExperience(context.id,new URLSearchParams()).then(()=>crypto.randomUUID()).catch(()=>undefined):undefined,
+      board&&context.segment&&context.role!=="viewer"?readActiveCatalog(context.id,"services").catch(()=>undefined):undefined,
     ]);
     const contacts=opportunities?.map(item=>item.contact);
     return <SavedModel organization={context} model={model} part={part} contacts={part==="contacts"?contacts:undefined}>
-      {opportunities===null?unavailable:board&&opportunities&&<OpportunityBoard organization={context.id} crm={record} stages={model.configuration.stages} items={opportunities.map(item=>({...item,request:crypto.randomUUID()}))} selected={selected} writable={context.role!=="viewer"} history={history??null} savedOffer={saved?.offer} timeZone={context.timeZone} start={start} creationRequest={creationRequest}/>}
+      {opportunities===null?unavailable:board&&opportunities&&<OpportunityBoard organization={context.id} crm={record} stages={model.configuration.stages} items={opportunities.map(item=>({...item,request:crypto.randomUUID()}))} selected={selected} writable={context.role!=="viewer"} history={history??null} savedOffer={saved?.offer} timeZone={context.timeZone} start={start} creationRequest={creationRequest} services={services}/>}
     </SavedModel>;
   }
   const current=crmPage.safeParse(page);

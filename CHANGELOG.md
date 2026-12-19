@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-18 · Cadastros de Estética Automotiva 05
+
+- Reorganiza Configurações do estúdio com o segmento ativo e as seções de serviços, boxes e equipe. O Dono pode cadastrar, editar, desativar e reativar serviços e boxes.
+- Exibe serviços ativos no fluxo de novos orçamentos e boxes ativos na Agenda. A desativação preserva o cadastro e os valores dos documentos já salvos.
+- Armazena preços base em centavos e protege leitura e edição com permissões por organização no servidor e no banco.
+
 ## 2026-12-18 · Clientes e veículos de Estética Automotiva 04
 
 - Reaproveita os contatos do CRM para cadastrar clientes e vincular vários veículos por pessoa. A busca do estúdio aceita nome, WhatsApp com ou sem máscara e placa com ou sem hífen.

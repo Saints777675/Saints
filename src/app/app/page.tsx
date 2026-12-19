@@ -9,6 +9,8 @@ import { essentialToday } from "@/features/workspace/essential-today";
 import { opportunityUrl,workspacePath } from "@/features/workspace/command-catalog";
 import { supportAlertCount } from "@/server/modules/support/service";
 import { FirstSteps } from "@/features/workspace/FirstSteps";
+import { readActiveCatalog } from "@/server/modules/organizations/catalog";
+import { workspaceResourceLabels } from "@/config/segments";
 export default async function Page({searchParams}:{searchParams:Promise<{organization?:string}>}){
   const {workspace}=await loadWorkspace();
   const {organization}=await searchParams;
@@ -18,11 +20,21 @@ export default async function Page({searchParams}:{searchParams:Promise<{organiz
   const essential=active.plan!=="pro";
   const writable=active.role!=="viewer";
   const budgets=workspacePath("/app/sales/opportunities?status=open",active.id);
-  const [agenda,today,alerts]=await Promise.all([
+  const [agenda,today,alerts,boxes]=await Promise.all([
     listFollowUps(active.id).catch(()=>null),
     essentialToday(active.id,active.timeZone).catch(()=>null),
     supportAlertCount(active.id).catch(()=>0),
+    active.segment?readActiveCatalog(active.id,"boxes").catch(()=>null):undefined,
   ]);
+  const resource = active.segment && workspaceResourceLabels[active.segment];
+  const studioBoxes = resource ? <section className="sa-card" aria-labelledby="agenda-boxes">
+    <h3 id="agenda-boxes">{resource.title}</h3>
+    {boxes===null?<p role="status">O catálogo de {resource.plural} está indisponível.</p>
+      : boxes?.length?<ul className="sa-list studio-box-list">{boxes.map(box=><li key={box.id}>
+        <strong>{box.name}</strong>{box.description&&<p>{box.description}</p>}
+      </li>)}</ul>:<p>Nenhum {resource.singular} ativo neste estúdio.</p>}
+    <p>{resource.agendaNote}</p>
+  </section>:null;
   const support={href:workspacePath("/app/support",active.id),alerts};
   const items=agenda?.items.map(item=>({...item,
     controls:item.writable?{org:item.organization_id,model:item.crm_id,revision:item.revision,request:crypto.randomUUID()}:undefined,
@@ -37,8 +49,9 @@ export default async function Page({searchParams}:{searchParams:Promise<{organiz
   </section>}>
     <FirstSteps organization={active.id} writable={writable} today={today}/>
     {agenda||today?.items ? <FollowUps items={[...items,...(today?.items??[])]} essential={essential}
-      budgetsHref={workspacePath("/app/crm",active.id)} partialError={!agenda||!today?.items}/> : <section id="agenda" className="sa-card" tabIndex={-1}>
+      budgetsHref={workspacePath("/app/crm",active.id)} partialError={!agenda||!today?.items}>{studioBoxes}</FollowUps> : <section id="agenda" className="sa-card" tabIndex={-1}>
       <h2>Agenda de retornos</h2><p role="status">A agenda está indisponível. Atualize a página para tentar novamente.</p>
+      {studioBoxes}
     </section>}
   </Overview>;
 }

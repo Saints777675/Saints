@@ -12,6 +12,7 @@ import { Deals } from "./Deals";
 import { Leads } from "./Leads";
 import { Documents } from "./Documents";
 import type { VehicleAsset } from "./customer-assets";
+import type { StudioService } from "@/features/workspace/catalog-contract";
 
 type Item = {id:string;name:string};
 type Negotiation = {id:string;title:string;crm_id:string;contact_id?:string|null;next_contact?:string|null;next_action?:string};
@@ -25,6 +26,7 @@ export type CommercialData = {
   views:(Item&{settings:ViewSettings})[]; weights:ScoreWeights; deals:Negotiation[]; entries:Activity[];
   relatedDeals:Negotiation[];relatedDocuments:Document[];relatedContacts:Contact[];offer?:Partial<import("./contracts").DocumentSnapshot>;today?:string;
   vehicles?:VehicleAsset[]; moreVehicles?:boolean;
+  services?:StudioService[];
 };
 type Props = {organization:string; essential:boolean; role:"owner"|"admin"|"member"|"viewer"; view:CommercialView; record?:string; deal?:string; contact?:string; offer?:boolean;openOnly?:boolean;studioContacts?:boolean};
 const activityLabels:Record<string,string>={lead_created:"Lead criado",lead_status:"Status alterado",lead_follow_up:"Retorno atualizado",deal_created:"Negociação criada",stage_changed:"Etapa alterada",deal_archived:"Negociação arquivada",deal_restored:"Negociação restaurada",customer_created:"Cliente cadastrado",contact_updated:"Contato atualizado",note:"Anotação",response:"Resposta registrada",proposal_approved:"Proposta aprovada",proposal_version:"Nova versão de documento",complete:"Retorno concluído",reschedule:"Retorno reagendado",won:"Negociação ganha",lost:"Negociação perdida",reopen:"Negociação reaberta"};

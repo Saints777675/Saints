@@ -8,6 +8,7 @@ import { ApiError, parse } from "@/server/core/api";
 import { minuteLimit } from "@/server/core/rate-limit";
 import { createCrm, updateCrm } from "./service";
 import { openOffer } from "./workflow";
+import { readActiveCatalog } from "@/server/modules/organizations/catalog";
 
 const pageSize = 25;
 const limitRead = minuteLimit(120);
@@ -85,7 +86,8 @@ function vehicleContacts(client:DataClient,org:string,options:Query,offset:numbe
 
 export async function commercialListing(org: string, raw: unknown, linked: {deal?:string;contact?:string;offer?:boolean} = {}) {
   const options = parse(commercialQuery,raw);
-  const {client,userId,segment} = await organizationAccess(org,"read",options.view==="contacts");
+  const catalogView = ["opportunities","proposals","documents"].includes(options.view) && !options.id;
+  const {client,userId,segment} = await organizationAccess(org,"read",options.view==="contacts"||catalogView);
   limitRead(userId);
   const offset = (options.page-1)*pageSize;
   const view = options.view;
@@ -99,6 +101,7 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     return ["42703","PGRST204"].includes(response.error?.code??"") ? selection.range(offset,offset+pageSize) : response;
   };
   const documents = view === "documents" || view === "proposals";
+  const services = segment && catalogView ? readActiveCatalog(org,"services").catch(()=>undefined) : undefined;
   const requestedDeal = documents ? parse(commercialQuery.shape.id,linked.deal)?.toLowerCase() : undefined;
   const requestedContact = documents ? parse(commercialQuery.shape.id,linked.contact)?.toLowerCase() : undefined;
   const timeZone = view==="follow-ups" ? verified(await client.from("organizations").select("time_zone").eq("id",org).single())?.time_zone : undefined;
@@ -196,7 +199,7 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     pipelines:pipelines ? verified(pipelines) ?? [] : [], members:members ? verified(members) ?? [] : [], contacts:contactOptions,
     companies:companyOptions, views:saved ? verified(saved) ?? [] : [], templates:templates ? verified(templates) ?? [] : [],
     weights:weights ? verified(weights) ?? defaultWeights : defaultWeights, deals:dealOptions, entries, relatedDeals, relatedDocuments, relatedContacts, offer,
-    today, vehicles:assetRows?.slice(0,pageSize), moreVehicles:Boolean(assetRows && assetRows.length>pageSize && options.page<500),
+    today, services:await services, vehicles:assetRows?.slice(0,pageSize), moreVehicles:Boolean(assetRows && assetRows.length>pageSize && options.page<500),
     dealTotals: amounts && !amounts.error && amounts.data!==null ? dealAmountTotals.parse(amounts.data) : null,
   };
 }
