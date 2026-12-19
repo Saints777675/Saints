@@ -52,7 +52,15 @@ async function requestProjects<T>(body?: object): Promise<T> {
   return (await response.json()).data;
 }
 
-export function GeminiChat({ accountId, offer, actions, contextual, transport }: { accountId: string; offer: ReactNode; actions: ReactNode; contextual: boolean; transport: "json" | "stream" | "poll" | "local" }) {
+export function GeminiChat({ accountId, offer, actions, operational, backHref = "/app", contextual, transport }: {
+  accountId: string;
+  offer: ReactNode;
+  actions: ReactNode;
+  operational?: ReactNode;
+  backHref?: string;
+  contextual: boolean;
+  transport: "json" | "stream" | "poll" | "local";
+}) {
   const localOnly = transport === "local";
   const storageKey = "saints-chat-session:" + accountId;
   const [messages, setMessages] = useState<Turn[]>([]);
@@ -413,7 +421,7 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
           <Signature chromeMark symbolOnly/>
           <h1>Saints IA</h1>
         </div>
-        <Link href="/app" className="saints-chat-back" prefetch={false}>Voltar ao espaço</Link>
+        <Link href={backHref} className="saints-chat-back" prefetch={false}>Voltar ao espaço</Link>
         <div className="saints-chat-history-actions">
           <Button variant="secondary" disabled={locked} className="saints-chat-new" onClick={start}><Plus size={17} aria-hidden="true"/> Novo chat</Button>
           <Button variant="secondary" className="saints-chat-history-toggle" aria-controls="saints-chat-history-content"
@@ -473,6 +481,7 @@ export function GeminiChat({ accountId, offer, actions, contextual, transport }:
         </div>
       </section>
       <section className="saints-chat-main" aria-labelledby="saints-chat-title">
+        {operational && <div className="saints-ai-ops-stage">{operational}</div>}
         <div className="saints-chat-stage">
         {contextual && <div className="saints-chat-contextual-offer">{offer}</div>}
         {!fresh && <div className="saints-chat-title">

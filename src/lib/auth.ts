@@ -3,12 +3,17 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { authConfiguration } from "@/config/environment";
+import { authConfiguration, openStudioAccessEnabled } from "@/config/environment";
+import { openStudioIdentity } from "@/server/open-studio/runtime";
 import { supabaseFetch } from "@/lib/supabase-fetch";
 import { sessionCookieOptions, sessionOnlyCookie } from "@/lib/session-cookies";
 
 export function authEnabled() {
   return Boolean(authConfiguration());
+}
+
+export function isOpenStudioMode() {
+  return openStudioAccessEnabled();
 }
 
 export async function setSessionPersistence(remember: boolean) {
@@ -39,10 +44,13 @@ export async function authClient() {
   });
 }
 export const loadIdentity = cache(async function loadIdentity(){
-  if (!authEnabled()) return null;
-  const client = await authClient();
-  const {data:{user},error} = await client.auth.getUser();
-  return error || !user ? null : {client,user};
+  if (authEnabled()) {
+    const client = await authClient();
+    const {data:{user},error} = await client.auth.getUser();
+    if (!error && user) return {client,user};
+  }
+  if (openStudioAccessEnabled()) return openStudioIdentity();
+  return null;
 });
 
 export const requireUser = cache(async function requireUser(){

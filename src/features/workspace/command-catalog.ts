@@ -18,6 +18,7 @@ export const segmentNavigation = {
     ["Agenda", "/app/agenda"],
     ["Orçamentos", "/app/sales/proposals?mode=quotes"],
     ["Clientes e veículos", "/app/sales/contacts"],
+    ["Saints IA", "/app/assistant"],
     ["Configurações", "/app/settings/workspace"],
   ],
 } as const satisfies Record<WorkspaceSegment, readonly (readonly [string, string])[]>;
@@ -26,13 +27,6 @@ export function canOpenWorkspaceSettings(workspace?: Pick<WorkspaceChoice, "segm
   return !workspace?.segment || workspace.role === "owner";
 }
 
-export const essentialNavigation = [
-  ["Hoje","/app"],
-  ["Funil","/app/sales/opportunities"],
-  ["Propostas","/app/sales/proposals"],
-  ["Saints IA","/app/assistant"],
-  ["Minha Empresa","/app/settings/workspace"],
-] as const;
 export type WorkspacePreferences = { favorites:CommandModule[]; recent:CommandModule[]; hidden:CommandModule[]; collapsed:boolean; muteCommercial:boolean; searchKind:SearchKind };
 export type PreferenceRecord = { revision:number; preferences:WorkspacePreferences };
 export type SearchItem = { kind:Exclude<SearchKind,"all">; resource_id:string; model_id:string|null; title:string };
@@ -42,8 +36,7 @@ export const defaultPreferences: WorkspacePreferences = {favorites:[],recent:[],
 
 export const commands = [
   ...commandModules.map(module => ({id:module,description:moduleTitle(module),category:"Navegação",href:moduleUrl(module),permission:"read"} as const)),
-  {id:"create-budget", description:"Criar orçamento", category:"Criação", href:"/app?novo=1", permission:"write"},
-  {id:"create-lead", description:"Criar lead", category:"Criação", href:"/app/sales/leads?novo=1", permission:"write"},
+  {id:"create-budget", description:"Criar orçamento", category:"Criação", href:"/app/sales/proposals?mode=quotes&novo=1", permission:"write"},
 ] as const;
 
 export function opportunityUrl(org:string, model:string, opportunity?:string, offer=false) {

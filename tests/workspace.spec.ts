@@ -19,8 +19,8 @@ test("preserva consentimento, políticas públicas e acesso privado",async({page
     expect((await request.get(route)).ok()).toBe(true);
   }
   await page.goto("/register");
+  await expect(page).toHaveURL(/\/register$/);
   await expect(page.getByLabel("Nome completo")).toBeVisible();
-  await expect(page.getByText("Tipo de conta e dados da empresa")).toHaveCount(0);
   await page.goto("/app/agenda");
   await expect(page).toHaveURL(/\/login$/);
   if(info.project.name==="Chrome") {

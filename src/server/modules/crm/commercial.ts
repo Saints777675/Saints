@@ -334,7 +334,7 @@ export async function executeCommercial(org:string,raw:unknown) {
       return {id:await rpc("save_studio_quote",{document:document??null,expected:expected??null,request,contact,asset,title,expires_on,lines})};
     }
     case "share_studio_quote": {
-      const origin = siteOrigin();
+      const origin = siteOrigin() ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://127.0.0.1:3000");
       if (!origin) throw new ApiError("unavailable");
       const issued = await rpc("issue_studio_quote_link",{document:command.document,expected:command.expected,require_phone:command.channel==="whatsapp"}) as {token:unknown;phone:string|null};
       return {url:`${origin}/o/${parse(quoteToken,issued.token)}`,phone:issued.phone};

@@ -5,6 +5,8 @@ import { authClient, authEnabled, requireUser, setSessionPersistence } from "@/l
 import { siteOrigin } from "@/config/site";
 import { leakedPasswordError } from "@/server/modules/account/password-breach";
 import { postLoginWorkspace } from "@/server/modules/organizations/experience";
+import { listOrganizations } from "@/server/modules/organizations/access";
+import { formatStudioLocationLine } from "@/features/reviews/google-maps-link";
 import { newPasswordLength, newPasswordRange } from "./password-policy";
 const email = z.email().max(254);
 const password = z.string().min(newPasswordLength.minLength).max(newPasswordLength.maxLength);
@@ -41,14 +43,27 @@ export async function submitAccount(mode:string,_state:string,form:FormData):Pro
     redirect("/app");
   }
   if(mode!=="register") return "Operação indisponível.";
+  const studioName = value("studio_name").trim();
+  const studioLocation = value("studio_location").trim();
+  const studioAddress = value("studio_address").trim();
+  const studioWhatsapp = value("studio_whatsapp").trim();
   if(!short.safeParse(value("name")).success || !form.has("terms")) return "Confira o nome e o aceite dos termos.";
+  if(!short.safeParse(studioName).success || studioLocation.length<2 || studioAddress.length<3 || studioWhatsapp.replace(/\D/g,"").length<10) {
+    return "Informe o nome da estética automotiva, a localização, o endereço completo e o WhatsApp do estúdio.";
+  }
   if(!site) return "O endereço de confirmação precisa ser configurado.";
   const warning=await leakedPasswordError(pass);
   if(warning)return warning;
   await setSessionPersistence(form.has("remember"));
   const client=await authClient();
   const {error,data}=await client.auth.signUp({email:address,password:pass,options:{emailRedirectTo:site+"/auth/confirm",data:{
-    full_name:value("name").trim(),terms_version:"minuta-1"
+    full_name:value("name").trim(),
+    company:studioName,
+    studio_name:studioName,
+    studio_location:studioLocation.slice(0,120),
+    studio_address:studioAddress.slice(0,200),
+    studio_whatsapp:studioWhatsapp.slice(0,40),
+    terms_version:"minuta-1",
   }}});
   if(error) return "Não foi possível concluir o cadastro. Confira os dados e tente mais tarde.";
   redirect(data.session?"/onboarding":"/verify-email");
@@ -62,15 +77,59 @@ export async function signOut(){
 }
 export async function saveWorkspace(_prior:string,form:FormData):Promise<string>{
   const {client,user}=await requireUser();
-  const schema=z.object({name:short,segment:z.string().max(80).optional(),objective:z.string().max(120).optional(),display_name:short});
+  const schema=z.object({
+    name:short,
+    segment:z.string().max(80).optional(),
+    objective:z.string().max(120).optional(),
+    display_name:short,
+    studio_location:z.string().trim().max(120).optional(),
+    studio_address:z.string().trim().max(200).optional(),
+    studio_whatsapp:z.string().trim().max(40).optional(),
+  });
   const values=Object.fromEntries(form);
   const result=schema.safeParse(values);
   if(!result.success) return "Confira o nome do perfil e do espaço.";
-  const updated=await client.from("personal_workspaces").update(result.data).eq("owner_id",user.id).select("owner_id").maybeSingle();
+  const {studio_location,studio_address,studio_whatsapp,...workspaceFields}=result.data;
+  const updated=await client.from("personal_workspaces").update(workspaceFields).eq("owner_id",user.id).select("owner_id").maybeSingle();
   if(updated.error) return "Não foi possível salvar o espaço. Verifique a configuração do banco.";
-  if(updated.data) redirect("/app");
-  const {error}=await client.from("personal_workspaces").insert(result.data);
-  if(error?.code==="23505") return "Este espaço já existe. Recarregue a página para editar.";
-  if(error) return "Não foi possível salvar o espaço. Verifique a configuração do banco.";
+  if(!updated.data){
+    const {error}=await client.from("personal_workspaces").insert(workspaceFields);
+    if(error?.code==="23505") return "Este espaço já existe. Recarregue a página para editar.";
+    if(error) return "Não foi possível salvar o espaço. Verifique a configuração do banco.";
+  }
+  const metaLocation = typeof user.user_metadata?.studio_location === "string" ? user.user_metadata.studio_location : "";
+  const metaAddress = typeof user.user_metadata?.studio_address === "string" ? user.user_metadata.studio_address : "";
+  const metaWhatsapp = typeof user.user_metadata?.studio_whatsapp === "string" ? user.user_metadata.studio_whatsapp : "";
+  const fullLocation = formatStudioLocationLine({
+    address: studio_address || metaAddress,
+    location: studio_location || metaLocation,
+  });
+  const whatsappNumber = (studio_whatsapp || metaWhatsapp).trim();
+  if (fullLocation || whatsappNumber) {
+    const memberships = await listOrganizations(true).catch(() => []);
+    const targetOrg = memberships.find(item => item.role === "owner")?.id ?? memberships[0]?.id;
+    if (targetOrg) {
+      const profilePayload = {
+        business_name: workspaceFields.name,
+        location: fullLocation,
+        whatsapp_number: whatsappNumber,
+      };
+      const existing = await client
+        .from("organization_business_profiles")
+        .update(profilePayload)
+        .eq("organization_id", targetOrg)
+        .select("organization_id")
+        .maybeSingle();
+      if (!existing.error && !existing.data) {
+        await client.from("organization_business_profiles").insert({
+          organization_id: targetOrg,
+          hours: "",
+          services: "",
+          payment: "",
+          ...profilePayload,
+        });
+      }
+    }
+  }
   redirect("/app");
 }

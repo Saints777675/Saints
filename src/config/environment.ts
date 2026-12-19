@@ -40,6 +40,11 @@ export function indexingAllowed(env: Environment = process.env) {
     && Boolean(parseSiteOrigin(env.SITE_URL)?.startsWith("https:"));
 }
 
+export function openStudioAccessEnabled(env: Environment = process.env) {
+  if (env.SAINTS_AUTH_TEST === "1" || env.SAINTS_REQUIRE_AUTH === "1") return false;
+  return env.SAINTS_OPEN_STUDIO === "1";
+}
+
 export function internalDemoEnabled(env: Environment = process.env) {
   const origin = parseSiteOrigin(env.SITE_URL);
   return env.SAINTS_INTERNAL_DEMO === "1" && env.SITE_ENVIRONMENT === "local" &&

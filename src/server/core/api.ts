@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { openStudioAccessEnabled } from "@/config/environment";
 import { siteOrigin } from "@/config/site";
 
 const errors = {
@@ -14,12 +15,16 @@ const errors = {
   slot_conflict: [409,"Este box já está ocupado nesse horário. Escolha outro box ou ajuste o horário."],
   invalid_stage_transition: [409,"Esta mudança de etapa não é permitida para o estado atual do atendimento."],
   quote_expired: [410,"A validade deste orçamento terminou."],
+  proposal_expired: [410,"Esta proposta de alteração da Saints IA expirou. Gere uma nova proposta antes de confirmar."],
+  proposal_already_decided: [409,"Esta proposta de alteração da Saints IA já foi decidida."],
   quote_missing_whatsapp: [422,"O cliente está sem um WhatsApp válido. Copie o link ou atualize o contato no CRM."],
   quote_not_approved: [422,"Somente orçamentos aprovados pelo cliente podem gerar reserva de box."],
   maintenance_date_required: [422,"Informe a data da próxima manutenção ou registre uma justificativa explícita para concluir a entrega."],
   too_large: [413,"A solicitação excede o tamanho permitido."],
   media_type: [415,"Envie os dados no formato JSON."],
   rate_limited: [429,"Aguarde um minuto antes de tentar novamente."],
+  media_quota_exceeded: [429,"A cota mensal de geração de mídia deste workspace foi atingida."],
+  media_provider_unconfigured: [503,"O provedor de geração de mídia não está configurado neste ambiente."],
   unavailable: [503,"Este serviço está temporariamente indisponível."],
 } as const;
 
@@ -37,7 +42,16 @@ export function parse<Output>(schema: z.ZodType<Output>, value: unknown): Output
 
 export function checkOrigin(request: Request) {
   const expected = siteOrigin();
-  if (!expected || request.headers.get("origin") !== expected) throw new ApiError("forbidden");
+  const origin = request.headers.get("origin");
+  if (expected) {
+    if (origin !== expected) throw new ApiError("forbidden");
+    return;
+  }
+  if (openStudioAccessEnabled() && origin) {
+    const requestOrigin = new URL(request.url).origin;
+    if (origin === requestOrigin) return;
+  }
+  throw new ApiError("forbidden");
 }
 
 export async function readJson(request: Request, limit = 12_288): Promise<unknown> {

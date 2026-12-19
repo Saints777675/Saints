@@ -2,7 +2,7 @@
 
 ## Posicionamento da Saints para Estética Automotiva
 
-O fundador aprovou concentrar a experiência pública e autenticada em Estética Automotiva. O menu **Soluções** aponta para a explicação do produto. Cadastros novos recebem o segmento automaticamente e organizações existentes conservam seus dados e vínculos. A equipe Saints mantém a ativação de espaços legados e as métricas do piloto. CRM e IA compartilhados permanecem disponíveis como base da operação e de futuras entregas.
+A página inicial pública mantém a apresentação original da Saints e os botões **Entrar** e **Criar conta**. O menu **Soluções** aponta para a página explicativa de Estética Automotiva. A área logada oferece somente o painel do estúdio. Cadastros novos recebem o segmento automaticamente e organizações existentes conservam seus dados e vínculos. A equipe Saints mantém a ativação de espaços legados e as métricas do piloto.
 
 | Decisão | Motivação e consequência |
 | --- | --- |

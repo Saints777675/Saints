@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Signature } from "@/components/layout/Signature";
+import { openStudioAccessEnabled } from "@/config/environment";
 import { navigation } from "@/config/landing";
 import { CookieControls } from "@/features/public/CookieControls";
 import { policyLinks } from "@/features/public/policies";
@@ -9,10 +10,11 @@ import { SiteHeader } from "./SiteHeader";
 import "@/styles/landing.css";
 
 export function MarketingFrame({children}: {children: ReactNode}) {
+  const openAccess = openStudioAccessEnabled();
   return <div id="inicio" className="landing">
     <AccessProvider>
       <a className="skip" href="#conteudo">Ir para o conteúdo</a>
-      <SiteHeader chromeMark/>
+      <SiteHeader chromeMark openAccess={openAccess}/>
       <main id="conteudo">{children}</main>
       <footer className="site-footer">
         <div className="wrap footer-columns">

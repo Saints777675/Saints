@@ -201,3 +201,86 @@
 .reviews-note {color:var(--secondary);font-size:13px;margin:0}
 .reviews-contact-controls {margin-top:12px;border-top:1px solid var(--border);padding-top:8px}
 .reviews-deal-box a {overflow-wrap:anywhere}
+
+
+/* Cadastro do estabelecimento e link do Google Maps */
+.sa-studio-fieldset {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px 18px;
+  margin: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--subtle);
+}
+.sa-studio-fieldset legend {
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+}
+.studio-maps-card {
+  display: grid;
+  gap: 14px;
+}
+.studio-maps-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.studio-maps-head h2 {
+  margin: 4px 0 4px;
+  font-size: 20px;
+}
+.studio-maps-subtitle,
+.studio-maps-address {
+  margin: 0;
+  font-size: 14px;
+  color: var(--secondary);
+}
+.studio-maps-address strong {
+  color: var(--primary);
+}
+.studio-maps-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.studio-maps-form {
+  max-width: none;
+  margin-block: 4px 0;
+}
+.studio-maps-output {
+  display: grid;
+  gap: 12px;
+}
+.studio-maps-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.studio-maps-link-input {
+  flex: 1 1 280px;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12.5px;
+}
+.studio-maps-share-box {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.studio-maps-share-box summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-size: 13.5px;
+  font-weight: 500;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.studio-maps-share-form {
+  margin-block: 10px 0;
+  max-width: 640px;
+}

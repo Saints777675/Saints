@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { forbidden,notFound } from "next/navigation";
 import { SignOutForm } from "@/features/account/SignOutForm";
+import { openStudioAccessEnabled } from "@/config/environment";
 import { automotiveSegment,workspaceResourceLabels } from "@/config/segments";
 import { ApiError } from "@/server/core/api";
 import { readCatalogSettings } from "@/server/modules/organizations/catalog";
@@ -29,9 +30,9 @@ export async function Settings({demo,view,organization}:{demo:boolean;view?:stri
     <StudioCatalogSettings key={active.id} organization={active.id} initial={catalog} resource={workspaceResourceLabels[active.segment]}/>
     <StudioTeam key={`${active.id}-team`} organization={active.id} initial={team}/>
     {operator&&<><SaintsStudioAccess/><Link className="button secondary" href="/app/pilot">Dados do piloto</Link></>}
-    <footer className="essential-business-footer">
+    {!openStudioAccessEnabled() && <footer className="essential-business-footer">
       <Link prefetch={false} href="/forgot-password">Alterar senha</Link>
       <SignOutForm/>
-    </footer>
+    </footer>}
   </div>;
 }

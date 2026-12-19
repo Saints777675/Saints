@@ -2,6 +2,8 @@ import Link from "next/link";
 import { currentWorkspace } from "@/server/modules/organizations/experience";
 import { ApiError } from "@/server/core/api";
 import { readStudioMaintenanceReturns } from "@/server/modules/operations/studio-today";
+import { readStudioEstablishmentProfile } from "@/server/modules/organizations/studio-profile";
+import { StudioGoogleMapsReviewCard } from "@/features/reviews/StudioGoogleMapsReviewCard";
 import { CommercialCrmBuilder } from "@/features/assistant/CommercialCrmBuilder";
 import { CommercialWorkspace } from "./CommercialWorkspace";
 import { commercialUrl, type CommercialView } from "./contracts";
@@ -29,9 +31,12 @@ export async function CommercialPage({organization,view="leads",record,deal,cont
     timeZone={active.timeZone} id={record} options={studioQuotes} writable={active.role==="owner"||active.role==="member"}/>;
   const essential=active.plan!=="pro";
   const studioContacts=active.segment==="estetica_automotiva" && view==="contacts";
-  const initialReturns=studioContacts
-    ? await readStudioMaintenanceReturns(active.id,{status:"all"}).catch(()=>null)
-    : undefined;
+  const [initialReturns, studioProfile] = studioContacts
+    ? await Promise.all([
+        readStudioMaintenanceReturns(active.id,{status:"all"}).catch(()=>null),
+        readStudioEstablishmentProfile(active.id).catch(()=>null),
+      ])
+    : [undefined, null];
   const [title,description]=studioContacts
     ? ["Clientes e veículos","Vincule vários veículos por cliente e acompanhe a lista manual de retornos de manutenção."]
     : active.segment && view==="opportunities" && !openOnly
@@ -50,6 +55,7 @@ export async function CommercialPage({organization,view="leads",record,deal,cont
       {Object.entries(commercialLabels).map(([key,[label]])=><Link key={key} className="button secondary" aria-current={view===key?"page":undefined} prefetch={false} href={commercialUrl(active.id,key as CommercialView)}>{label}</Link>)}
     </nav>}
     <CommercialWorkspace key={`${active.id}/${view}/${record??""}/${deal??""}/${contact??""}/${String(offer)}/${openOnly}`} organization={active.id} role={active.role} essential={essential} view={view} record={record} deal={deal} contact={contact} offer={offer} openOnly={openOnly} studioContacts={studioContacts} initialReturns={initialReturns}/>
+    {studioProfile && <StudioGoogleMapsReviewCard initialProfile={studioProfile}/>}
     {!essential&&view==="opportunities"&&!record&&active.role!=="viewer"&&<CommercialCrmBuilder organizationId={active.id}/>}
   </section>;
 }

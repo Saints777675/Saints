@@ -60,6 +60,17 @@ class AgendaSummary(Input):
     unscheduled: int = Field(ge=0, le=1000)
 
 
+WorkspaceModuleLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class WorkspaceContext(Input):
+    organization_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    segment: Literal["estetica_automotiva", "geral"] = "geral"
+    role_label: WorkspaceModuleLabel = "Membro"
+    screen: WorkspaceModuleLabel = "assistant"
+    available_modules: list[WorkspaceModuleLabel] = Field(default_factory=list, max_length=10)
+
+
 class ChatInput(Input):
     request_id: UUID
     conversation_id: UUID | None = None
@@ -69,6 +80,7 @@ class ChatInput(Input):
     message: Text
     acknowledge_privacy: Literal[True]
     agenda: AgendaSummary | None = None
+    workspace_context: WorkspaceContext | None = None
 
 
 class SimulatorInput(Input):

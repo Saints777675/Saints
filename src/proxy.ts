@@ -1,10 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { authConfiguration, parseSiteOrigin } from "@/config/environment";
+import { authConfiguration, openStudioAccessEnabled, parseSiteOrigin } from "@/config/environment";
 import { supabaseFetch } from "@/lib/supabase-fetch";
 import { sessionCookieOptions, sessionOnlyCookie } from "@/lib/session-cookies";
-const studioPages = new Set(["/app","/app/agenda","/app/pilot","/app/sales/proposals","/app/sales/contacts","/app/settings/workspace","/app/settings"]);
+const studioPages = new Set(["/app","/app/agenda","/app/assistant","/app/pilot","/app/sales/proposals","/app/sales/contacts","/app/settings/workspace","/app/settings"]);
 const formerMarketing = new Set(["platform","solutions","features","how-it-works","pricing","help","design-system","demo","p","r"]);
+const authRoutes = new Set(["login","register","onboarding","forgot-password","reset-password","verify-email"]);
 export async function proxy(request:NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const policy = `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'nonce-${nonce}'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; script-src-attr 'none'`;
@@ -17,6 +18,11 @@ export async function proxy(request:NextRequest) {
     return response;
   }
   const section = request.nextUrl.pathname.split("/")[1];
+  if (openStudioAccessEnabled() && authRoutes.has(section)) {
+    const response = NextResponse.redirect(new URL("/app", parseSiteOrigin(process.env.SITE_URL) ?? request.url));
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
   if (formerMarketing.has(section) || (section==="app"&&!studioPages.has(request.nextUrl.pathname))) {
     const response = NextResponse.redirect(new URL(section==="app"?"/app":"/",parseSiteOrigin(process.env.SITE_URL)??request.url));
     response.headers.set("Cache-Control", "private, no-store");

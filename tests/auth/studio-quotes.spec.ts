@@ -53,7 +53,7 @@ for (const width of [390,1440]) test(`jornada do piloto com decisão pública e 
 
     await page.goto(`/app?organization=${org}`);
     const menu=page.getByRole("navigation",{name:"Workspace",exact:true});
-    await expect(menu.getByRole("link")).toHaveText(["Hoje","Agenda","Orçamentos","Clientes e veículos","Configurações"]);
+    await expect(menu.getByRole("link")).toHaveText(["Hoje","Agenda","Orçamentos","Clientes e veículos","Saints IA","Configurações"]);
     await menu.getByRole("link",{name:"Orçamentos"}).click();
     await expect(page.getByRole("heading",{name:"Orçamentos",exact:true})).toBeVisible();
     await page.setViewportSize({width,height:900});

@@ -2,27 +2,74 @@ export const navigation = [
   ["Estética Automotiva", "/estetica-automotiva"],
 ] as const;
 
-import { planCatalog } from "./plans";
-export const plans=planCatalog.map(({name,price,description})=>[name,price,description] as const);
+export const budgetPromise =
+  "A plataforma da Saints para estúdios de estética automotiva: orçamentos pelo WhatsApp, aprovação no celular, agenda por box e operação diária em um só painel.";
 
-export const budgetPromise = "Organize seus pedidos de orçamento e saiba quem precisa de retorno hoje.";
-export const budgetExample = [
-  ["Pedido recebido", "Beatriz pediu a instalação de um ventilador."],
-  ["Retorno marcado", "O profissional registrou o pedido e marcou um retorno para amanhã."],
-  ["Proposta para revisar", "A Saints IA preparou um rascunho para o profissional revisar."],
+export const automotiveHomeSteps = [
+  [
+    "Abra o painel e configure o estúdio",
+    "Configure os serviços com duração e preço base, os boxes disponíveis e os dados do seu estúdio direto no painel.",
+  ],
+  [
+    "Cadastre clientes e veículos",
+    "Vincule vários carros por cliente com busca rápida por nome, WhatsApp ou placa.",
+  ],
+  [
+    "Envie o orçamento pelo WhatsApp",
+    "Compartilhe um link individual para o cliente aprovar ou recusar pelo celular sem precisar criar conta.",
+  ],
+  [
+    "Reserve o box na agenda",
+    "Organize o dia e a semana completa por box, inclusive em serviços de vários dias, sem choques de horário.",
+  ],
+  [
+    "Acompanhe no Hoje e programe o retorno",
+    "Avance o carro da chegada à entrega e registre a próxima manutenção na lista manual de retorno.",
+  ],
 ] as const;
-export const firstBudgetSteps = [
-  ["Crie sua conta", "Entre na Saints. Se receber um e-mail de confirmação, abra o link para continuar.", "/register"],
-  ["Dê um nome ao seu espaço", "É onde seus pedidos, clientes e propostas ficam guardados.", "/onboarding"],
-  ["Cadastre um pedido de orçamento", "Informe o serviço, o contato e quando pretende voltar a falar com a pessoa.", "/app/crm"],
-  ["Acompanhe o retorno", "Consulte a agenda para saber com quem falar e quando.", "/app"],
-  ["Prepare uma proposta", "Abra o pedido e use a Saints IA para montar um rascunho e revisar os detalhes.", "/app/assistant"],
+
+export const automotiveStudioHighlights = [
+  [
+    "Polimento técnico e correção de pintura",
+    "Monte orçamentos detalhados por etapa, defina a duração em horas ou dias e acompanhe o carro no box do início ao acabamento.",
+  ],
+  [
+    "Vitrificação cerâmica e proteção de pintura",
+    "Registre a validade do orçamento, a aprovação com data e hora pelo celular e programe a manutenção periódica no momento da entrega.",
+  ],
+  [
+    "Aplicação de PPF e serviços de vários dias",
+    "Reserve o box por dias consecutivos na visão Dia e Semana completa, bloqueando conflitos automaticamente em todo o período.",
+  ],
+  [
+    "Lavagem técnica e higienização interna",
+    "Agende serviços rápidos direto na grade por box, mantenha o histórico por placa e avise o cliente pelo WhatsApp quando estiver pronto.",
+  ],
+  [
+    "Recepção, pátio e Saints IA no dia a dia",
+    "A equipe acompanha chegada, execução, pronto e entrega na tela Hoje e conta com a Saints IA para conferir dados, preparar WhatsApp e agilizar ajustes com confirmação humana.",
+  ],
 ] as const;
 
 export const questions = [
-  ["Preciso de uma conta para usar a Saints?", "Sim. Entre na sua conta para acessar os pedidos e propostas guardados no seu espaço."],
-  ["Como começo a organizar meus orçamentos?", "Depois de entrar, escolha Novo orçamento. Informe o serviço, o contato e a data do próximo retorno."],
-  ["O que é CRM?", "É a área de Orçamentos da Saints, onde você acompanha clientes, pedidos e retornos."],
-  ["A Saints envia mensagens ou executa automações?", "Os fluxos de automação do workspace são simulações. A Saints ainda não envia mensagens a clientes."],
-  ["Posso contratar um plano?", "Os cinco planos apresentam hipóteses de oferta. A contratação e a cobrança ainda estão em preparação."],
+  [
+    "Preciso de uma conta para usar a Saints Estética Automotiva?",
+    "Por enquanto, o painel da Saints Estética Automotiva está com acesso livre. Clique em Abrir painel para usar Hoje, Agenda, Orçamentos, Clientes e veículos, Saints IA e Configurações diretamente.",
+  ],
+  [
+    "Meu cliente precisa criar conta para aprovar o orçamento?",
+    "Não. Você envia um link individual pelo WhatsApp do estúdio e o cliente aprova ou recusa direto pelo celular, com registro automático de data e hora.",
+  ],
+  [
+    "Como funciona a agenda por box?",
+    "A agenda organiza reservas nas visões Dia e Semana completa, vinculando box, veículo, serviço e descrição do que será feito no dia, com proteção contra horários sobrepostos — inclusive em serviços de vários dias e bloqueios.",
+  ],
+  [
+    "O dono e a recepção têm acessos diferentes?",
+    "Sim. O dono configura serviços, preços base, boxes e membros da equipe. A recepção usa o mesmo estúdio para operar Hoje, Agenda, Orçamentos, Clientes e veículos e a Saints IA sem alterar configurações restritas.",
+  ],
+  [
+    "A Saints envia mensagens sozinha para os clientes?",
+    "Não. Tanto nos orçamentos quanto na lista de retorno e na Saints IA, a plataforma prepara a mensagem editável e abre o WhatsApp para você revisar e enviar com controle total.",
+  ],
 ] as const;

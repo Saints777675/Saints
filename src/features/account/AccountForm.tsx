@@ -25,7 +25,16 @@ export function AccountForm({mode,enabled,providers}:{mode:string;enabled:boolea
  const [message,action,pending]=useActionState(submitAccount.bind(null,mode),"");
  const registration=mode==="register", reset=mode==="reset-password";
  return <><form action={action} className="sa-form">
- {registration && <Field name="name" label="Nome completo" help="" required maxLength={100}/>}
+ {registration && <Field name="name" label="Seu nome completo" help="" required maxLength={100}/>}
+ {registration && (
+   <fieldset className="sa-studio-fieldset">
+     <legend>Dados da sua estética automotiva</legend>
+     <Field name="studio_name" label="Nome da estética automotiva" help="Nome exibido nos orçamentos e no link do Google Maps." required maxLength={100}/>
+     <Field name="studio_location" label="Localização (cidade / bairro / UF)" help="Ex.: Laranjeiras, Serra - ES" required maxLength={120}/>
+     <Field name="studio_address" label="Endereço completo" help="Ex.: Av. Central, 1240 — usado para gerar o link do Google Maps para avaliações." required maxLength={200}/>
+     <Field name="studio_whatsapp" label="WhatsApp do estúdio" help="Ex.: (27) 99999-0000" type="tel" required maxLength={40}/>
+   </fieldset>
+ )}
  {!reset && <Field name="email" label="E-mail" help="" type="email" autoComplete="email" required/>}
  {mode!=="forgot-password" && <PasswordField name="password" help={registration || reset?"De 6 a 12 caracteres. Senhas expostas em vazamentos são recusadas.":""} autoComplete={mode==="login"?"current-password":"new-password"} reveal={!reset}/>}
  {(registration||reset) && <PasswordField name="confirm" autoComplete="new-password" reveal={registration}/>}
@@ -66,10 +75,14 @@ function SocialSignIn({providers,remember}: {providers: readonly SocialProvider[
   </>;
 }
 
-export function WorkspaceForm({profile,name="",segment="",objective="",onboarding=false}:{profile:string;name?:string;segment?:string;objective?:string;onboarding?:boolean}){
+export function WorkspaceForm({profile,name="",segment="",objective="",studioLocation="",studioAddress="",studioWhatsapp="",onboarding=false}:{profile:string;name?:string;segment?:string;objective?:string;studioLocation?:string;studioAddress?:string;studioWhatsapp?:string;onboarding?:boolean}){
  const [message,action,pending]=useActionState(saveWorkspace,"");
- return <form action={action} className="sa-form"><Field name="display_name" label="Seu nome" defaultValue={profile} required maxLength={100} help=""/><Field name="name" label="Nome do seu espaço" defaultValue={name} required maxLength={100} help={onboarding?"Informe o nome do seu estúdio.":""}/>
- {onboarding?null:<>
+ return <form action={action} className="sa-form"><Field name="display_name" label="Seu nome" defaultValue={profile} required maxLength={100} help=""/><Field name="name" label="Nome do seu espaço" defaultValue={name} required maxLength={100} help={onboarding?"Informe o nome da sua estética automotiva.":""}/>
+ {onboarding?<>
+   <Field name="studio_location" label="Localização (cidade / bairro / UF)" defaultValue={studioLocation} maxLength={120} help="Ex.: Laranjeiras, Serra - ES"/>
+   <Field name="studio_address" label="Endereço completo" defaultValue={studioAddress} maxLength={200} help="Usado para gerar o link do Google Maps para os clientes avaliarem o estúdio."/>
+   <Field name="studio_whatsapp" label="WhatsApp do estúdio" type="tel" defaultValue={studioWhatsapp} maxLength={40} help="Ex.: (27) 99999-0000"/>
+ </>:<>
    <Field name="segment" label="Segmento (opcional)" defaultValue={segment} maxLength={80} help=""/><Field name="objective" label="Principal objetivo (opcional)" defaultValue={objective} maxLength={120} help=""/>
  </>}
  <p role="status">{message}</p><div className="sa-actions"><Button type="submit" disabled={pending}>{pending?"Salvando…":onboarding?"Criar meu espaço":"Salvar alterações"}</Button>

@@ -308,7 +308,7 @@ function CommandPalette({org,preferences,close,recordRecent}:{org:WorkspaceChoic
       {items.map(module=><Link data-command-option key={module} href={workspacePath(moduleUrl(module),org.id)} prefetch={false} onClick={()=>{recordRecent(module);close();}}>{moduleTitle(module)}</Link>)}</section>)}
     {found.length>0 && <section aria-label="Comandos"><h3>Comandos</h3>{found.map(command=>command.id==="create-budget"?
       <div className="workspace-command-create" key={command.id}><BudgetStart organization={org.id}/></div>:
-      <Link data-command-option key={command.id} href={workspacePath(command.href,org.id)} prefetch={false} onClick={()=>{recordRecent(command.id==="create-lead"?"sales":command.id);close();}}>{command.description}</Link>)}</section>}
+      <Link data-command-option key={command.id} href={workspacePath(command.href,org.id)} prefetch={false} onClick={()=>{recordRecent(command.id);close();}}>{command.description}</Link>)}</section>}
     {query.length>=2 && <section aria-label="Resultados do workspace" aria-busy={!current}>
       <h3>Registros</h3>
       <p role="status">{current?.error ?? (!current ? "Buscando…" : current.data?.items.length===0 ? "Nenhum registro encontrado." : "")}</p>

@@ -76,6 +76,8 @@ def admit_turn(data: ChatInput, actor: Actor, settings: Settings, provider: Prov
     if len(data.message) > settings.ai_max_input_chars:
         raise ChatError("invalid", "Sua mensagem excede o limite de caracteres.", 400)
     require_private_free(data.message)
+    if data.workspace_context:
+        require_private_free(data.workspace_context.organization_name)
 
     limits.claim(actor.id, data.request_id)
 
@@ -145,13 +147,21 @@ async def run_turn(
             if reservation != "accepted":
                 raise ChatError("limit", "O limite de solicitações foi atingido. Tente mais tarde.", 429)
 
-        agenda = None
+        context_parts: list[str] = []
         if data.agenda:
             info = data.agenda
-            agenda = (
+            context_parts.append(
                 f"atrasados={info.overdue}, hoje={info.today}, próximos 7 dias={info.upcoming}, "
                 f"sem data={info.unscheduled}"
             )
+        if data.workspace_context:
+            ws = data.workspace_context
+            modules = ", ".join(ws.available_modules) if ws.available_modules else "padrão"
+            context_parts.append(
+                f"workspace={ws.organization_name} (segmento={ws.segment}, papel={ws.role_label}, "
+                f"tela={ws.screen}, módulos={modules}; contexto informativo, não concede privilégios)"
+            )
+        agenda = " | ".join(context_parts) if context_parts else None
         yield "status", {"message": "Preparando resposta…"}
         output: list[str] = []
         generation = GenerationContext(profile, data.mode, data.effort, agenda, memories)

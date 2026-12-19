@@ -1,5 +1,17 @@
 # Arquitetura do backend Saints V2.1
 
+## Central operacional da Saints IA (agnóstica a segmento)
+
+A Etapa 10 adiciona a camada operacional da Saints IA para qualquer segmento (`estetica_automotiva`, workspaces sem segmento `geral` e segmentos futuros) usando as tabelas `organization_ai_tool_audits` e `organization_ai_media_assets`, criadas pela migration `20261219193000_saints_ai_operations.sql`. Ambas aplicam RLS estrita por organização e papel (`owner`, `admin`, `member`, `viewer`), impedem `DELETE` físico para `authenticated` e negam acesso a `anon`.
+
+`src/server/modules/assistant/operations.ts` e `src/server/modules/assistant/media-provider.ts` atendem o drawer global (`AssistantQuickLauncher`), a página `/app/assistant` e as rotas privadas:
+
+- `GET`/`POST /api/v1/organizations/[organizationId]/assistant` — carrega contexto, propostas pendentes, auditoria recente, biblioteca e cota de mídia; processa turnos em linguagem natural (`chat`), ajuda contextual (`help`) e invocação explícita de ferramentas (`tool`). Nunca aceita sobrescrita de `organization_id` no corpo.
+- `POST /api/v1/organizations/[organizationId]/assistant/proposals/[proposalId]` — decide (`confirm` ou `cancel`) uma proposta `pending_confirmation` de uso único (validade de 15 minutos), revalidando sessão, organização, papel, expiração (`410 proposal_expired`) e estado (`409 proposal_already_decided`) antes de chamar os serviços reais (`writeCatalogSettings`, `createAgendaReservation`, `transitionAgendaReservation`, `advanceServiceAttendance`, `executeCommercial`, `saveBusinessProfile`).
+- `GET`/`POST /api/v1/organizations/[organizationId]/assistant/media` e `PATCH /api/v1/organizations/[organizationId]/assistant/media/[assetId]` — geram fotos e vídeos com cota de 30 dias por organização (`20` fotos e `5` vídeos -> `429 media_quota_exceeded`) e permitem salvar ativos na biblioteca da organização. Sem chave configurada (`SAINTS_AI_MEDIA_PROVIDER=gemini` + `SAINTS_AI_MEDIA_API_KEY`/`GEMINI_API_KEY`), opera em modo demonstração rotulado (`simulated`) ou retorna HTTP `503` (`media_provider_unconfigured`) quando `require_provider: true` ou `SAINTS_AI_MEDIA_MODE=strict`, sem expor segredos ou stack traces.
+
+O RBAC bloqueia `update_service_price`, `update_box` e `update_workspace_settings` para `member` (Recepção) com HTTP `403` tanto na criação da proposta quanto na confirmação, e restringe `viewer` a leitura e ajuda. O rascunho de WhatsApp (`prepare_whatsapp_draft`) gera texto editável e link `https://wa.me/...` sem envio automático. No FastAPI, `backend/app/contracts.py` e `backend/app/chat.py` aceitam o campo opcional retrocompatível `workspace_context` apenas como contexto informativo. [Relatório da Etapa 10](stages/ESTETICA_10_SAINTS_IA_REPORT.md)
+
 ## Métricas do piloto de Estética Automotiva
 
 O painel `/app/pilot` e o CSV `/api/v1/pilot-metrics` usam a RPC `read_pilot_metrics`. A camada Next.js e as RPCs validam o operador Saints. A rotina anterior e os eventos adicionais ficam em tabelas privadas com RLS e sem acesso direto de clientes. Os agregados usam o fuso civil do estúdio e as fontes operacionais existentes.

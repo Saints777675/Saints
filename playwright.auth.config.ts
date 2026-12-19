@@ -7,7 +7,7 @@ const site = `http://127.0.0.1:${sitePort}`;
 export default defineConfig({
   testDir: "./tests/auth",
   testMatch: ["**/agenda.spec.ts","**/customer-assets.spec.ts","**/organization-catalog.spec.ts",
-    "**/studio-access.spec.ts","**/studio-quotes.spec.ts","**/studio-today.spec.ts"],
+    "**/saints-ai-operations.spec.ts","**/studio-access.spec.ts","**/studio-quotes.spec.ts","**/studio-today.spec.ts"],
   outputDir: "test-results/auth",
   workers: 1,
   timeout: 60_000,

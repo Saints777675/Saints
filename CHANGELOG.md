@@ -1,5 +1,15 @@
 # Histórico de mudanças
 
+## 2026-12-19 · Reativação da Saints IA operacional em qualquer segmento 10
+
+- Reativa a **Saints IA** no menu lateral e em um botão global no cabeçalho (`AssistantQuickLauncher`) com drawer acessível em qualquer tela autenticada e acesso em tela cheia (`/app/assistant`) tanto para **Estética Automotiva** quanto para workspaces gerais sem segmento.
+- Adiciona a **Central operacional Saints IA** (`OperationalAssistantPanel`) com ajuda adaptada ao segmento, consulta a dados reais isolados por organização, confirmação humana obrigatória em 2 etapas (**Prévia Antes / Depois** com **Confirmar ação** e **Cancelar**) e registro de auditoria (`organization_ai_tool_audits`), mantendo `update_service_price`, `update_box` e `update_workspace_settings` restritos ao Dono (`403` para Recepção/equipe e somente leitura para `viewer`).
+- Adiciona rascunho editável de WhatsApp com telefone verificado e link manual `wa.me` reativo (sem envio automático) e geração de fotos e vídeos com biblioteca de ativos por organização (`organization_ai_media_assets`), cota de 30 dias (`20` fotos / `5` vídeos), identificação explícita de modo simulado quando sem provedor configurado e resposta limpa `503 media_provider_unconfigured` em modo estrito.
+
+## 2026-12-19 · Restauração da página inicial
+
+- Restaura a apresentação original da Saints com os botões Entrar e Criar conta. A página explicativa segue em Soluções → Estética Automotiva, e a área logada oferece o painel automotivo.
+
 ## 2026-12-19 · Saints para Estética Automotiva
 
 - Concentra o site, o cadastro e o painel em Estética Automotiva. Soluções abre a página sobre orçamentos, agenda por box, atendimento e manutenção.

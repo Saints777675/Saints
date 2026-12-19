@@ -59,7 +59,7 @@ test("estúdio usa workspace Saints, restringe configurações e revoga o acesso
     await page.getByRole("button",{name:"Entrar",exact:true}).click();
     await expect(page).toHaveURL(new RegExp("/app\\?organization="+a+"$"));
     const desktopNav = page.getByRole("navigation",{name:"Workspace",exact:true});
-    await expect(desktopNav.getByRole("link")).toHaveText(["Hoje","Agenda","Orçamentos","Clientes e veículos","Configurações"]);
+    await expect(desktopNav.getByRole("link")).toHaveText(["Hoje","Agenda","Orçamentos","Clientes e veículos","Saints IA","Configurações"]);
     await desktopNav.getByRole("link",{name:"Configurações"}).click();
     const team = page.getByRole("region",{name:"Equipe e permissões"});
     await expect(team).toBeVisible();
@@ -81,7 +81,7 @@ test("estúdio usa workspace Saints, restringe configurações e revoga o acesso
     await expect(desk).toHaveURL(new RegExp("/app\\?organization="+a+"$"));
     await expect(desk.getByRole("banner")).toContainText("Estúdio A");
     const nav = desk.getByRole("navigation",{name:"Workspace",exact:true});
-    await expect(nav.getByRole("link")).toHaveText(["Hoje","Agenda","Orçamentos","Clientes e veículos"]);
+    await expect(nav.getByRole("link")).toHaveText(["Hoje","Agenda","Orçamentos","Clientes e veículos","Saints IA"]);
     await desk.getByRole("button",{name:"Sair da conta",exact:true}).click();
     await expect(desk).toHaveURL(/\/login$/);
     await desk.getByLabel("E-mail").fill(receptionEmail);

@@ -42,6 +42,8 @@ const resourceReservationEvents = new Map();
 const serviceAttendances = new Map();
 const maintenanceReturns = new Map();
 const pilotBaselines = new Map();
+const aiToolAudits = new Map();
+const aiMediaAssets = new Map();
 const activeSlotStatuses = new Set(["pending_confirmation", "confirmed", "blocked"]);
 function saoPauloTodayYmd() {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -127,6 +129,17 @@ function send(response, status, payload) {
   response.end(payload === undefined ? undefined : JSON.stringify(payload));
 }
 
+function sendPostgrest(request, response, status, rows) {
+  const wantsObject = request.headers.accept?.includes("application/vnd.pgrst.object+json");
+  if (wantsObject) {
+    if (!rows.length) {
+      return send(response, 406, { code: "PGRST116", details: "The result contains 0 rows", message: "JSON object requested, multiple (or no) rows returned" });
+    }
+    return send(response, status, rows[0]);
+  }
+  return send(response, status, rows);
+}
+
 function sendRows(response,method,params,rows) {
   const offset=Number(params.get("offset")??0);
   const limit=Number(params.get("limit")??rows.length);
@@ -163,6 +176,219 @@ const server = createServer(async (request, response) => {
     if (!quote?.quote_details) return send(response,404);
     quote.quote_expires_at=new Date(Date.now()-1000).toISOString();
     return send(response,204);
+  }
+  if (pathname === "/test/expire-ai-proposal" && method === "POST") {
+    const { id } = await read(request);
+    const proposal = aiToolAudits.get(id);
+    if (!proposal) return send(response, 404);
+    proposal.expires_at = new Date(Date.now() - 1000).toISOString();
+    return send(response, 204);
+  }
+  if (pathname === "/test/seed-ai-ops" && method === "POST") {
+    const {
+      ownerEmail,
+      receptionEmail,
+      viewerEmail,
+      secondStudioEmail,
+      generalEmail,
+      date = saoPauloTodayYmd(),
+    } = await read(request);
+    const nowIso = new Date().toISOString();
+    const result = {};
+
+    if (ownerEmail) {
+      const ownerId = accounts.get(ownerEmail)?.user.id;
+      const space = workspaces.get(ownerId);
+      const org = space?.organizationId;
+      if (!org) return send(response, 404);
+      studios.add(org);
+
+      const addSpaceMember = (memberEmail, role) => {
+        if (!memberEmail) return null;
+        const memberId = accounts.get(memberEmail)?.user.id;
+        if (!memberId) return null;
+        const current = additionalSpaces.get(memberId) ?? [];
+        if (!current.some(item => item.organization_id === org)) {
+          additionalSpaces.set(memberId, [
+            ...current,
+            { organization_id: org, role, organizations: { name: space.name, plan: "pro" } },
+          ]);
+        }
+        return memberId;
+      };
+      addSpaceMember(receptionEmail, "member");
+      addSpaceMember(viewerEmail, "viewer");
+
+      const servicesMap = organizationCatalogs.organization_service_catalog;
+      const boxesMap = organizationCatalogs.organization_schedulable_resources;
+      const makeBox = (name, description, display_order) => {
+        const id = randomUUID();
+        boxesMap.set(id, { id, organization_id: org, name, description, display_order, active: true, revision: 1 });
+        return id;
+      };
+      const makeService = (name, duration_value, duration_unit, base_price_cents) => {
+        const id = randomUUID();
+        servicesMap.set(id, { id, organization_id: org, name, duration_value, duration_unit, base_price_cents, active: true, revision: 1 });
+        return id;
+      };
+
+      const box1 = makeBox("Box 1", "Preparação e polimento técnico", 1);
+      const box2 = makeBox("Box 2", "Lavagem técnica e acabamento", 2);
+      const box3 = makeBox("Box 3", "Vitrificação e cura controlada", 3);
+
+      const lavagem = makeService("Lavagem técnica", 2, "hours", 35000);
+      const polimento = makeService("Polimento técnico", 6, "hours", 145000);
+      const vitrificacao = makeService("Vitrificação cerâmica 9H", 2, "days", 320000);
+
+      const marina = randomUUID();
+      const rafael = randomUUID();
+      studioContacts.set(marina, {
+        id: marina, organization_id: org, name: "Marina Costa", email: "marina@example.org",
+        phone: "27999991111", customer_at: nowIso, archived_at: null, notes: "", company_id: null, favorite: false,
+      });
+      studioContacts.set(rafael, {
+        id: rafael, organization_id: org, name: "Rafael Mendes", email: "rafael@example.org",
+        phone: "27999992222", customer_at: nowIso, archived_at: null, notes: "", company_id: null, favorite: false,
+      });
+
+      const porsche = randomUUID();
+      const bmw = randomUUID();
+      customerAssets.set(porsche, {
+        id: porsche, organization_id: org, contact_id: marina, kind: "vehicle",
+        brand: "Porsche", model: "911 Carrera", color: "Cinza", year: 2023, notes: "", identifier: "ABC1D23",
+        last_service_name: "Vitrificação cerâmica 9H", last_service_at: nowIso, next_maintenance_on: addDaysYmd(date, 7),
+      });
+      customerAssets.set(bmw, {
+        id: bmw, organization_id: org, contact_id: rafael, kind: "vehicle",
+        brand: "BMW", model: "M3 Competition", color: "Preto", year: 2024, notes: "", identifier: "DEF4G56",
+        last_service_name: null, last_service_at: null, next_maintenance_on: null,
+      });
+
+      const expiresOn = "2027-01-31";
+      const expiresAt = new Date(Date.parse(expiresOn) + 86_400_000).toISOString();
+      const approvedQuote = randomUUID();
+      savedDocuments.set(approvedQuote, {
+        id: approvedQuote, organization_id: org, kind: "quote", title: "Vitrificação 9H Porsche 911",
+        contact_id: marina, created_at: nowIso, current_version: 1, version: 1, approved_version: 1,
+        quote_asset_id: porsche, quote_expires_at: expiresAt, quote_sent_at: nowIso,
+        quote_decision: "approved", quote_decided_at: nowIso,
+        quote_details: {
+          studio: space.name,
+          vehicle: { brand: "Porsche", model: "911 Carrera", plate: "ABC1D23" },
+          lines: [{ service: vitrificacao, name: "Vitrificação cerâmica 9H", description: "Proteção cerâmica completa.", quantity: 1, unit_cents: 320000 }],
+        },
+        snapshot: { title: "Vitrificação 9H Porsche 911", client_name: "Marina Costa", amount_cents: 320000, expires_on: expiresOn },
+      });
+
+      const sentQuote = randomUUID();
+      savedDocuments.set(sentQuote, {
+        id: sentQuote, organization_id: org, kind: "quote", title: "Polimento técnico BMW M3",
+        contact_id: rafael, created_at: nowIso, current_version: 1, version: 1, approved_version: null,
+        quote_asset_id: bmw, quote_expires_at: expiresAt, quote_sent_at: nowIso,
+        quote_decision: null, quote_decided_at: null,
+        quote_details: {
+          studio: space.name,
+          vehicle: { brand: "BMW", model: "M3 Competition", plate: "DEF4G56" },
+          lines: [{ service: polimento, name: "Polimento técnico", description: "Correção de verniz em 2 etapas.", quantity: 1, unit_cents: 145000 }],
+        },
+        snapshot: { title: "Polimento técnico BMW M3", client_name: "Rafael Mendes", amount_cents: 145000, expires_on: expiresOn },
+      });
+
+      const resId = randomUUID();
+      resourceReservations.set(resId, {
+        id: resId, organization_id: org, resource_id: box1, kind: "reservation", status: "confirmed",
+        starts_at: `${date}T09:00:00-03:00`, ends_at: `${date}T15:00:00-03:00`,
+        contact_id: marina, asset_id: porsche, service_id: polimento, quote_document_id: approvedQuote,
+        service_description: "Polimento técnico completo", operational_notes: "", block_reason: "",
+        rescheduled_from_id: null, revision: 1, created_by: ownerId, created_at: nowIso, updated_at: nowIso,
+      });
+
+      const returnId = randomUUID();
+      maintenanceReturns.set(returnId, {
+        id: returnId, organization_id: org, attendance_id: randomUUID(), contact_id: marina,
+        asset_id: porsche, service_id: vitrificacao, service_name: "Vitrificação cerâmica 9H",
+        due_on: addDaysYmd(date, 5), status: "pending", contacted_at: null, completed_at: null,
+        generated_reservation: false, generated_reservation_id: null, notes: "Revisão de 90 dias",
+        revision: 1, created_at: nowIso, updated_at: nowIso,
+      });
+
+      businessProfiles.set(org, {
+        organization_id: org, business_name: space.name, hours: "Seg a Sáb · 08h às 18h",
+        services: "Lavagem técnica, Polimento técnico, Vitrificação cerâmica 9H",
+        payment: "Pix, cartão em até 6x", pix_key: "", location: "Av. Central, 100",
+        scheduling: "Agendamento com hora marcada", whatsapp_number: "+5527999990001",
+        whatsapp_message: "Olá! Quero agendar no estúdio.", capture_revision: 1,
+        google_review_url: "", google_reviews_enabled: false, google_reviews_min_interval_days: 30, google_reviews_auto_on_won: false,
+      });
+
+      result.studioA = {
+        org, boxes: { box1, box2, box3 }, services: { lavagem, polimento, vitrificacao },
+        contacts: { marina, rafael }, assets: { porsche, bmw },
+        quotes: { approved: approvedQuote, sent: sentQuote },
+        reservationId: resId, returnId,
+      };
+    }
+
+    if (secondStudioEmail) {
+      const ownerBId = accounts.get(secondStudioEmail)?.user.id;
+      const spaceB = workspaces.get(ownerBId);
+      const orgB = spaceB?.organizationId;
+      if (!orgB) return send(response, 404);
+      studios.add(orgB);
+      const boxB = randomUUID();
+      const serviceB = randomUUID();
+      const contactB = randomUUID();
+      organizationCatalogs.organization_schedulable_resources.set(boxB, {
+        id: boxB, organization_id: orgB, name: "Box Privado B", description: "Somente Estúdio B", display_order: 1, active: true, revision: 1,
+      });
+      organizationCatalogs.organization_service_catalog.set(serviceB, {
+        id: serviceB, organization_id: orgB, name: "Serviço Exclusivo B", duration_value: 3, duration_unit: "hours", base_price_cents: 99000, active: true, revision: 1,
+      });
+      studioContacts.set(contactB, {
+        id: contactB, organization_id: orgB, name: "Segredo Estúdio B", email: "segredo-b@example.org",
+        phone: "27988887777", customer_at: nowIso, archived_at: null, notes: "", company_id: null, favorite: false,
+      });
+      result.studioB = { org: orgB, boxB, serviceB, contactB };
+    }
+
+    if (generalEmail) {
+      const generalId = accounts.get(generalEmail)?.user.id;
+      const spaceG = workspaces.get(generalId);
+      const orgG = spaceG?.organizationId;
+      if (!orgG) return send(response, 404);
+      studios.delete(orgG);
+      kanbanOrganizations.add(orgG);
+      const pipeline = randomUUID();
+      const configuration = {
+        name: "Comercial Geral", segment: "Consultoria", goal: "Fechar contratos", fields: ["Canal"],
+        stages: ["Novo", "Proposta", "Negociação", "Fechado"], entities: ["Leads"], views: ["Kanban"], tasks: [], metrics: [],
+      };
+      configurations.set(pipeline, { id: pipeline, organization_id: orgG, configuration, revision: 1, name: configuration.name });
+      const contactG = randomUUID();
+      studioContacts.set(contactG, {
+        id: contactG, organization_id: orgG, name: "Ana Martins", email: "ana@example.org",
+        phone: "11988884444", customer_at: nowIso, archived_at: null, notes: "", company_id: null, favorite: false,
+      });
+      const dealG = randomUUID();
+      opportunities.set(dealG, {
+        id: dealG, organization_id: orgG, crm_id: pipeline, revision: 1, stage: "Proposta", outcome: "open",
+        title: "Consultoria trimestral", contact: "Ana Martins", contact_id: contactG, owner_id: generalId,
+        amount_cents: 450000, amount_confirmed_cents: null, expected_close: addDaysYmd(date, 14),
+        next_contact: addDaysYmd(date, 2), next_action: "Enviar versão revisada", loss_reason: "",
+        notes: "", tags: [], custom_fields: {}, favorite: false, archived_at: null, updated_at: nowIso,
+      });
+      businessProfiles.set(orgG, {
+        organization_id: orgG, business_name: spaceG.name, hours: "Seg a Sex · 09h às 18h",
+        services: "Consultoria estratégica e implantação", payment: "Pix e boleto",
+        pix_key: "", location: "São Paulo, SP", scheduling: "Reunião online",
+        whatsapp_number: "+5511988880000", whatsapp_message: "Olá! Quero falar com a consultoria.",
+        capture_revision: 1, google_review_url: "", google_reviews_enabled: false,
+        google_reviews_min_interval_days: 30, google_reviews_auto_on_won: false,
+      });
+      result.generalOrg = { org: orgG, pipeline, contactG, dealG };
+    }
+
+    return send(response, 200, result);
   }
   if (pathname === "/test/saints-operator" && method === "POST") {
     const {email} = await read(request);
@@ -1018,13 +1244,13 @@ const server = createServer(async (request, response) => {
     }
     if (pathname==="/rest/v1/rpc/create_commercial_contact" && method==="POST") {
       const {org,person_name,address,telephone,as_customer} = await read(request);
-      if (!canWriteStudio(org)) return send(response,403,{code:"42501"});
+      if (!(org===commercialOrg || canWriteStudio(org))) return send(response,403,{code:"42501"});
       const id = randomUUID();
       studioContacts.set(id,{id,organization_id:org,name:person_name,email:address,phone:telephone,
         customer_at:as_customer?new Date().toISOString():null,archived_at:null,notes:"",company_id:null,favorite:false});
       return send(response,200,id);
     }
-    if (pathname==="/rest/v1/commercial_contacts" && method==="GET" && studios.has(scopedOrg)) {
+    if (pathname==="/rest/v1/commercial_contacts" && method==="GET" && (studios.has(scopedOrg) || [...studioContacts.values()].some(contact=>contact.organization_id===scopedOrg))) {
       const idFilter = searchParams.get("id");
       const activeOnly = searchParams.get("archived_at")==="is.null";
       const rows = canReadOrg ? [...studioContacts.values()].filter(contact=>
@@ -1573,10 +1799,169 @@ const server = createServer(async (request, response) => {
       capturePages.set(commercialOrg, page);
       return send(response, 200, page);
     }
+    const actorRoleInOrg = org => {
+      if (!org) return null;
+      if (org === commercialOrg) return "owner";
+      return additionalSpaces.get(account.user.id)?.find(space => space.organization_id === org)?.role ?? null;
+    };
+    if (pathname === "/rest/v1/organization_ai_tool_audits") {
+      if (method === "DELETE") return send(response, 403, { code: "42501" });
+      if (method === "GET" || method === "HEAD") {
+        const idFilter = searchParams.get("id");
+        const statusFilter = searchParams.get("status");
+        const rows = canReadOrg
+          ? [...aiToolAudits.values()]
+              .filter(
+                row =>
+                  row.organization_id === scopedOrg &&
+                  matchesFilter(idFilter, row.id) &&
+                  matchesFilter(statusFilter, row.status),
+              )
+              .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+          : [];
+        if (request.headers.accept?.includes("application/vnd.pgrst.object+json")) {
+          return sendPostgrest(request, response, 200, rows);
+        }
+        return sendRows(response, method, searchParams, rows);
+      }
+      if (method === "POST") {
+        const input = await read(request);
+        const org = input.organization_id;
+        const role = actorRoleInOrg(org);
+        if (!role || input.actor_id !== account.user.id || input.actor_role !== role) {
+          return send(response, 403, { code: "42501" });
+        }
+        const readOrHelp = input.action_kind === "read" || input.action_kind === "help";
+        if (!readOrHelp && !["owner", "admin", "member"].includes(role)) {
+          return send(response, 403, { code: "42501" });
+        }
+        if (input.owner_only && role !== "owner") {
+          return send(response, 403, { code: "42501" });
+        }
+        const row = {
+          id: randomUUID(),
+          organization_id: org,
+          actor_id: input.actor_id,
+          actor_role: input.actor_role,
+          action_kind: input.action_kind,
+          tool_name: input.tool_name,
+          status: input.status,
+          summary: input.summary ?? "",
+          payload: input.payload ?? {},
+          before_snapshot: input.before_snapshot ?? null,
+          after_snapshot: input.after_snapshot ?? null,
+          result_summary: input.result_summary ?? null,
+          owner_only: Boolean(input.owner_only),
+          confirmed_by: null,
+          expires_at: input.expires_at ?? null,
+          decided_at: null,
+          created_at: new Date().toISOString(),
+        };
+        aiToolAudits.set(row.id, row);
+        return sendPostgrest(request, response, 201, [row]);
+      }
+      if (method === "PATCH") {
+        const changes = await read(request);
+        const idFilter = searchParams.get("id")?.slice(3);
+        const statusFilter = searchParams.get("status")?.slice(3);
+        const role = actorRoleInOrg(scopedOrg);
+        if (!role || !["owner", "admin", "member"].includes(role)) {
+          return send(response, 403, { code: "42501" });
+        }
+        const target = aiToolAudits.get(idFilter);
+        if (
+          !target ||
+          target.organization_id !== scopedOrg ||
+          target.status !== "pending_confirmation" ||
+          (statusFilter && target.status !== statusFilter) ||
+          (target.owner_only && role !== "owner")
+        ) {
+          return sendPostgrest(request, response, 200, []);
+        }
+        const updated = {
+          ...target,
+          ...(changes.status !== undefined ? { status: changes.status } : {}),
+          ...(changes.result_summary !== undefined ? { result_summary: changes.result_summary } : {}),
+          ...(changes.confirmed_by !== undefined ? { confirmed_by: changes.confirmed_by } : {}),
+          ...(changes.decided_at !== undefined ? { decided_at: changes.decided_at } : {}),
+        };
+        aiToolAudits.set(target.id, updated);
+        return sendPostgrest(request, response, 200, [updated]);
+      }
+    }
+    if (pathname === "/rest/v1/organization_ai_media_assets") {
+      if (method === "DELETE") return send(response, 403, { code: "42501" });
+      if (method === "GET" || method === "HEAD") {
+        const idFilter = searchParams.get("id");
+        const savedFilter = searchParams.get("saved_to_library");
+        const createdGte = searchParams.get("created_at")?.startsWith("gte.") ? Date.parse(searchParams.get("created_at").slice(4)) : null;
+        const rows = canReadOrg
+          ? [...aiMediaAssets.values()]
+              .filter(
+                row =>
+                  row.organization_id === scopedOrg &&
+                  matchesFilter(idFilter, row.id) &&
+                  (savedFilter !== "eq.true" || row.saved_to_library === true) &&
+                  (createdGte === null || Date.parse(row.created_at) >= createdGte),
+              )
+              .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+          : [];
+        if (request.headers.accept?.includes("application/vnd.pgrst.object+json")) {
+          return sendPostgrest(request, response, 200, rows);
+        }
+        return sendRows(response, method, searchParams, rows);
+      }
+      if (method === "POST") {
+        const input = await read(request);
+        const org = input.organization_id;
+        const role = actorRoleInOrg(org);
+        if (!role || !["owner", "admin", "member"].includes(role) || input.actor_id !== account.user.id) {
+          return send(response, 403, { code: "42501" });
+        }
+        const row = {
+          id: randomUUID(),
+          organization_id: org,
+          actor_id: input.actor_id,
+          kind: input.kind,
+          prompt: input.prompt,
+          title: input.title ?? "",
+          aspect_ratio: input.aspect_ratio ?? "1:1",
+          provider_mode: input.provider_mode,
+          provider_label: input.provider_label ?? "",
+          mime_type: input.mime_type,
+          data_uri: input.data_uri,
+          poster_uri: input.poster_uri ?? null,
+          notice: input.notice ?? "",
+          saved_to_library: Boolean(input.saved_to_library),
+          created_at: new Date().toISOString(),
+        };
+        aiMediaAssets.set(row.id, row);
+        return sendPostgrest(request, response, 201, [row]);
+      }
+      if (method === "PATCH") {
+        const changes = await read(request);
+        const idFilter = searchParams.get("id")?.slice(3);
+        const role = actorRoleInOrg(scopedOrg);
+        if (!role || !["owner", "admin", "member"].includes(role)) {
+          return send(response, 403, { code: "42501" });
+        }
+        const target = aiMediaAssets.get(idFilter);
+        if (!target || target.organization_id !== scopedOrg) {
+          return sendPostgrest(request, response, 200, []);
+        }
+        const updated = {
+          ...target,
+          ...(changes.saved_to_library !== undefined ? { saved_to_library: Boolean(changes.saved_to_library) } : {}),
+          ...(changes.title !== undefined ? { title: changes.title } : {}),
+        };
+        aiMediaAssets.set(target.id, updated);
+        return sendPostgrest(request, response, 200, [updated]);
+      }
+    }
     if (pathname === "/rest/v1/organization_business_profiles") {
       const input=method==="GET"?{}:await read(request);
       const org=input.organization_id??searchParams.get("organization_id")?.slice(3);
-      if (org!==commercialOrg) return send(response,403,{code:"42501",message:"Forbidden"});
+      if (method==="GET" ? !canRead(org) : org!==commercialOrg) return send(response,403,{code:"42501",message:"Forbidden"});
       const existing=businessProfiles.get(org);
       const columns=searchParams.get("select");
       const project=row=>columns&&columns!=="*" ? Object.fromEntries(columns.split(",").map(key=>[key,row[key]])) : row;
