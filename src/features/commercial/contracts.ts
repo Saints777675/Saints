@@ -1,4 +1,5 @@
 import { z } from "@/lib/validation.mjs";
+import { saveStudioQuote, shareStudioQuote } from "./studio-quote-contract";
 import { configuration } from "@/features/crm/templates";
 import { maximumDealCents } from "./deal-money";
 import { vehicleInput } from "./customer-assets";
@@ -97,6 +98,8 @@ export const commercialCommand = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("save_document"),document:id.optional(),deal:id.optional(),contact:id.optional(),kind:documentKind,content:commercialDocument,expected:revision.optional(),request:id})
     .refine(({kind,content}) => (kind!=="proposal" && kind!=="quote") || Boolean(content.scope && content.items && content.terms && content.expires_on)),
   z.strictObject({action:z.literal("approve_document"),document:id,expected:revision}),
+  saveStudioQuote,
+  shareStudioQuote,
   z.strictObject({action:z.literal("save_template"),title:name(90),kind:documentKind,scope:text(1500),items:text(1500),terms:text(1000)}),
 ]);
 export type CommercialCommand = z.input<typeof commercialCommand>;

@@ -11,6 +11,8 @@ import { supportAlertCount } from "@/server/modules/support/service";
 import { FirstSteps } from "@/features/workspace/FirstSteps";
 import { readActiveCatalog } from "@/server/modules/organizations/catalog";
 import { workspaceResourceLabels } from "@/config/segments";
+import Link from "next/link";
+import { studioQuoteUrl } from "@/features/commercial/studio-quote-contract";
 export default async function Page({searchParams}:{searchParams:Promise<{organization?:string}>}){
   const {workspace}=await loadWorkspace();
   const {organization}=await searchParams;
@@ -45,7 +47,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{organiz
     {label:"Orçamentos em aberto",value:today?.openBudgets??null,href:budgets},
   ]} primaryAction={writable&&<section className="sa-card workspace-budget-start" id="primeiro-orcamento" tabIndex={-1} aria-labelledby="start-budget">
     <h2 id="start-budget">{!today?.firstBudget&&!agenda?.hasBudgets?"Seu primeiro orçamento":"Registrar orçamento"}</h2>
-    <BudgetStart organization={active.id}/>
+      {active.segment?<Link prefetch={false} className="button primary" href={studioQuoteUrl(active.id,{create:true})}>Novo orçamento</Link>:<BudgetStart organization={active.id}/>}
   </section>}>
     <FirstSteps organization={active.id} writable={writable} today={today}/>
     {agenda||today?.items ? <FollowUps items={[...items,...(today?.items??[])]} essential={essential}

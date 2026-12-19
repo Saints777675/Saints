@@ -19,7 +19,7 @@ function Menu({base,label,close,pathname}:{base:string;label:string;close?:()=>v
     return <nav aria-label={label} className="workspace-nav-group">{segmentNavigation[studio].map(([text,href],index)=>{
       if (href === "/app/settings/workspace" && !canOpenWorkspaceSettings(workspace?.active)) return null;
       const Icon = segmentIcons[index];
-      const current = pathname === href || (href === "/app/settings/workspace" && pathname === "/app/settings");
+      const current = pathname === href.split("?",1)[0] || (href === "/app/settings/workspace" && pathname === "/app/settings");
       return <div key={href} className={current?"workspace-nav-active":undefined}>
         <Link prefetch={false} href={workspacePath(href,workspace?.active.id)} aria-current={current?"page":undefined} onClick={close}>
           <Icon size={16} aria-hidden="true"/>{text}
@@ -90,7 +90,7 @@ export function WorkspaceBreadcrumbs({base}:{base:string}){
   if(!section)return null;
   if (base === "/app" && workspace?.active.segment) {
     const path = base+"/"+[section,view].filter(Boolean).join("/");
-    const label = segmentNavigation[workspace.active.segment].find(([,href])=>href===path)?.[0];
+    const label = segmentNavigation[workspace.active.segment].find(([,href])=>href.split("?",1)[0]===path)?.[0];
     return label?<nav aria-label="Caminho" className="workspace-breadcrumb">
       <Link prefetch={false} href={workspacePath(base,workspace.active.id)}>Hoje</Link><span aria-hidden="true">/</span><span aria-current="page">{label}</span>
     </nav>:null;

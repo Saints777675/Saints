@@ -1,5 +1,9 @@
 # Saints · MVP demonstrativo
 
+## Orçamentos do estúdio
+
+Em **Orçamentos**, Dono e Recepção podem criar o rascunho para um cliente com veículo vinculado, adicionar serviços ativos e informar quantidade, preço unitário e validade. **Copiar link** ou **Compartilhar pelo WhatsApp do estúdio** disponibiliza a versão ao cliente. O histórico mostra envio e decisão. No link público, o cliente vê os itens e decide sem conta até o fim do dia de validade no fuso do estúdio.
+
 ## Cadastros do estúdio
 
 Em **Configurações**, o Dono acompanha o segmento ativo e gerencia serviços, boxes e equipe. O catálogo aceita duração em horas ou dias, preço base em reais, ordem de exibição dos boxes e desativação com histórico. A Recepção consulta serviços ativos ao criar orçamentos e boxes ativos na **Agenda**. O agendamento por box está previsto nas próximas etapas do piloto.

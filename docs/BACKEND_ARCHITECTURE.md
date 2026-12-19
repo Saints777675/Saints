@@ -1,5 +1,11 @@
 # Arquitetura do backend Saints V2.1
 
+## Orçamento do estúdio e decisão pública
+
+O fluxo usa `commercial_documents` e `commercial_document_versions`. A migration `20261218204000_commercial_quote_decisions.sql` acrescenta a relação entre organização, contato e ativo, o estado do envio e da decisão e os itens estruturados da versão. `studio_quote_listing` consulta os mesmos documentos sob RLS, com status derivado da validade. O valor é calculado com quantidade e centavos por item. Os comandos autenticados `save_studio_quote` e `share_studio_quote` passam pela API comercial existente e pela autorização do workspace. A gravação reutiliza a operação comercial de versões e histórico.
+
+`/o/[token]` usa a RPC pública com projeção de estúdio, veículo, itens, total, validade e estado. O token é gerado no banco e o hash fica em `saints_private.commercial_quote_links`, vinculado a uma versão. `POST /api/v1/public/quotes/[token]/decision` registra a decisão após verificar origem, corpo, token e validade. A RPC adquire o bloqueio do documento antes de transicionar o estado. A limitação combina uma janela por token no banco com um limite por processo na aplicação. A resposta pública tem `noindex`, `no-referrer` e `no-store`.
+
 ## Catálogo de serviços e recursos agendáveis
 
 `src/server/modules/organizations/catalog.ts` atende o workspace a partir da sessão Supabase e revalida o vínculo com a organização. `GET` e `POST` em `/api/v1/organizations/[organizationId]/settings/catalog` listam e alteram os cadastros para o Dono. A gravação valida origem, dados e revisão. A composição da Agenda e dos formulários comerciais usa a leitura operacional dos registros ativos.

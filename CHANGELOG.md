@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-19 · Orçamentos de Estética Automotiva 06
+
+- Adapta propostas do workspace para orçamentos com cliente, veículo, itens, validade, filtros por status e histórico de decisão.
+- Adiciona compartilhamento manual pelo WhatsApp ou por cópia de link. O cliente decide sem conta e o banco aceita apenas uma decisão por versão enviada.
+- Calcula totais em centavos no servidor e no banco. O link público usa um token aleatório, com somente o hash armazenado.
+
 ## 2026-12-18 · Cadastros de Estética Automotiva 05
 
 - Reorganiza Configurações do estúdio com o segmento ativo e as seções de serviços, boxes e equipe. O Dono pode cadastrar, editar, desativar e reativar serviços e boxes.

@@ -1,0 +1,66 @@
+import "server-only";
+import { createClient } from "@supabase/supabase-js";
+import { z } from "@/lib/validation.mjs";
+import { authConfiguration } from "@/config/environment";
+import { supabaseFetch } from "@/lib/supabase-fetch";
+import { ApiError, parse } from "@/server/core/api";
+import { minuteLimit } from "@/server/core/rate-limit";
+import { organizationAccess } from "@/server/modules/organizations/access";
+import { publicQuoteDecision, publicStudioQuote, quoteToken, type StudioQuoteRow, type StudioQuoteStatus } from "@/features/commercial/studio-quote-contract";
+
+const pageSize = 25;
+const limitPublicRead = minuteLimit(900);
+const limitPublicDecision = minuteLimit(180);
+
+export async function readStudioQuotes(org:string, options:{id?:string;status?:StudioQuoteStatus;page:number}) {
+  const {client,organizationId,segment} = await organizationAccess(org,"read",true);
+  if (!segment) throw new ApiError("forbidden");
+  const id = parse(z.uuid().optional(),options.id);
+  const query = client.from("studio_quote_listing")
+    .select("id,title,contact_id,quote_asset_id,current_version,created_at,quote_sent_at,quote_decided_at,quote_expires_at,status,client_name,expires_on,total_cents,quote_details")
+    .eq("organization_id",organizationId);
+  if (id) query.eq("id",id);
+  else if (options.status) query.eq("status",options.status);
+  const offset = id?0:(options.page-1)*pageSize;
+  const {data,error} = await query.order("created_at",{ascending:false}).order("id").range(offset,offset+pageSize)
+    .overrideTypes<StudioQuoteRow[],{merge:false}>();
+  if (error) throw new ApiError("unavailable");
+  const rows = data??[];
+  if (id && !rows.length) throw new ApiError("not_found");
+  return {rows:rows.slice(0,pageSize),more:rows.length>pageSize};
+}
+
+function publicClient() {
+  const access = authConfiguration();
+  if (!access) throw new ApiError("unavailable");
+  return createClient(access.provider,access.key,{
+    auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:supabaseFetch},
+  });
+}
+
+function publicFailure(error:{code:string}) {
+  return new ApiError(error.code==="P0429"?"rate_limited":"unavailable");
+}
+
+export async function readPublicStudioQuote(token:string) {
+  if (!quoteToken.safeParse(token).success) return null;
+  limitPublicRead("public-quotes");
+  const {data,error} = await publicClient().rpc("read_studio_quote_link",{token});
+  if (error) throw publicFailure(error);
+  return data==null?null:parse(publicStudioQuote,data);
+}
+
+const publicResult = z.union([
+  z.strictObject({status:z.enum(["approved","declined"])}),
+  z.object({error:z.enum(["not_found","quote_decided","quote_expired"])}),
+]);
+export async function decidePublicStudioQuote(rawToken:string,body:unknown) {
+  limitPublicDecision("public-quotes");
+  const token = parse(quoteToken,rawToken);
+  const {decision} = parse(publicQuoteDecision,body);
+  const {data,error} = await publicClient().rpc("decide_studio_quote_link",{token,decision});
+  if (error) throw publicFailure(error);
+  const result = parse(publicResult,data);
+  if ("error" in result) throw new ApiError(result.error);
+  return result;
+}

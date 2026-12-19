@@ -35,6 +35,10 @@ const studioInvites = new Map();
 const studioAccessEvents = [];
 const commercialContexts = new Map();
 const savedDocuments = new Map();
+const studioQuoteLinks = new Map();
+const studioQuoteRequests = new Map();
+const quoteStatus = quote=>quote.quote_decision??(Date.parse(quote.quote_expires_at)<=Date.now()?"expired":quote.quote_sent_at?"sent":"draft");
+const quoteHash = token=>createHash("sha256").update(token).digest("hex");
 const dashboardLeads = new Map();
 const dashboardFailures = new Set();
 const kanbanOrganizations = new Set();
@@ -107,6 +111,13 @@ const server = createServer(async (request, response) => {
   const identity = access.get(token);
   const account = identity && identity.expires > Date.now() / 1000 ? identity.account : undefined;
   if (pathname === "/auth/v1/health") return send(response, 200, { ok: true });
+  if (pathname === "/test/expire-studio-quote" && method==="POST") {
+    const {id}=await read(request);
+    const quote=savedDocuments.get(id);
+    if (!quote?.quote_details) return send(response,404);
+    quote.quote_expires_at=new Date(Date.now()-1000).toISOString();
+    return send(response,204);
+  }
   if (pathname === "/test/saints-operator" && method === "POST") {
     const {email} = await read(request);
     const user = accounts.get(email)?.user;
@@ -436,6 +447,25 @@ const server = createServer(async (request, response) => {
       captureTotals.set(org, totals);
       return send(response, 200, true);
     }
+    if (["/rest/v1/rpc/read_studio_quote_link","/rest/v1/rpc/decide_studio_quote_link"].includes(pathname) && method==="POST") {
+      const {token:secret,decision}=await read(request);
+      const link=typeof secret==="string"&&studioQuoteLinks.get(quoteHash(secret));
+      const quote=link&&savedDocuments.get(link.id);
+      const decide=pathname.endsWith("decide_studio_quote_link");
+      if (!quote||quote.current_version!==link.version) return send(response,200,decide?{error:"not_found"}:null);
+      const status=quoteStatus(quote);
+      if (decide) {
+        if (status==="expired") return send(response,200,{error:"quote_expired"});
+        if (status!=="sent") return send(response,200,{error:"quote_decided"});
+        quote.quote_decision=decision;
+        quote.quote_decided_at=new Date().toISOString();
+        quote.approved_version=decision==="approved"?quote.current_version:null;
+        return send(response,200,{status:decision});
+      }
+      const {studio,vehicle,lines}=quote.quote_details;
+      return send(response,200,{studio,vehicle,lines:lines.map(({service:_,...line})=>line),
+        status,total_cents:quote.snapshot.amount_cents,expires_on:quote.snapshot.expires_on});
+    }
     if (!account) return send(response, 401, { code: "session_not_found", msg: "Session not found" });
 
     const simulatorAudit = simulatorAudits.get(account.user.id);
@@ -531,6 +561,51 @@ const server = createServer(async (request, response) => {
     const canRead = org=>org && (org===commercialOrg || additionalSpaces.get(account.user.id)?.some(space=>space.organization_id===org));
     const canWriteStudio = org=>studios.has(org) && (org===commercialOrg || additionalSpaces.get(account.user.id)?.some(space=>space.organization_id===org && space.role==="member"));
     const canReadOrg=canRead(scopedOrg);
+    if (pathname==="/rest/v1/studio_quote_listing" && method==="GET") {
+      const id=searchParams.get("id")?.slice(3);
+      const filter=searchParams.get("status")?.slice(3);
+      const rows=canReadOrg?[...savedDocuments.values()].filter(quote=>quote.quote_details&&quote.organization_id===scopedOrg&&
+        (!id||quote.id===id)&&(!filter||quoteStatus(quote)===filter)).sort((a,b)=>b.created_at.localeCompare(a.created_at)):[];
+      return sendRows(response,method,searchParams,rows.map(quote=>({...quote,status:quoteStatus(quote),
+        client_name:quote.snapshot.client_name,expires_on:quote.snapshot.expires_on,total_cents:quote.snapshot.amount_cents})));
+    }
+    if (pathname==="/rest/v1/rpc/save_studio_quote" && method==="POST") {
+      const {org,document,expected,request:requestId,contact,asset,title,expires_on,lines}=await read(request);
+      if (!canWriteStudio(org)) return send(response,403,{code:"42501"});
+      const person=studioContacts.get(contact), vehicle=customerAssets.get(asset);
+      if (person?.organization_id!==org||vehicle?.organization_id!==org||vehicle.contact_id!==contact) return send(response,404,{code:"P0002"});
+      const studio=[...workspaces.values()].find(space=>space.organizationId===org);
+      const catalog=organizationCatalogs.organization_service_catalog;
+      if (lines.some(line=>!catalog.get(line.service)?.active||catalog.get(line.service).organization_id!==org)) return send(response,404,{code:"P0002"});
+      const previous=savedDocuments.get(document);
+      if (document&&previous?.organization_id!==org) return send(response,404,{code:"P0002"});
+      if (previous&&(previous.quote_sent_at||previous.current_version!==expected)) return send(response,409,{code:"40001"});
+      const requestKey=`${org}:${requestId}`;
+      if (studioQuoteRequests.has(requestKey)) return send(response,200,studioQuoteRequests.get(requestKey));
+      const id=document??randomUUID(), version=(previous?.current_version??0)+1;
+      const total=lines.reduce((sum,line)=>sum+line.quantity*line.unit_cents,0);
+      const expiration=new Date(Date.parse(expires_on)+86_400_000).toISOString();
+      const quote_details={studio:studio.name,vehicle:{brand:vehicle.brand,model:vehicle.model,plate:vehicle.identifier},
+        lines:lines.map(line=>({...line,name:catalog.get(line.service).name}))};
+      savedDocuments.set(id,{id,organization_id:org,kind:"quote",title,contact_id:contact,created_at:previous?.created_at??new Date().toISOString(),
+        current_version:version,version,approved_version:null,quote_asset_id:asset,quote_expires_at:expiration,
+        quote_sent_at:null,quote_decided_at:null,quote_details,snapshot:{title,client_name:person.name,amount_cents:total,expires_on}});
+      studioQuoteRequests.set(requestKey,id);
+      return send(response,200,id);
+    }
+    if (pathname==="/rest/v1/rpc/issue_studio_quote_link" && method==="POST") {
+      const {org,document,expected,require_phone}=await read(request);
+      if (!canWriteStudio(org)) return send(response,403,{code:"42501"});
+      const quote=savedDocuments.get(document);
+      if (quote?.organization_id!==org||!quote.quote_details) return send(response,404,{code:"P0002"});
+      if (quote.current_version!==expected||!["draft","sent"].includes(quoteStatus(quote))) return send(response,409,{code:"40001"});
+      const phone=studioContacts.get(quote.contact_id)?.phone;
+      if(require_phone&&!phone) return send(response,422,{code:"P0422"});
+      const secret=randomBytes(32).toString("hex");
+      studioQuoteLinks.set(quoteHash(secret),{id:document,version:expected});
+      quote.quote_sent_at??=new Date().toISOString();
+      return send(response,200,{token:secret,phone});
+    }
     const catalog = organizationCatalogs[pathname.slice("/rest/v1/".length)];
     if (pathname.startsWith("/rest/v1/") && catalog instanceof Map) {
       if (method==="GET") {

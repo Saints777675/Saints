@@ -9,6 +9,9 @@ import { minuteLimit } from "@/server/core/rate-limit";
 import { createCrm, updateCrm } from "./service";
 import { openOffer } from "./workflow";
 import { readActiveCatalog } from "@/server/modules/organizations/catalog";
+import { quoteToken } from "@/features/commercial/studio-quote-contract";
+import { maximumDealCents } from "@/features/commercial/deal-money";
+import { siteOrigin } from "@/config/site";
 
 const pageSize = 25;
 const limitRead = minuteLimit(120);
@@ -31,6 +34,7 @@ type Query = CommercialQuery;
 function verified<T>({data,error}:{data:T;error:{code:string}|null}) {
   if (!error) return data;
   if (error.code === "42501") throw new ApiError("forbidden");
+  if (error.code === "P0422") throw new ApiError("quote_missing_whatsapp");
   if (error.code === "P0002" || error.code === "23503") throw new ApiError("not_found");
   if (["23505","40001","40P01"].includes(error.code)) throw new ApiError("conflict");
   if (["23514","22008","22P02","23502"].includes(error.code)) throw new ApiError("invalid");
@@ -223,7 +227,9 @@ export async function commercialExport(org:string,raw:unknown) {
 
 export async function executeCommercial(org:string,raw:unknown) {
   const command = parse(commercialCommand,raw);
-  const {client,userId,segment} = await organizationAccess(org,"write",command.action==="link_vehicle");
+  const quoteAction = command.action==="save_studio_quote"||command.action==="share_studio_quote";
+  const {client,userId,segment} = await organizationAccess(org,"write",command.action==="link_vehicle"||quoteAction);
+  if (quoteAction&&!segment) throw new ApiError("forbidden");
   limitWrite(userId);
   async function rpc(name:string,args:Record<string,unknown>) {return verified(await client.rpc(name,{org,...args}));}
   async function revised(table:string,id:string,revision:number|undefined,values:Record<string,unknown>) {
@@ -311,6 +317,19 @@ export async function executeCommercial(org:string,raw:unknown) {
     case "delete_view": return verified(await client.from("commercial_views").delete().eq("organization_id",org).eq("id",command.id).select("id").maybeSingle());
     case "save_document": return {id:await rpc("save_commercial_document",{document:command.document??null,deal:command.deal??null,contact:command.contact??null,document_kind:command.kind,content:command.content,expected:command.expected??null,request:command.request})};
     case "approve_document": return {id:await rpc("approve_commercial_proposal",{document:command.document,expected:command.expected})};
+    case "save_studio_quote": {
+      const {document,expected,request,contact,asset,title,expires_on,lines} = command;
+      if ((Boolean(document)!==Boolean(expected)) || lines.reduce((total,line)=>total+line.quantity*line.unit_cents,0)>maximumDealCents) {
+        throw new ApiError("invalid");
+      }
+      return {id:await rpc("save_studio_quote",{document:document??null,expected:expected??null,request,contact,asset,title,expires_on,lines})};
+    }
+    case "share_studio_quote": {
+      const origin = siteOrigin();
+      if (!origin) throw new ApiError("unavailable");
+      const issued = await rpc("issue_studio_quote_link",{document:command.document,expected:command.expected,require_phone:command.channel==="whatsapp"}) as {token:unknown;phone:string|null};
+      return {url:`${origin}/o/${parse(quoteToken,issued.token)}`,phone:issued.phone};
+    }
     case "save_template": return verified(await client.from("commercial_document_templates").insert({organization_id:org,name:command.title,kind:command.kind,scope:command.scope,items:command.items,terms:command.terms}).select("id").single());
   }
 }

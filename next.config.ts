@@ -17,7 +17,8 @@ const config: NextConfig = {
       {key:"Content-Security-Policy",value:"frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"},
       {key:"Permissions-Policy",value:"camera=(), microphone=(), geolocation=()"},
     ]}, ...["/auth/:path*", "/login", "/register", "/forgot-password", "/reset-password", "/verify-email"]
-      .map(source => ({source, headers: accountHeaders}))];
+      .map(source => ({source, headers: accountHeaders})), ...["/o/:path*","/api/v1/public/quotes/:path*"]
+      .map(source=>({source,headers:[...accountHeaders,{key:"X-Robots-Tag",value:"noindex, nofollow, noarchive"}]}))];
   },
 };
 export default config;

@@ -4,6 +4,8 @@ import { ApiError } from "@/server/core/api";
 import { CommercialCrmBuilder } from "@/features/assistant/CommercialCrmBuilder";
 import { CommercialWorkspace } from "./CommercialWorkspace";
 import { commercialUrl, type CommercialView } from "./contracts";
+import { StudioQuotes, type StudioQuoteOptions } from "./StudioQuotes";
+import { studioQuoteUrl } from "./studio-quote-contract";
 import "@/styles/commercial.css";
 
 export const commercialLabels: Record<CommercialView,[string,string]> = {
@@ -16,12 +18,14 @@ export const commercialLabels: Record<CommercialView,[string,string]> = {
   "follow-ups":["Retornos comerciais","Planeje o próximo contato e consulte o histórico de cada lead."],
 };
 
-export async function CommercialPage({organization,view="leads",record,deal,contact,offer,openOnly=false}:{organization?:string;view?:CommercialView;record?:string;deal?:string;contact?:string;offer?:boolean;openOnly?:boolean}) {
+export async function CommercialPage({organization,view="leads",record,deal,contact,offer,openOnly=false,studioQuotes}:{organization?:string;view?:CommercialView;record?:string;deal?:string;contact?:string;offer?:boolean;openOnly?:boolean;studioQuotes?:StudioQuoteOptions}) {
   const active=await currentWorkspace(organization).catch(error=>{
     if (error instanceof ApiError && error.code==="not_found") return undefined;
     throw error;
   });
   if (!active) return <><h1>Vendas</h1><p>Escolha um espaço ao qual você tem acesso.</p></>;
+  if (active.segment && view==="proposals" && studioQuotes) return <StudioQuotes organization={active.id}
+    timeZone={active.timeZone} id={record} options={studioQuotes} writable={active.role==="owner"||active.role==="member"}/>;
   const essential=active.plan!=="pro";
   const studioContacts=active.segment==="estetica_automotiva" && view==="contacts";
   const [title,description]=studioContacts
@@ -33,6 +37,7 @@ export async function CommercialPage({organization,view="leads",record,deal,cont
     : commercialLabels[view];
   return <section className="commercial-page">
     <div className="commercial-heading"><p>Seu espaço comercial</p><h1>{title}</h1><p>{description}</p></div>
+    {active.segment&&view==="proposals"&&<Link className="button secondary" prefetch={false} href={studioQuoteUrl(active.id)}>Orçamentos do estúdio</Link>}
     {!essential&&<nav className="commercial-nav" aria-label="Áreas comerciais">
       {Object.entries(commercialLabels).map(([key,[label]])=><Link key={key} className="button secondary" aria-current={view===key?"page":undefined} prefetch={false} href={commercialUrl(active.id,key as CommercialView)}>{label}</Link>)}
     </nav>}
