@@ -3,7 +3,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-const provider = "http://127.0.0.1:3182";
+const provider = `http://127.0.0.1:${process.env.SAINTS_FIXTURE_SUPABASE_PORT??"3182"}`;
 const api = "/api/v1/organizations";
 
 async function createAccount(
@@ -435,7 +435,7 @@ test("operação do dia Hoje, fluxo de atendimento, entrega com próxima manuten
     await nonSegmentPage.goto(`/app?organization=${orgNonSegment}`);
     await expect(nonSegmentPage.getByRole("heading", { name: "Veículos por box" })).toHaveCount(0);
     await expect(nonSegmentPage.locator("#lista-retorno-manual")).toHaveCount(0);
-    await expect(nonSegmentPage.getByText(/Retornos de hoje e atrasados/i)).toBeVisible();
+    await expect(nonSegmentPage.getByText(/quando a equipe Saints ativar o acesso/i)).toBeVisible();
     expect((await nonSegmentPage.request.get(`${api}/${orgNonSegment}/today`)).status()).toBe(403);
     expect((await nonSegmentPage.request.get(`${api}/${orgNonSegment}/returns`)).status()).toBe(
       403,

@@ -121,7 +121,7 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     ["leads","opportunities"].includes(view) ? client.from("crm_configurations").select("id,name,configuration,revision").eq("organization_id",org).order("name").limit(100) : null,
     !documents ? client.rpc("commercial_members",{org}) : null,
     view === "opportunities" || documents ? client.from("commercial_contacts").select(contactOptionFields).eq("organization_id",org).is("archived_at",null).order("name").limit(100) : null,
-    view === "contacts" ? client.from("commercial_companies").select(companyOptionFields).eq("organization_id",org).order("name").limit(100) : null,
+    view === "contacts" && !studioContacts ? client.from("commercial_companies").select(companyOptionFields).eq("organization_id",org).order("name").limit(100) : null,
     view === "opportunities" ? client.from("commercial_views").select("id,name,settings").eq("organization_id",org).order("name").limit(100) : null,
     documents ? client.from("commercial_document_templates").select("id,name,kind,scope,items,terms").eq("organization_id",org).order("name").limit(100) : null,
     view === "leads" ? client.from("commercial_score_settings").select("fit,need,information,relationship,interest").eq("organization_id",org).maybeSingle() : null,
@@ -180,8 +180,9 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     const key = view === "leads" ? "lead_id" : view === "contacts" ? "contact_id" : "opportunity_id";
     const [activity, negotiations, docs, previous] = await Promise.all([
       client.from("commercial_activities").select(activityFields).eq("organization_id",org).eq(key,options.id).order("created_at",{ascending:false}).limit(40),
-      view !== "opportunities" ? client.from("crm_opportunities").select(dealFields).eq("organization_id",org).eq(key,options.id).order("updated_at",{ascending:false}).limit(40) : null,
-      view !== "leads" ? client.from("commercial_documents").select(docFields).eq("organization_id",org).eq(key,options.id).order("created_at",{ascending:false}).limit(40) : null,
+      view !== "opportunities" && !studioContacts ? client.from("crm_opportunities").select(dealFields).eq("organization_id",org).eq(key,options.id).order("updated_at",{ascending:false}).limit(40) : null,
+      studioContacts ? client.from("studio_quote_listing").select("id,title").eq("organization_id",org).eq("contact_id",options.id).order("created_at",{ascending:false}).limit(40)
+        : view !== "leads" ? client.from("commercial_documents").select(docFields).eq("organization_id",org).eq(key,options.id).order("created_at",{ascending:false}).limit(40) : null,
       view === "opportunities" ? client.from("crm_follow_up_events").select("id,kind,note,occurred_at,actor_id,opportunity_id,next_contact").eq("organization_id",org).eq("opportunity_id",options.id).order("occurred_at",{ascending:false}).limit(40) : null,
     ]);
     entries = [...(verified(activity) ?? []),...(previous ? verified(previous) ?? [] : []).map(event=>({
@@ -190,7 +191,7 @@ export async function commercialListing(org: string, raw: unknown, linked: {deal
     }))].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,40);
     relatedDeals = negotiations ? verified(negotiations) ?? [] : [];
     relatedDocuments = docs ? verified(docs) ?? [] : [];
-    if (view === "contacts" && current?.company_id) {
+    if (view === "contacts" && !studioContacts && current?.company_id) {
       const companyId = current.company_id;
       const [people,company] = await Promise.all([
         client.from("commercial_contacts").select("id,name,email,phone").eq("organization_id",org).eq("company_id",companyId).is("archived_at",null).order("name").limit(50),

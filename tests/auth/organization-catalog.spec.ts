@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-const provider = "http://127.0.0.1:3182";
+const provider = `http://127.0.0.1:${process.env.SAINTS_FIXTURE_SUPABASE_PORT??"3182"}`;
 const api = "/api/v1/organizations";
 
 async function account(page:Page,request:APIRequestContext,email:string,workspace?:string) {
@@ -104,22 +104,23 @@ test("dono gerencia cadastros e recepção consulta opções ativas no próprio 
     await saveService.click();
     await expect(services.getByText(/1,5 horas · R\$\s*180,25/)).toBeVisible();
 
+    const commercial=`${api}/${a}/commercial`;
+    const client=await post(page,commercial,{action:"create_contact",contact:{name:"Cliente catálogo",email:"",phone:"",company:"",customer:true}});
+    expect(client.ok()).toBe(true);
+    const {data:{id:contact}}=await client.json();
+    const vehicle=await post(page,commercial,{action:"link_vehicle",contact,vehicle:{
+      brand:"Fiat",model:"Uno",identifier:"CAT1D23",color:"",year:null,notes:""}});
+    expect(vehicle.ok()).toBe(true);
     await page.goto(newQuote);
-    const select = (target:Page)=>target.getByLabel("Serviço do estúdio");
-    await page.getByLabel("Tipo de documento").selectOption("quote");
-    const serviceId = await select(page).getByRole("option",{name:/Vitrificação/}).getAttribute("value");
-    await select(page).selectOption(serviceId!);
-    await page.getByRole("button",{name:"Preencher itens e valor base"}).click();
-    await expect(page.getByLabel("Itens",{exact:true})).toHaveValue("Vitrificação");
-    await expect(page.getByLabel("Valor em reais",{exact:true})).toHaveValue("1499,90");
-    await page.getByLabel("Título",{exact:true}).fill("Orçamento de vitrificação");
-    await page.getByLabel("Escopo",{exact:true}).fill("Proteção da pintura.");
-    await page.getByLabel("Condições",{exact:true}).fill("Entrega após cura.");
+    await page.getByLabel("Buscar cliente").fill("Cliente catálogo");
+    await page.getByRole("button",{name:"Buscar",exact:true}).click();
+    await page.getByRole("combobox",{name:"Cliente",exact:true}).selectOption(contact,{timeout:5000});
+    const select = (target:Page)=>target.getByRole("combobox",{name:"Serviço",exact:true});
+    await select(page).selectOption({label:"Vitrificação"},{timeout:5000});
+    await expect(page.getByLabel("Valor unitário em reais")).toHaveValue("1499,90");
+    await page.getByLabel("Título do orçamento").fill("Orçamento de vitrificação");
     await page.getByLabel("Validade").fill("2032-02-10");
-    await page.getByRole("button",{name:"Revisar documento"}).click();
-    const preview = page.getByRole("region",{name:"Prévia do documento"});
-    await expect(preview).toContainText("1.499,90");
-    await preview.getByRole("button",{name:"Salvar documento"}).click();
+    await page.getByRole("button",{name:"Salvar rascunho"}).click();
     await expect(page).toHaveURL(/[?&]id=[0-9a-f-]{36}/);
     const savedQuote = page.url();
 
@@ -129,15 +130,15 @@ test("dono gerencia cadastros e recepção consulta opções ativas no próprio 
     await boxes.getByRole("button",{name:"Desativar Box PPF"}).click();
     await expect(boxes.getByRole("button",{name:"Reativar Box PPF"})).toBeVisible();
     await page.goto(savedQuote);
-    await expect(page.getByRole("definition").filter({hasText:/^Vitrificação$/})).toBeVisible();
+    await expect(page.getByText("Vitrificação",{exact:true})).toBeVisible();
     await expect(page.getByText(/R\$\s*1\.499,90/).first()).toBeVisible();
 
     await desk.goto(newQuote);
     await expect(select(desk).locator("option")).toHaveText(["Selecione um serviço ativo",/Lavagem técnica/]);
-    await desk.goto(`/app?organization=${a}#agenda`);
-    const available = desk.getByRole("region",{name:"Boxes disponíveis"});
-    await expect(available.getByText("Box Lavagem",{exact:true})).toBeVisible();
-    await expect(available.getByText("Box PPF",{exact:true})).toHaveCount(0);
+    await desk.goto(`/app?organization=${a}`);
+    const available = desk.locator("article.today-box-card");
+    await expect(available.filter({hasText:"Box Lavagem"})).toBeVisible();
+    await expect(available.filter({hasText:"Box PPF"})).toHaveCount(0);
     expect((await desk.goto(settings))?.status()).toBe(403);
 
     const write = {action:"save_box",value:{name:"Box Lavagem",description:"",display_order:10}};

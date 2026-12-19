@@ -39,6 +39,7 @@ test("operação do dia: ciclo de atendimento, trava P0422 na entrega, históric
     const orgA = orgRows.find(r => r.workspace_owner_id === ownerA).id;
     const orgB = orgRows.find(r => r.workspace_owner_id === ownerB).id;
     const orgGeneric = orgRows.find(r => r.workspace_owner_id === genericOwner).id;
+    await db.query("update organizations set segment=null where id=$1",[orgGeneric]);
 
     await db.query(
       "insert into organization_members(organization_id,user_id,role) values($1,$2,'member'),($1,$3,'viewer')",

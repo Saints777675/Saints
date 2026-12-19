@@ -23,7 +23,7 @@ const choiceSchema = z.discriminatedUnion("action",[
 ]);
 
 export async function currentWorkspace(organization?:string, known?: Awaited<ReturnType<typeof listOrganizations>>) {
-  const list = known ?? await listOrganizations(true);
+  const list = (known ?? await listOrganizations(true)).filter(workspace=>workspace.segment==="estetica_automotiva");
   if (organization !== undefined) {
     const match = list.find(item => item.id === organization);
     if (!match) throw new ApiError("not_found");

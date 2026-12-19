@@ -1,6 +1,5 @@
 export const navigation = [
-  ["Plataforma", "/platform"], ["Soluções", "/solutions"], ["Como funciona", "/how-it-works"],
-  ["Recursos", "/features"], ["Planos", "/pricing"],
+  ["Estética Automotiva", "/estetica-automotiva"],
 ] as const;
 
 import { planCatalog } from "./plans";

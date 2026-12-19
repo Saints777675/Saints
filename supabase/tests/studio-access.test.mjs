@@ -33,6 +33,9 @@ test("estúdios: ativação e suporte auditados, convite restrito, isolamento e 
     const {rows:orgs} = await db.query("select id,workspace_owner_id from organizations");
     const org = owner=>orgs.find(row=>row.workspace_owner_id===owner).id;
     const a = org(ownerA), b = org(ownerB), general = org(generalOwner);
+    const enrolled=await db.query("select segment from organizations where id=$1",[a]);
+    assert.equal(enrolled.rows[0].segment,"estetica_automotiva");
+    await db.query("update organizations set segment=null where id in ($1,$2,$3)",[a,b,general]);
     await db.query("insert into saints_private.saints_operators values ($1)",[operator]);
     await db.query("insert into organization_members(organization_id,user_id,role) values ($1,$2,'member')",[general,generalMember]);
     await db.query("update organizations set plan='pro' where id=$1",[a]);

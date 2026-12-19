@@ -29,7 +29,7 @@ test("catálogos mantêm duração, centavos, histórico e permissões isoladas 
     const {rows} = await db.query("select id,workspace_owner_id from organizations");
     const orgOf = account=>rows.find(row=>row.workspace_owner_id===account).id;
     const a=orgOf(ownerA), b=orgOf(ownerB), general=orgOf(generalOwner);
-    await db.query("update organizations set segment='estetica_automotiva' where id in ($1,$2)",[a,b]);
+    await db.query("update organizations set segment=null where id=$1",[general]);
     await db.query("insert into organization_members(organization_id,user_id,role) values($1,$2,'member')",[a,desk]);
     async function identity(id) {
       await db.exec("reset role; set role authenticated");

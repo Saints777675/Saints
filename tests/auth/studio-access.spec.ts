@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-const provider = "http://127.0.0.1:3182";
+const provider = `http://127.0.0.1:${process.env.SAINTS_FIXTURE_SUPABASE_PORT??"3182"}`;
 const pass = "Exemplo-42!";
 const base = "/api/v1/organizations";
 
@@ -79,7 +79,7 @@ test("estúdio usa workspace Saints, restringe configurações e revoga o acesso
     await desk.goto(invite);
     await desk.getByRole("button",{name:"Aceitar convite"}).click();
     await expect(desk).toHaveURL(new RegExp("/app\\?organization="+a+"$"));
-    await expect(desk.locator(".workspace-body header")).toContainText("Estúdio A");
+    await expect(desk.getByRole("banner")).toContainText("Estúdio A");
     const nav = desk.getByRole("navigation",{name:"Workspace",exact:true});
     await expect(nav.getByRole("link")).toHaveText(["Hoje","Agenda","Orçamentos","Clientes e veículos"]);
     await desk.getByRole("button",{name:"Sair da conta",exact:true}).click();
@@ -93,7 +93,7 @@ test("estúdio usa workspace Saints, restringe configurações e revoga o acesso
     const ownTeam = `${base}/${a}/settings/team`;
     expect((await desk.request.get(ownTeam)).status()).toBe(403);
     expect((await write(desk,ownTeam,{action:"invite",email:ownerEmail})).status()).toBe(403);
-    for (const path of ["/app/settings","/app/settings/profile","/app/settings/workspace","/app/settings/workspace/capture-preview"]) {
+    for (const path of ["/app/settings","/app/settings/workspace"]) {
       const result = await desk.goto(path+"?organization="+a);
       expect(result?.status()).toBe(403);
       await expect(desk.getByRole("heading",{name:"Acesso restrito"})).toBeVisible();

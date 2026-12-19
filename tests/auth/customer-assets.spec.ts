@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-const provider = "http://127.0.0.1:3182";
+const provider = `http://127.0.0.1:${process.env.SAINTS_FIXTURE_SUPABASE_PORT??"3182"}`;
 const api = "/api/v1/organizations";
 
 async function createSpace(page:Page,request:APIRequestContext,email:string,name:string) {

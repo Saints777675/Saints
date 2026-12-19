@@ -946,7 +946,8 @@ const server = createServer(async (request, response) => {
       const idFilter=searchParams.get("id");
       const filter=searchParams.get("status")?.slice(3);
       const rows=canReadOrg?[...savedDocuments.values()].filter(quote=>quote.quote_details&&quote.organization_id===scopedOrg&&
-        matchesFilter(idFilter,quote.id)&&(!filter||quoteStatus(quote)===filter)).sort((a,b)=>b.created_at.localeCompare(a.created_at)):[];
+        matchesFilter(idFilter,quote.id)&&matchesFilter(searchParams.get("contact_id"),quote.contact_id)&&
+        (!filter||quoteStatus(quote)===filter)).sort((a,b)=>b.created_at.localeCompare(a.created_at)):[];
       return sendRows(response,method,searchParams,rows.map(quote=>({...quote,status:quoteStatus(quote),
         client_name:quote.snapshot.client_name,expires_on:quote.snapshot.expires_on,total_cents:quote.snapshot.amount_cents})));
     }
@@ -1964,6 +1965,7 @@ const server = createServer(async (request, response) => {
         const record = await read(request);
         const organizationId = supportFixture ? await supportFixture.createWorkspace(id, record) : randomUUID();
         workspaces.set(id, { ...record, owner_id: id, organizationId });
+        if (process.env.SAINTS_FIXTURE_AUTOMOTIVE_DEFAULT === "1") studios.add(organizationId);
         return send(response, 201);
       }
     }

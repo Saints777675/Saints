@@ -3,28 +3,26 @@ import "@/styles/workspace.css";
 import { Signature } from "@/components/layout/Signature";
 import { SignOutForm } from "@/features/account/SignOutForm";
 import { WorkspaceNav,WorkspaceBreadcrumbs } from "./WorkspaceNav";
-import { WorkspaceToolbar, WorkspaceTitle, WorkspaceAccountLink, WorkspaceConnection, WorkspaceSignOut } from "./WorkspaceTools";
+import { WorkspaceToolbar, WorkspaceTitle, WorkspaceAccountLink, WorkspaceSignOut } from "./WorkspaceTools";
 import type {ReactNode} from "react";
 
-export function WorkspaceFrame({children,demo,name,displayName}:{children:ReactNode;demo:boolean;name:string;displayName?:string}){
- const base=demo?"/demo":"/app";
+export function WorkspaceFrame({children,name,displayName}:{children:ReactNode;name:string;displayName?:string}){
  return <div className="workspace">
   <a className="skip" href="#workspace-content">Ir para o conteúdo</a>
   <aside>
     <Link prefetch={false} href="/" aria-label="Saints, início"><Signature/></Link>
-    <WorkspaceNav base={base}/>
+    <WorkspaceNav/>
   </aside>
   <div className="workspace-body">
    <header>
-   <div className={demo?"workspace-heading":"workspace-heading workspace-heading-private"}><span>{demo?"Workspace":"Seu espaço"}</span><WorkspaceTitle fallback={name}/><WorkspaceBreadcrumbs base={base}/></div>
-    {!demo && <div className="workspace-account">
-      <WorkspaceConnection/>
+   <div className="workspace-heading workspace-heading-private"><span>Seu estúdio</span><WorkspaceTitle fallback={name}/><WorkspaceBreadcrumbs/></div>
+    <div className="workspace-account">
       <WorkspaceToolbar/>
       {displayName && <WorkspaceAccountLink displayName={displayName}/>}
       <WorkspaceSignOut><SignOutForm/></WorkspaceSignOut>
-    </div>}
+    </div>
    </header>
-   <main id="workspace-content">{demo&&<p className="workspace-state">Demonstração · Dados fictícios</p>}{children}</main>
+   <main id="workspace-content">{children}</main>
   </div>
  </div>;
 }

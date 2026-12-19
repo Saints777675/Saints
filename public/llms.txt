@@ -1,10 +1,8 @@
-# Saints
+# Saints para Estética Automotiva
 
-> Plataforma demonstrativa de atendimento, vendas, CRM e automações.
+> Orçamentos, clientes, veículos, agenda por box e retornos de manutenção para estúdios de estética automotiva.
 
-- [Página inicial](/): apresentação e demonstração.
-- [Planos](/pricing): comparação ilustrativa.
-- [Privacidade](/privacy): minuta de tratamento de dados.
-- [Segurança](/security): controles e status.
-
-O conteúdo é demonstrativo. Os planos são ilustrativos. A assistente usa respostas de uma base local.
+- [Estética Automotiva](/estetica-automotiva)
+- [Criar conta](/register)
+- [Entrar no painel](/login)
+- [Privacidade](/privacy)

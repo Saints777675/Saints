@@ -29,7 +29,7 @@ test("ativos do cliente: busca, placas por estúdio, vínculos e isolamento", as
     const {rows:organizations} = await db.query("select id,workspace_owner_id from organizations");
     const studio = owner=>organizations.find(row=>row.workspace_owner_id===owner).id;
     const a=studio(ownerA), b=studio(ownerB), general=studio(unsegmented);
-    await db.query("update organizations set segment='estetica_automotiva' where id in ($1,$2)",[a,b]);
+    await db.query("update organizations set segment=null where id not in ($1,$2)",[a,b]);
     await db.query("insert into organization_members(organization_id,user_id,role) values($1,$2,'member'),($1,$3,'viewer')",[a,desk,viewer]);
 
     async function identity(id) {

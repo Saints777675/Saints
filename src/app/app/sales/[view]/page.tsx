@@ -5,9 +5,9 @@ import { commercialViews, type CommercialView } from "@/features/commercial/cont
 type Props={params:Promise<{view:string}>;searchParams:Promise<{organization?:string;id?:string;deal?:string;contact?:string;offer?:string;status?:string;mode?:string;page?:string;novo?:string;editar?:string}>};
 
 export default async function SalesView({params,searchParams}:Props) {
-  const [{view},{organization,id,deal,contact,offer,status,mode,page,novo,editar}]=await Promise.all([params,searchParams]);
+  const [{view},{organization,id,deal,contact,offer,status,page,novo,editar}]=await Promise.all([params,searchParams]);
   if (!commercialViews.some(item=>item===view&&item!=="documents")) notFound();
   const openOnly=view==="opportunities"&&!id&&status==="open";
   return <CommercialPage organization={organization} view={view as CommercialView} record={id} deal={deal} contact={contact} offer={offer==="1"} openOnly={openOnly}
-    studioQuotes={mode==="quotes"?{status,page,novo,editar}:undefined}/>;
+    studioQuotes={view==="proposals"?{status,page,novo,editar}:undefined}/>;
 }

@@ -41,17 +41,14 @@ export async function submitAccount(mode:string,_state:string,form:FormData):Pro
     redirect("/app");
   }
   if(mode!=="register") return "Operação indisponível.";
-  const type=value("accountType");
-  if(!["PF","PJ"].includes(type) || !short.safeParse(value("name")).success || !form.has("terms")) return "Confira o nome e o aceite dos termos.";
-  const company=value("company").trim(), alias=value("alias").trim(), cnpj=value("cnpj").replace(/[.\/-]/g,"");
-  if(type==="PJ" && (!short.safeParse(company).success || alias.length>100 || (cnpj && !/^\d{14}$/.test(cnpj)))) return "Confira os dados da empresa.";
+  if(!short.safeParse(value("name")).success || !form.has("terms")) return "Confira o nome e o aceite dos termos.";
   if(!site) return "O endereço de confirmação precisa ser configurado.";
   const warning=await leakedPasswordError(pass);
   if(warning)return warning;
   await setSessionPersistence(form.has("remember"));
   const client=await authClient();
   const {error,data}=await client.auth.signUp({email:address,password:pass,options:{emailRedirectTo:site+"/auth/confirm",data:{
-    full_name:value("name").trim(), account_type:type,terms_version:"minuta-1", ...(type==="PJ"?{company,alias,cnpj}:{})
+    full_name:value("name").trim(),terms_version:"minuta-1"
   }}});
   if(error) return "Não foi possível concluir o cadastro. Confira os dados e tente mais tarde.";
   redirect(data.session?"/onboarding":"/verify-email");
@@ -65,16 +62,8 @@ export async function signOut(){
 }
 export async function saveWorkspace(_prior:string,form:FormData):Promise<string>{
   const {client,user}=await requireUser();
-  const schema=z.object({name:short,segment:z.string().max(80),objective:z.string().max(120),display_name:short});
+  const schema=z.object({name:short,segment:z.string().max(80).optional(),objective:z.string().max(120).optional(),display_name:short});
   const values=Object.fromEntries(form);
-  if(form.get("setup")==="basic") {
-    const name=z.string().trim().min(1).max(100).safeParse(user.user_metadata.full_name).data??"Minha conta";
-    const company=z.string().trim().min(1).max(100).safeParse(user.user_metadata.company).data;
-    const {error}=await client.from("personal_workspaces").insert({display_name:name,name:company??(user.user_metadata.account_type==="PJ"?"Meu negócio":"Meu espaço"),segment:"",objective:""});
-    if(error?.code==="23505") redirect("/app");
-    if(error) return "Não foi possível salvar o espaço. Verifique a configuração do banco.";
-    redirect("/app#primeiro-orcamento");
-  }
   const result=schema.safeParse(values);
   if(!result.success) return "Confira o nome do perfil e do espaço.";
   const updated=await client.from("personal_workspaces").update(result.data).eq("owner_id",user.id).select("owner_id").maybeSingle();
@@ -83,5 +72,5 @@ export async function saveWorkspace(_prior:string,form:FormData):Promise<string>
   const {error}=await client.from("personal_workspaces").insert(result.data);
   if(error?.code==="23505") return "Este espaço já existe. Recarregue a página para editar.";
   if(error) return "Não foi possível salvar o espaço. Verifique a configuração do banco.";
-  redirect("/app#primeiro-orcamento");
+  redirect("/app");
 }

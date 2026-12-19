@@ -12,6 +12,9 @@ async function studio(page:Page,request:APIRequestContext,baseURL:string,email:s
   await page.getByLabel("Nome do seu espaço").fill(name);
   await page.getByRole("button",{name:"Criar meu espaço"}).click();
   await expect(page).toHaveURL(/\/app(?:#primeiro-orcamento)?$/);
+  if(process.env.SAINTS_FIXTURE_AUTOMOTIVE_DEFAULT==="1") {
+    await expect(page.getByRole("heading",{name:"Hoje",exact:true})).toBeVisible();
+  }
   const {data}=await (await page.request.get(api)).json();
   const org=data[0].id as string;
   expect((await request.post(provider+"/test/saints-operator",{data:{email}})).ok()).toBe(true);
@@ -49,7 +52,9 @@ for (const width of [390,1440]) test(`jornada do piloto com decisão pública e 
     const {data:{id:box}}=await boxResponse.json();
 
     await page.goto(`/app?organization=${org}`);
-    await page.getByRole("navigation",{name:"Workspace",exact:true}).getByRole("link",{name:"Orçamentos"}).click();
+    const menu=page.getByRole("navigation",{name:"Workspace",exact:true});
+    await expect(menu.getByRole("link")).toHaveText(["Hoje","Agenda","Orçamentos","Clientes e veículos","Configurações"]);
+    await menu.getByRole("link",{name:"Orçamentos"}).click();
     await expect(page.getByRole("heading",{name:"Orçamentos",exact:true})).toBeVisible();
     await page.setViewportSize({width,height:900});
     await page.getByRole("link",{name:"Novo orçamento"}).click();

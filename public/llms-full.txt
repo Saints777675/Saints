@@ -1,9 +1,7 @@
-# Saints
+# Saints para Estética Automotiva
 
-A Saints reúne atendimento, vendas, CRM e automações em um workspace. O acesso ao workspace exige uma conta.
+O estúdio cadastra clientes, veículos, serviços e boxes. A recepção prepara orçamentos e compartilha um link individual pelo WhatsApp. O cliente decide sem criar conta, e o estúdio consulta a decisão no painel.
 
-O criador de CRM sugere configurações validadas a partir de templates. O funil permite organizar oportunidades de exemplo. A Saints AI responde perguntas sobre os módulos com uma base de conhecimento local. As automações, respostas de atendimento e classificações de documentos são simuladas.
+A Agenda mostra os horários por box nas vistas Dia e Semana. A equipe confirma a reserva e acompanha chegada, execução e entrega. Na entrega, o estúdio pode registrar a próxima manutenção para organizar os contatos de retorno.
 
-Planos ilustrativos em /pricing: Free, Plus, Pro, Ultra e Enterprise. Nesta versão a contratação está em preparação.
-
-A autenticação por e-mail depende da configuração do Supabase. Documentos públicos em /terms, /privacy, /cookies, /refund-policy, /acceptable-use e /security são minutas para revisão jurídica. A seção /#duvidas responde perguntas sobre acesso e uso.
+Conheça o fluxo em /estetica-automotiva. Para cadastrar seu estúdio, acesse /register. Para abrir o painel, acesse /login.

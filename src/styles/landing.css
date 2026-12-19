@@ -6,9 +6,9 @@
 .site-bar nav {margin:0;gap:clamp(12px,1.9vw,32px)}
 .site-bar nav a {font-size:13px;color:var(--secondary)}
 .solutions-nav {position:relative;display:flex;align-items:center;gap:3px}
-.solutions-nav summary {display:grid;place-items:center;list-style:none;cursor:pointer;min-height:44px;min-width:44px;color:var(--secondary)}
+.solutions-nav summary {display:inline-flex;align-items:center;list-style:none;cursor:pointer;min-height:44px;min-width:44px;color:var(--secondary)}
 .solutions-nav summary::-webkit-details-marker {display:none}
-.solutions-nav details[open] summary svg {transform:rotate(180deg)}
+.solutions-nav[open] summary svg {transform:rotate(180deg)}
 .solutions-popover {position:absolute;top:100%;left:0;min-width:max-content;background:var(--surface);border:1px solid var(--strong);border-radius:var(--radius);padding:var(--space-2)}
 .solutions-popover .segment-nav-link {padding-inline:var(--space-3);min-height:44px}
 .mobile-menu .segment-nav-link {padding-inline-start:var(--space-4)}

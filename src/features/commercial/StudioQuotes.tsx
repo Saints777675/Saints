@@ -90,6 +90,5 @@ export async function StudioQuotes({organization,timeZone,id,options,writable}:{
         {listing.more&&page<500&&<Link className="button secondary" prefetch={false} href={studioQuoteUrl(organization,{status,page:page+1})}>Próxima</Link>}
       </nav>}
     </section>
-    <Link href={`/app/sales/opportunities?${new URLSearchParams({organization})}`} prefetch={false} className="quote-back">Pedidos e negociações</Link>
   </section>;
 }

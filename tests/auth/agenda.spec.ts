@@ -3,7 +3,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-const provider = "http://127.0.0.1:3182";
+const provider = `http://127.0.0.1:${process.env.SAINTS_FIXTURE_SUPABASE_PORT??"3182"}`;
 const api = "/api/v1/organizations";
 
 async function createAccount(
@@ -325,11 +325,10 @@ test("agenda completa por box valida Dia/Semana, fluxo de orçamento, concorrên
     // 11. Workspace sem segmento não vaza Agenda por box na navegação
     await nonSegmentPage.goto(`/app?organization=${orgNonSegment}`);
     const nonSegmentNav = nonSegmentPage.getByRole("navigation", { name: "Workspace", exact: true });
-    await expect(nonSegmentNav).toBeVisible();
-    await expect(nonSegmentNav.getByRole("link", { name: "Agenda", exact: true })).toHaveCount(0);
+    await expect(nonSegmentNav).toHaveCount(0);
     await nonSegmentPage.goto(`/app/agenda?organization=${orgNonSegment}`);
     await expect(
-      nonSegmentPage.getByText(/estúdios de Estética Automotiva/i),
+      nonSegmentPage.getByText(/quando a equipe Saints ativar o acesso/i),
     ).toBeVisible();
 
     // 12. Responsividade 390x844 (mobile agrupado por box, zero scroll horizontal, alvos >= 44px, Axe 0 violações)

@@ -38,22 +38,22 @@ export function Contacts({organization,record,data,dispatch,writable,canDeleteHi
 
   if(record) return current?<section className="sa-card" aria-label="Perfil do contato">
     <div className="commercial-detail-heading"><div><p>{current.customer_at?"Cliente":"Contato"}</p><h2>{current.name}</h2></div><Link prefetch={false} className="button secondary" href={commercialUrl(organization,"contacts")}>Ver todos</Link></div>
-    <dl className="commercial-data"><div><dt>E-mail</dt><dd>{current.email||"Não informado"}</dd></div><div><dt>{studio?"WhatsApp":"Telefone"}</dt><dd>{current.phone||"Não informado"}</dd></div><div><dt>Empresa</dt><dd>{data.companies.find(item=>item.id===current.company_id)?.name||"Não informada"}</dd></div></dl>
+    <dl className="commercial-data"><div><dt>E-mail</dt><dd>{current.email||"Não informado"}</dd></div><div><dt>{studio?"WhatsApp":"Telefone"}</dt><dd>{current.phone||"Não informado"}</dd></div>{!studio&&<div><dt>Empresa</dt><dd>{data.companies.find(item=>item.id===current.company_id)?.name||"Não informada"}</dd></div>}</dl>
     {current.notes&&<p className="commercial-note">{current.notes}</p>}
     {writable&&<>
       <div className="sa-actions"><Button variant="secondary" onClick={()=>flag("favorite",!current.favorite)}>{current.favorite?"Remover dos favoritos":"Favoritar contato"}</Button><Button variant="secondary" onClick={()=>flag("archive",!current.archived_at)}>{current.archived_at?"Restaurar contato":"Arquivar contato"}</Button></div>
       <details><summary>Editar dados do contato</summary><Form label="Salvar contato" onSave={async values=>{
-        await dispatch({action:"update_contact",id:current.id,name:field(values,"name"),email:field(values,"email"),phone:field(values,"phone"),company_id:field(values,"company")||null,notes:field(values,"notes")});setMessage("Contato atualizado.");
+        await dispatch({action:"update_contact",id:current.id,name:field(values,"name"),email:field(values,"email"),phone:field(values,"phone"),company_id:studio?current.company_id:field(values,"company")||null,notes:field(values,"notes")});setMessage("Contato atualizado.");
       }}>
         <label>Nome<input className="sa-input" name="name" defaultValue={current.name} maxLength={90} required/></label><label>E-mail<input className="sa-input" name="email" type="email" defaultValue={current.email} maxLength={254}/></label><label>{studio?"WhatsApp":"Telefone"}<input className="sa-input" name="phone" type="tel" defaultValue={current.phone} maxLength={40}/></label>
-        <label>Empresa<select name="company" defaultValue={current.company_id??""}><option value="">Sem empresa</option>{data.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        {!studio&&<label>Empresa<select name="company" defaultValue={current.company_id??""}><option value="">Sem empresa</option>{data.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
         <label>Observações<textarea name="notes" defaultValue={current.notes} maxLength={2000}/></label>
       </Form></details>
     </>}
     {studio && <CustomerVehicles vehicles={data.vehicles} page={vehiclePage} more={data.moreVehicles}
       onPage={onVehiclePage} writable={writable&&!current.archived_at}
       onLink={vehicle=>dispatch({action:"link_vehicle",contact:current.id,vehicle})}/>}
-    <ContactReviewControls organization={organization} contactId={current.id} writable={writable} canDeleteHistory={canDeleteHistory}/>
+    {!studio&&<ContactReviewControls organization={organization} contactId={current.id} writable={writable} canDeleteHistory={canDeleteHistory}/>}
     <p role="status">{message}</p>
   </section>:null;
 
@@ -64,8 +64,9 @@ export function Contacts({organization,record,data,dispatch,writable,canDeleteHi
         const response=await dispatch({action:"create_contact",contact:{name:field(values,"name"),email:field(values,"email"),phone:field(values,"phone"),company:field(values,"company"),customer:studio||values.has("customer")}});
         if(response&&typeof response==="object"&&"id" in response&&typeof response.id==="string")router.push(commercialUrl(organization,"contacts",{id:response.id}));
       }}>
-        <label>{studio?"Nome do cliente":"Nome do contato"}<input className="sa-input" name="name" maxLength={90} required/></label><label>E-mail<input className="sa-input" name="email" type="email" maxLength={254}/></label><label>{studio?"WhatsApp":"Telefone"}<input className="sa-input" name="phone" type="tel" maxLength={40}/></label><label>Empresa<input className="sa-input" name="company" maxLength={120} list="commercial-company-options"/></label>
-        <datalist id="commercial-company-options">{data.companies.map(item=><option key={item.id} value={item.name}/>)}</datalist>
+        <label>{studio?"Nome do cliente":"Nome do contato"}<input className="sa-input" name="name" maxLength={90} required/></label><label>E-mail<input className="sa-input" name="email" type="email" maxLength={254}/></label><label>{studio?"WhatsApp":"Telefone"}<input className="sa-input" name="phone" type="tel" maxLength={40}/></label>
+        {!studio&&<><label>Empresa<input className="sa-input" name="company" maxLength={120} list="commercial-company-options"/></label>
+        <datalist id="commercial-company-options">{data.companies.map(item=><option key={item.id} value={item.name}/>)}</datalist></>}
         {!studio&&<label className="checkbox"><input name="customer" type="checkbox"/> Já é cliente</label>}
       </Form>
     </details>}
@@ -74,7 +75,7 @@ export function Contacts({organization,record,data,dispatch,writable,canDeleteHi
       <span>{item.customer_at?"Cliente":"Contato"}{item.favorite?" · Favorito":""}{item.archived_at?" · Arquivado":""}</span>
       {studio && item.phone ? <p>{item.phone}</p> : item.email && <p>{item.email}</p>}
     </li>)}</ul>:<p>Nenhum contato corresponde a esta consulta.</p>}</section>
-    <details className="sa-card"><summary>Empresas</summary>
+    {!studio&&<details className="sa-card"><summary>Empresas</summary>
       {data.companies.length>0&&<ul className="commercial-rows">{data.companies.map(item=><li key={item.id}><strong>{item.name}</strong>{item.website&&<span>{item.website}</span>}{writable&&<Button variant="secondary" onClick={()=>{setCompany(item.id);setMessage("");}}>Editar empresa</Button>}</li>)}</ul>}
       {writable&&<Form key={company??"new"} label={currentCompany?"Salvar empresa":"Cadastrar empresa"} onSave={async values=>{
         await dispatch({action:"save_company",id:company,name:field(values,"name"),website:field(values,"website")});setCompany(undefined);setMessage("Empresa salva no espaço.");
@@ -82,6 +83,6 @@ export function Contacts({organization,record,data,dispatch,writable,canDeleteHi
         <label>Nome da empresa<input className="sa-input" name="name" defaultValue={currentCompany?.name} maxLength={120} required/></label><label>Site da empresa<input className="sa-input" name="website" defaultValue={currentCompany?.website} type="url" maxLength={300}/></label>
         {currentCompany&&<Button variant="secondary" onClick={()=>setCompany(undefined)}>Cancelar edição</Button>}
       </Form>}<p role="status">{message}</p>
-    </details>
+    </details>}
   </>;
 }

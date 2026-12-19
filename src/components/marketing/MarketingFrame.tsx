@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { Signature } from "@/components/layout/Signature";
 import { navigation } from "@/config/landing";
 import { CookieControls } from "@/features/public/CookieControls";
@@ -22,9 +21,6 @@ export function MarketingFrame({children}: {children: ReactNode}) {
           <div>
             <h3>Institucional</h3>
             <NoticeButton notice="contact">Contato</NoticeButton>
-            <NoticeButton notice="status">Status dos recursos</NoticeButton>
-            <Link prefetch={false} href="/help">Ajuda</Link>
-            <Link prefetch={false} href="/design-system">Design System <ArrowUpRight size={13}/></Link>
           </div>
           <div><h3>Políticas</h3>{policyLinks.map(({href,title})=><Link prefetch={false} key={href} href={href}>{title}</Link>)}<CookieControls/></div>
         </div>

@@ -35,6 +35,7 @@ async function setup(t) {
   const { rows } = await db.query("select id,workspace_owner_id from organizations");
   const org = rows.find(row => row.workspace_owner_id === owner).id;
   const other = rows.find(row => row.workspace_owner_id === outsider).id;
+  await db.query("update organizations set segment=null");
   await db.query(`
     insert into organization_members (organization_id,user_id,role)
     values ($1,$2,'member'),($1,$3,'member'),($1,$4,'viewer')

@@ -58,14 +58,14 @@ function History({organization,values,members}:{organization:string;values:Activ
   </section>;
 }
 
-function Related({organization,view,id,data,writable,dispatch}:{organization:string;view:"leads"|"opportunities"|"contacts";id:string;data:CommercialData;writable:boolean;dispatch:(command:CommercialCommand)=>Promise<unknown>}) {
+function Related({organization,view,id,data,writable,dispatch,studio}:{organization:string;view:"leads"|"opportunities"|"contacts";id:string;data:CommercialData;writable:boolean;dispatch:(command:CommercialCommand)=>Promise<unknown>;studio:boolean}) {
   const [pending,setPending]=useState(false);
   const [message,setMessage]=useState("");
   const deal = view === "opportunities" ? data.rows[0] as Negotiation : undefined;
   return <>
     {Boolean(data.relatedDeals.length||data.relatedDocuments.length||data.relatedContacts.length)&&<section className="sa-card" aria-label="Registros relacionados"><h2>Registros relacionados</h2>
       <ul className="commercial-rows">{data.relatedDeals.map(item=><li key={item.id}><Link href={commercialUrl(organization,"opportunities",{id:item.id})} prefetch={false}>{item.title}</Link>{item.next_contact&&<span>Próximo retorno · {displayDate(item.next_contact)}</span>}{item.next_action&&<p>{item.next_action}</p>}</li>)}
-      {data.relatedDocuments.map(item=><li key={item.id}><Link href={commercialUrl(organization,"documents",{id:item.id})} prefetch={false}>{item.title}</Link></li>)}
+      {data.relatedDocuments.map(item=><li key={item.id}><Link href={commercialUrl(organization,studio?"proposals":"documents",{id:item.id})} prefetch={false}>{item.title}</Link></li>)}
       {data.relatedContacts.filter(person=>person.id!==id).map(person=><li key={person.id}><Link href={commercialUrl(organization,"contacts",{id:person.id})} prefetch={false}>{person.name}</Link><span>Contato da mesma empresa</span></li>)}</ul>
     </section>}
     <History organization={organization} members={data.members} values={data.entries}/>
@@ -82,7 +82,7 @@ function Related({organization,view,id,data,writable,dispatch}:{organization:str
       <label>Tipo<select name="kind"><option value="note">Anotação</option><option value="response">Resposta recebida</option></select></label><label>Registro<textarea name="note" maxLength={500} required/></label>
       <Button type="submit" disabled={pending}>Salvar atividade</Button><span role="status">{message}</span>
     </form></details>}
-    <CommercialAssistantTools organizationId={organization} canWrite={writable} leadId={view==="leads"?id:undefined} contactId={view==="contacts"?id:undefined} crmId={deal?.crm_id} opportunityId={deal?.id}/>
+    {!studio&&<CommercialAssistantTools organizationId={organization} canWrite={writable} leadId={view==="leads"?id:undefined} contactId={view==="contacts"?id:undefined} crmId={deal?.crm_id} opportunityId={deal?.id}/>}
   </>;
 }
 
@@ -164,7 +164,7 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
         <label className="checkbox"><input type="checkbox" checked={Boolean(settings.favorite)} onChange={event=>{setSettings({...settings,favorite:event.target.checked});setPage(1);}}/> Favoritos</label>
         {!openOnly&&<label className="checkbox"><input type="checkbox" checked={Boolean(settings.archive)} onChange={event=>{setSettings({...settings,archive:event.target.checked});setPage(1);}}/> Arquivados</label>}</>}
       {!essential&&(view==="leads"||view==="opportunities")&&<label>Tag<input className="sa-input" name="tag" maxLength={32}/></label>}
-      {view==="contacts"&&<label>Empresa<select className="sa-input" name="company"><option value="">Todas</option>{data?.companies.map(company=><option key={company.id} value={company.id}>{company.name}</option>)}</select></label>}
+      {view==="contacts"&&!studioContacts&&<label>Empresa<select className="sa-input" name="company"><option value="">Todas</option>{data?.companies.map(company=><option key={company.id} value={company.id}>{company.name}</option>)}</select></label>}
       {!essential&&(view==="leads"||view==="contacts")&&<><label className="checkbox"><input type="checkbox" name="favorite" value="true"/> Favoritos</label><label className="checkbox"><input type="checkbox" name="archive" value="true"/> Arquivados</label></>}
       {view==="contacts"&&<label className="checkbox"><input type="checkbox" name="customer" value="true"/> Somente clientes</label>}
       <Button type="submit" variant="secondary">{studioContacts?"Buscar":"Aplicar filtros"}</Button>
@@ -181,7 +181,7 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
       {(view==="documents"||view==="proposals")&&<Documents organization={organization} data={data} record={record} defaultDeal={deal} defaultContact={contact} dispatch={dispatch} refresh={refresh} writable={writable}/>}
       {view==="activities"&&<History organization={organization} values={data.rows as Activity[]} members={data.members}/>}
       {view==="follow-ups"&&<Returns organization={organization} data={data}/>}
-      {record&&(view==="leads"||view==="opportunities"||view==="contacts")&&<Related organization={organization} view={view} id={record} data={data} writable={writable} dispatch={dispatch}/>}
+      {record&&(view==="leads"||view==="opportunities"||view==="contacts")&&<Related organization={organization} view={view} id={record} data={data} writable={writable} dispatch={dispatch} studio={studioContacts}/>}
       {!record&&(page>1||data.more)&&<nav className="sa-actions" aria-label="Paginação comercial"><Button variant="secondary" disabled={page===1||loading} onClick={()=>setPage(page-1)}>Anterior</Button><span>Página {page}</span><Button variant="secondary" disabled={!data.more||loading} onClick={()=>setPage(page+1)}>Próxima</Button></nav>}
     </>}
   </div>;

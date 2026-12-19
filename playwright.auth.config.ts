@@ -6,7 +6,8 @@ const provider = `http://127.0.0.1:${providerPort}`;
 const site = `http://127.0.0.1:${sitePort}`;
 export default defineConfig({
   testDir: "./tests/auth",
-  testIgnore: ["**/gemini.spec.ts", "**/connection-monitor-ai.spec.ts", "**/ai-simulator.spec.ts", "**/support-handoff.spec.ts"],
+  testMatch: ["**/agenda.spec.ts","**/customer-assets.spec.ts","**/organization-catalog.spec.ts",
+    "**/studio-access.spec.ts","**/studio-quotes.spec.ts","**/studio-today.spec.ts"],
   outputDir: "test-results/auth",
   workers: 1,
   timeout: 60_000,

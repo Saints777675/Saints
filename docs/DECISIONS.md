@@ -1,5 +1,9 @@
 # Decisões arquiteturais da Etapa 06.1
 
+## Posicionamento da Saints para Estética Automotiva
+
+O fundador aprovou concentrar a experiência pública e autenticada em Estética Automotiva. O menu **Soluções** aponta para a explicação do produto. Cadastros novos recebem o segmento automaticamente e organizações existentes conservam seus dados e vínculos. A equipe Saints mantém a ativação de espaços legados e as métricas do piloto. CRM e IA compartilhados permanecem disponíveis como base da operação e de futuras entregas.
+
 | Decisão | Motivação e consequência |
 | --- | --- |
 | Organização ativa em URL e cookie validado | Links diretos mantêm contexto. O servidor confere cada seleção. A troca explícita persiste a preferência sem mudar os papéis. |
