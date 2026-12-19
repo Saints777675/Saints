@@ -28,7 +28,7 @@ type AgendaReservationDialogProps = {
   prefillQuote?: AgendaQuotePrefill | null;
   busy: boolean;
   submitError: string;
-  onClose: () => void;
+  onClose: (saved?: boolean) => void;
   onSubmit: (payload: CreateReservationInput) => Promise<boolean>;
 };
 
@@ -272,7 +272,7 @@ export function AgendaReservationDialog({
     setInvalidFields(new Set());
     setLocalError("");
     const ok = await onSubmit(parsed.data);
-    if (ok) onClose();
+    if (ok) onClose(true);
   }
 
   const displayedError = localError || submitError;
@@ -291,7 +291,7 @@ export function AgendaReservationDialog({
           <h2 id={titleId}>Nova reserva no box</h2>
           <p>Vincule um orçamento aprovado ou monte uma reserva direta com proteção contra conflito de horários.</p>
         </div>
-        <Button variant="secondary" aria-label="Fechar janela de nova reserva" className="workspace-tool" onClick={onClose}>
+        <Button variant="secondary" aria-label="Fechar janela de nova reserva" className="workspace-tool" onClick={()=>onClose()}>
           <X size={17} aria-hidden="true" />
         </Button>
       </div>
@@ -538,7 +538,7 @@ export function AgendaReservationDialog({
         )}
 
         <div className="agenda-dialog-footer">
-          <Button variant="secondary" disabled={busy} onClick={onClose}>
+          <Button variant="secondary" disabled={busy} onClick={()=>onClose()}>
             Cancelar
           </Button>
           <Button type="submit" disabled={busy || !options.resources.length || !options.services.length}>

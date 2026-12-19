@@ -14,7 +14,7 @@ type AgendaBlockDialogProps = {
   defaultResourceId?: string | null;
   busy: boolean;
   submitError: string;
-  onClose: () => void;
+  onClose: (saved?: boolean) => void;
   onSubmit: (payload: CreateReservationInput) => Promise<boolean>;
 };
 
@@ -91,7 +91,7 @@ export function AgendaBlockDialog({
     setInvalidFields(new Set());
     setLocalError("");
     const ok = await onSubmit(parsed.data);
-    if (ok) onClose();
+    if (ok) onClose(true);
   }
 
   const displayedError = localError || submitError;
@@ -110,7 +110,7 @@ export function AgendaBlockDialog({
           <h2 id={titleId}>Bloquear horário no box</h2>
           <p>Reserve uma janela de manutenção, treinamento ou limpeza para impedir novas reservas nesse período.</p>
         </div>
-        <Button variant="secondary" aria-label="Fechar janela de bloqueio" className="workspace-tool" onClick={onClose}>
+        <Button variant="secondary" aria-label="Fechar janela de bloqueio" className="workspace-tool" onClick={()=>onClose()}>
           <X size={17} aria-hidden="true" />
         </Button>
       </div>
@@ -230,7 +230,7 @@ export function AgendaBlockDialog({
         )}
 
         <div className="agenda-dialog-footer">
-          <Button variant="secondary" disabled={busy} onClick={onClose}>
+          <Button variant="secondary" disabled={busy} onClick={()=>onClose()}>
             Cancelar
           </Button>
           <Button type="submit" disabled={busy || !resources.length}>

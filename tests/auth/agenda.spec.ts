@@ -271,6 +271,10 @@ test("agenda completa por box valida Dia/Semana, fluxo de orçamento, concorrên
     await expect(resDialog).toBeHidden();
     await expect(detailPanel).toContainText("Porsche 911 Carrera");
     await expect(detailPanel).toContainText("Aprovado");
+    await expect(page).toHaveURL(/[?&]reservationId=[0-9a-f-]{36}/);
+    await page.reload();
+    await expect(detailPanel).toContainText("Porsche 911 Carrera");
+    await expect(detailPanel).toContainText("Aprovado");
 
     // 9. Concorrência: 2 POSTs HTTP simultâneos para o mesmo box e intervalo -> exatamente [201, 409]
     const concurrentPayload = {

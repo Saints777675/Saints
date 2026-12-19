@@ -212,6 +212,7 @@ export function AgendaWorkspace({
               date: next.date,
               box: next.resourceId,
               includeSunday: next.includeSunday,
+              reservationId: opts?.selectId ?? undefined,
             }),
             { scroll: false },
           );
@@ -272,13 +273,13 @@ export function AgendaWorkspace({
     setBlockDialogOpen(true);
   }
 
-  function closeDialogs() {
+  function closeDialogs(saved = false) {
     const hadInitialIntent = Boolean(prefillQuote || initialOpenCreate);
     setReservationDialogOpen(false);
     setBlockDialogOpen(false);
     setDialogError("");
     setPrefillQuote(null);
-    if (hadInitialIntent) {
+    if (hadInitialIntent && !saved) {
       router.replace(
         agendaUrl(snapshot.organizationId, {
           view: snapshot.view,

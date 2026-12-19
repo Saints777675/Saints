@@ -5,6 +5,7 @@
 - Concentra o site, o cadastro e o painel em Estética Automotiva. Soluções abre a página sobre orçamentos, agenda por box, atendimento e manutenção.
 - Retira as páginas e a navegação da oferta empresarial anterior. O fluxo do estúdio mantém clientes, veículos, orçamentos, agenda, retornos e configurações.
 - Configura Estética Automotiva como segmento padrão para novas organizações e preserva os registros existentes.
+- Mantém a reserva selecionada depois de agendar a partir de um orçamento aprovado, inclusive ao atualizar a página.
 
 ## 2026-12-19 · Dados do piloto de Estética Automotiva 09
 
