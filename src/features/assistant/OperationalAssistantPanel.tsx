@@ -782,7 +782,7 @@ export function OperationalAssistantPanel({
           <div className="saints-ai-ops-heading">
             <h2 id={`${baseId}-heading`}>Central operacional Saints IA</h2>
             {!minimized && (
-              <p>Consulte dados reais do workspace, prepare WhatsApp, crie mídia e confirme alterações com segurança.</p>
+              <p>Consulte a agenda, prepare mensagens e revise as alterações antes de confirmar.</p>
             )}
           </div>
           <Button

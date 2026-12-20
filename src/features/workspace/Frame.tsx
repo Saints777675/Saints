@@ -10,7 +10,7 @@ export function WorkspaceFrame({ children, name, displayName }: { children: Reac
   return <div className="workspace">
     <a className="skip" href="#workspace-content">Ir para o conteúdo</a>
     <aside>
-      <Link prefetch={false} href="/" aria-label="Saints, início"><Signature/></Link>
+      <Link prefetch={false} href="/" aria-label="Saints, início"><Signature chromeMark/></Link>
       <WorkspaceNav/>
     </aside>
     <div className="workspace-body">

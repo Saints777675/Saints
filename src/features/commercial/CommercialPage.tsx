@@ -46,12 +46,12 @@ export async function CommercialPage({organization,view="leads",record,deal,cont
     : commercialLabels[view];
   return <section className="commercial-page">
     <div className="commercial-heading">
-      <p className={studioContacts?"today-overline":undefined}>{studioContacts?"CRM adaptado · busca por nome, WhatsApp e placa":"Seu espaço comercial"}</p>
+      <p className={studioContacts?"today-overline":undefined}>{studioContacts?"Busca por nome, WhatsApp ou placa":"Seu espaço comercial"}</p>
       <h1>{title}</h1>
       <p>{description}</p>
     </div>
     {active.segment&&view==="proposals"&&<Link className="button secondary" prefetch={false} href={studioQuoteUrl(active.id)}>Orçamentos do estúdio</Link>}
-    {!essential&&<nav className="commercial-nav" aria-label="Áreas comerciais">
+    {!essential&&!studioContacts&&<nav className="commercial-nav" aria-label="Áreas comerciais">
       {Object.entries(commercialLabels).map(([key,[label]])=><Link key={key} className="button secondary" aria-current={view===key?"page":undefined} prefetch={false} href={commercialUrl(active.id,key as CommercialView)}>{label}</Link>)}
     </nav>}
     <CommercialWorkspace key={`${active.id}/${view}/${record??""}/${deal??""}/${contact??""}/${String(offer)}/${openOnly}`} organization={active.id} role={active.role} essential={essential} view={view} record={record} deal={deal} contact={contact} offer={offer} openOnly={openOnly} studioContacts={studioContacts} initialReturns={initialReturns}/>

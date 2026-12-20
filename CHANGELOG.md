@@ -2,6 +2,8 @@
 
 ## Saints · Estética Automotiva
 
+- Os seis módulos do painel adotam o acabamento cromado da página inicial. A Saints IA destaca a aba ativa, o histórico e o campo de mensagem. Clientes e veículos passa a exibir apenas a navegação do estúdio.
+
 - A página inicial apresenta o estúdio em uma grade interativa com três boxes de demonstração, orçamento, canais de contato e etapas do pátio. Entrar abre o painel livre em /app.
 - A navegação destaca o módulo ativo. A home respeita movimento reduzido e mantém o texto legível durante a rolagem.
 

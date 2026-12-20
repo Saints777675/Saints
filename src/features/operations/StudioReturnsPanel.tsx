@@ -219,7 +219,7 @@ export function StudioReturnsPanel({
     <section id={id} className="returns-panel" aria-labelledby={headingId}>
       <div className="returns-panel-header">
         <div className="returns-panel-kicker-row">
-          <span className="returns-panel-kicker">Recorrência no piloto</span>
+          <span className="returns-panel-kicker">Manutenção</span>
           <span className="returns-manual-pill">Manual</span>
         </div>
         <HeadingTag id={headingId}>Lista de retorno manual</HeadingTag>
