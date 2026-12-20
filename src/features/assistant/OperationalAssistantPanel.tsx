@@ -778,24 +778,11 @@ export function OperationalAssistantPanel({
       aria-labelledby={`${baseId}-heading`}
     >
       <div className="saints-ai-ops-header">
-        <div className="saints-ai-ops-heading">
-          <h2 id={`${baseId}-heading`}>Central operacional Saints IA</h2>
-          {!minimized && (
-            <p>Consulte dados reais do workspace, prepare WhatsApp, crie mídia e confirme alterações com segurança.</p>
-          )}
-        </div>
-        <div className="saints-ai-ops-header-actions">
-          <div className="saints-ai-context-pills">
-            <span className="saints-ai-pill">
-              <Bot size={14} aria-hidden="true" />
-              {workspaceTitle}
-            </span>
+        <div className="saints-ai-ops-title-row">
+          <div className="saints-ai-ops-heading">
+            <h2 id={`${baseId}-heading`}>Central operacional Saints IA</h2>
             {!minimized && (
-              <>
-                <span className="saints-ai-pill saints-ai-pill--secondary">{segmentPillLabel}</span>
-                <span className="saints-ai-pill saints-ai-pill--secondary">Perfil: {rolePillLabel}</span>
-                <span className="saints-ai-pill saints-ai-pill--secondary">Tela: {screenLabels[resolvedScreen]}</span>
-              </>
+              <p>Consulte dados reais do workspace, prepare WhatsApp, crie mídia e confirme alterações com segurança.</p>
             )}
           </div>
           <Button
@@ -819,6 +806,17 @@ export function OperationalAssistantPanel({
             )}
           </Button>
         </div>
+        {!minimized && (
+          <div className="saints-ai-context-pills">
+            <span className="saints-ai-pill">
+              <Bot size={14} aria-hidden="true" />
+              {workspaceTitle}
+            </span>
+            <span className="saints-ai-pill saints-ai-pill--secondary">{segmentPillLabel}</span>
+            <span className="saints-ai-pill saints-ai-pill--secondary">Perfil: {rolePillLabel}</span>
+            <span className="saints-ai-pill saints-ai-pill--secondary">Tela: {screenLabels[resolvedScreen]}</span>
+          </div>
+        )}
       </div>
 
       {!minimized && (
