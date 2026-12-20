@@ -5,6 +5,7 @@ for (const width of [390, 1440]) test(`Home livre e botão Entrar levando direto
   await page.goto("/");
 
   const hero = page.locator(".landing-hero");
+  await expect(hero.locator(".hero-spark")).toHaveCount(0);
   await expect(hero.getByRole("heading", { name: /Simplifique o trabalho.*Multiplique o potencial/ })).toBeVisible();
   await expect(hero.getByRole("link", { name: /^Entrar$/ })).toHaveAttribute("href", "/app");
   await expect(hero.getByRole("link", { name: "Conhecer Estética Automotiva", exact: true })).toHaveAttribute("href", "/estetica-automotiva");

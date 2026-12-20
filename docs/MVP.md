@@ -1,5 +1,13 @@
 # Saints · MVP demonstrativo
 
+## Prévia local do painel
+
+Após `pnpm build`, execute `pnpm preview:local` para abrir `http://127.0.0.1:3242`. Uma porta diferente pode ser informada como argumento. O comando configura o endereço da prévia com a mesma porta usada pelo Next.js. A divergência entre esses valores causava o HTTP 403 na consulta de Clientes e veículos.
+
+A regressão no Playwright cobre a listagem e a busca por placa, o bloqueio de origem externa, as seis abas e a consulta de agenda pela Saints IA. O cenário de escrita usa dados fictícios no Chrome para cadastrar cliente e box, registrar chegada e aprovar orçamento pelo link público a 390 px. Os testes de PostgreSQL embarcado cobrem separadamente isolamento, reservas, atendimento, retornos, catálogo e regras de orçamento. Os serviços externos ficam fora dessa verificação local.
+
+Passaram o build, o lint, os 55 testes unitários e os 20 testes de banco. A página inicial foi conferida em 390 e 1440 px sem rolagem horizontal.
+
 ## Orçamentos do estúdio
 
 Em **Orçamentos**, Dono e Recepção podem criar o rascunho para um cliente com veículo vinculado, adicionar serviços ativos e informar quantidade, preço unitário e validade. **Copiar link** ou **Compartilhar pelo WhatsApp do estúdio** disponibiliza a versão ao cliente. O histórico mostra envio e decisão. No link público, o cliente vê os itens e decide sem conta até o fim do dia de validade no fuso do estúdio.

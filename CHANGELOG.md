@@ -2,6 +2,9 @@
 
 ## Saints · Estética Automotiva
 
+- A prévia local usa a mesma origem no navegador e no servidor para carregar Clientes e veículos. Os itens fictícios dos orçamentos seguem o contrato da página pública de aprovação.
+- A página inicial perde as estrelas, a grade do topo, divisórias decorativas e rótulos redundantes.
+
 - Os seis módulos do painel adotam o acabamento cromado da página inicial. A Saints IA destaca a aba ativa, o histórico e o campo de mensagem. Clientes e veículos passa a exibir apenas a navegação do estúdio.
 
 - A página inicial apresenta o estúdio em uma grade interativa com três boxes de demonstração, orçamento, canais de contato e etapas do pátio. Entrar abre o painel livre em /app.

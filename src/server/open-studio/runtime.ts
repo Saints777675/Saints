@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import type { QuoteLine, StudioQuoteInput } from "@/features/commercial/studio-quote-contract";
 
 export const OPEN_STUDIO_USER_ID = "00000000-0000-4000-8000-000000000101";
 export const OPEN_STUDIO_ORG_ID = "00000000-0000-4000-8000-000000000201";
@@ -58,13 +59,6 @@ type AssetRow = {
   last_service_name: string | null;
   last_service_at: string | null;
   next_maintenance_on: string | null;
-};
-
-type QuoteLine = {
-  service: string;
-  name: string;
-  quantity: number;
-  unit_cents: number;
 };
 
 type QuoteDocRow = {
@@ -335,7 +329,7 @@ function createInitialStore(): OpenStudioStore {
       quote_details: {
         studio: OPEN_STUDIO_NAME,
         vehicle: { brand: "BMW", model: "320i", plate: "ABC4D21" },
-        lines: [{ service: srvPolimento, name: "Polimento Técnico + Vitrificação 9H", quantity: 1, unit_cents: 185000 }],
+        lines: [{ service: srvPolimento, name: "Polimento Técnico + Vitrificação 9H", description: "", quantity: 1, unit_cents: 185000 }],
       },
       snapshot: { title: "Polimento Técnico + Vitrificação 9H · BMW 320i", client_name: "Rafael Mendes", amount_cents: 185000, expires_on: in14Days },
     }],
@@ -357,7 +351,7 @@ function createInitialStore(): OpenStudioStore {
       quote_details: {
         studio: OPEN_STUDIO_NAME,
         vehicle: { brand: "Porsche", model: "Macan", plate: "XYZ9K88" },
-        lines: [{ service: srvPpf, name: "PPF Frontal Completo", quantity: 1, unit_cents: 540000 }],
+        lines: [{ service: srvPpf, name: "PPF Frontal Completo", description: "", quantity: 1, unit_cents: 540000 }],
       },
       snapshot: { title: "PPF Frontal Completo · Porsche Macan", client_name: "Camila Rocha", amount_cents: 540000, expires_on: in30Days },
     }],
@@ -378,7 +372,7 @@ function createInitialStore(): OpenStudioStore {
       quote_details: {
         studio: OPEN_STUDIO_NAME,
         vehicle: { brand: "Audi", model: "Q3", plate: "JKL2M10" },
-        lines: [{ service: srvHigienizacao, name: "Higienização Interna + Selante", quantity: 1, unit_cents: 45000 }],
+        lines: [{ service: srvHigienizacao, name: "Higienização Interna + Selante", description: "", quantity: 1, unit_cents: 45000 }],
       },
       snapshot: { title: "Higienização Interna + Selante · Audi Q3", client_name: "Mariana Costa", amount_cents: 45000, expires_on: in14Days },
     }],
@@ -399,7 +393,7 @@ function createInitialStore(): OpenStudioStore {
       quote_details: {
         studio: OPEN_STUDIO_NAME,
         vehicle: { brand: "Jeep", model: "Compass", plate: "MNO7P33" },
-        lines: [{ service: srvManutencao, name: "Manutenção de Vitrificação", quantity: 1, unit_cents: 62000 }],
+        lines: [{ service: srvManutencao, name: "Manutenção de Vitrificação", description: "", quantity: 1, unit_cents: 62000 }],
       },
       snapshot: { title: "Manutenção de Vitrificação · Jeep Compass", client_name: "Bruno Almeida", amount_cents: 62000, expires_on: in14Days },
     }],
@@ -1334,7 +1328,7 @@ export async function openStudioFetch(input: RequestInfo | URL, init?: RequestIn
         const assetId = String(body.asset ?? "");
         const title = String(body.title ?? "");
         const expiresOn = String(body.expires_on ?? addDaysYmd(saoPauloTodayYmd(), 7));
-        const rawLines = Array.isArray(body.lines) ? (body.lines as Array<{ service: string; quantity: number; unit_cents: number }>) : [];
+        const rawLines = Array.isArray(body.lines) ? body.lines as StudioQuoteInput["lines"] : [];
         const contact = store.contacts.get(contactId);
         const asset = store.assets.get(assetId);
         if (!contact || !asset || asset.contact_id !== contactId) return jsonResponse(404, { code: "P0002" });

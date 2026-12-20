@@ -9,8 +9,8 @@ import { MotionSurface } from "./MotionSurface";
 import { SiteHeader } from "./SiteHeader";
 import "@/styles/landing.css";
 
-export function MarketingFrame({ children }: { children: ReactNode }) {
-  return <div id="inicio" className="landing">
+export function MarketingFrame({ children, home = false }: { children: ReactNode; home?: boolean }) {
+  return <div id="inicio" className={home ? "landing landing-home" : "landing"}>
     <AccessProvider>
       <MotionSurface/>
       <a className="skip" href="#conteudo">Ir para o conteúdo</a>
