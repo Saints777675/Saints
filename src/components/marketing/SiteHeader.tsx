@@ -34,10 +34,10 @@ export function SiteHeader({ chromeMark = false }: { chromeMark?: boolean }) {
   </details>;
 
   return <header className="site-header"><div className="site-bar">
-    <Link prefetch={false} href="/" className="site-brand" aria-label="Saints, início"><Signature chromeMark={chromeMark} symbolOnly={chromeMark}/></Link>
+    <Link prefetch={false} href="/" className="site-brand" aria-label="Saints, início"><Signature chromeMark={chromeMark}/></Link>
     <nav aria-label="Navegação principal">{solutions(false)}</nav>
     <div className="header-actions">
-      <Link prefetch={false} className="button primary" href="/app">Entrar</Link>
+      <Link prefetch={false} className="button primary button-sheen" href="/app">Entrar</Link>
     </div>
     <details className="mobile-menu" ref={menu} onKeyDown={event => {
       if (event.key === "Escape" && menu.current) {

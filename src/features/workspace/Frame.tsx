@@ -16,7 +16,7 @@ export function WorkspaceFrame({ children, name, displayName }: { children: Reac
     <div className="workspace-body">
       <header>
         <div className="workspace-heading workspace-heading-private">
-          <span>Estética Automotiva</span>
+          <span>Estética Automotiva · Demonstração</span>
           <WorkspaceTitle fallback={name}/>
           <WorkspaceBreadcrumbs/>
         </div>

@@ -284,3 +284,21 @@
   margin-block: 10px 0;
   max-width: 640px;
 }
+
+.workspace .workspace-body { background: var(--bg); }
+.workspace .workspace-body > header, .workspace .today-box-card {
+  background: linear-gradient(180deg, var(--surface), var(--subtle));
+  box-shadow: inset 0 1px rgb(255 255 255 / 14%);
+}
+.workspace :is(.workspace-menu,.workspace-mobile-menu) nav a[aria-current="page"] {
+  background: var(--white);
+  color: var(--black);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace nav a { transition: background-color 150ms ease, color 150ms ease; }
+}
+
+.workspace :focus-visible { outline: 2px solid var(--white); outline-offset: 3px; box-shadow: 0 0 0 4px var(--black); }
+@media (prefers-reduced-motion: reduce) {
+  .workspace *, .workspace *::before, .workspace *::after { animation: none !important; transition: none !important; }
+}

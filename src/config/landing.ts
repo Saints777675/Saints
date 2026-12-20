@@ -3,7 +3,7 @@ export const navigation = [
 ] as const;
 
 export const budgetPromise =
-  "A plataforma da Saints para estúdios de estética automotiva: orçamentos pelo WhatsApp, aprovação no celular, agenda por box e operação diária em um só painel.";
+  "Envie orçamentos pelo WhatsApp, receba a aprovação pelo celular e reserve o box para cada serviço.";
 
 export const automotiveHomeSteps = [
   [
@@ -65,8 +65,8 @@ export const questions = [
     "A agenda organiza reservas nas visões Dia e Semana completa, vinculando box, veículo, serviço e descrição do que será feito no dia, com proteção contra horários sobrepostos — inclusive em serviços de vários dias e bloqueios.",
   ],
   [
-    "O dono e a recepção têm acessos diferentes?",
-    "Sim. O dono configura serviços, preços base, boxes e membros da equipe. A recepção usa o mesmo estúdio para operar Hoje, Agenda, Orçamentos, Clientes e veículos e a Saints IA sem alterar configurações restritas.",
+    "O que posso ajustar em Configurações?",
+    "Defina os serviços, a duração e os preços base. Cadastre os boxes e escolha a ordem em que aparecem na agenda.",
   ],
   [
     "A Saints envia mensagens sozinha para os clientes?",

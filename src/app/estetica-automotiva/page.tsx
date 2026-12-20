@@ -11,6 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import { MarketingFrame } from "@/components/marketing/MarketingFrame";
+import { StudioBentoShowcase } from "@/components/marketing/StudioBentoShowcase";
 import { brand } from "@/config/brand";
 import { automotiveSegment } from "@/config/segments";
 import { canIndex, siteOrigin } from "@/config/site";
@@ -139,7 +140,7 @@ export default function AutomotivePage() {
         <h1 id="automotive-title">{title}</h1>
         <p>{description}</p>
         <div className="hero-actions">
-          <Link prefetch={false} className="button primary" href="/app">
+          <Link prefetch={false} className="button primary button-sheen" href="/app">
             Entrar <ArrowRight size={16} aria-hidden="true"/>
           </Link>
           <a className="button secondary" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
@@ -150,15 +151,16 @@ export default function AutomotivePage() {
     </section>
 
     <section className="wrap marketing-block" aria-labelledby="automotive-what-is">
-      <div className="section-lead">
+      <div className="section-lead" data-scroll-reveal="">
         <div>
-          <span className="overline">O que é</span>
+          <span className="overline overline-pill"><span className="overline-dot" aria-hidden="true"/>O que é</span>
           <h2 id="automotive-what-is">A plataforma operacional da Saints para estúdios automotivos</h2>
         </div>
         <p>Em vez de planilhas, cadernos e mensagens soltas no WhatsApp, seu estúdio opera em um único espaço privado configurado para a rotina de estética automotiva.</p>
       </div>
+      <StudioBentoShowcase/>
       <div className="feature-list">
-        {whatItIs.map(([name, detail]) => <article key={name}>
+        {whatItIs.map(([name, detail]) => <article key={name} data-spotlight="" data-scroll-reveal="">
           <h3>{name}</h3>
           <p>{detail}</p>
         </article>)}
@@ -226,7 +228,7 @@ export default function AutomotivePage() {
         <h2 id="studio-start">Comece a organizar seu estúdio</h2>
         <p>O painel da Saints Estética Automotiva está com acesso totalmente livre. Clique em Entrar e use Hoje, Agenda, Orçamentos, Clientes e Saints IA diretamente.</p>
         <div className="hero-actions">
-          <Link prefetch={false} className="button primary" href="/app">Entrar <ArrowRight size={16} aria-hidden="true"/></Link>
+          <Link prefetch={false} className="button primary button-sheen" href="/app">Entrar <ArrowRight size={16} aria-hidden="true"/></Link>
           <a className="button secondary" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
             Falar sobre meu estúdio <ArrowUpRight size={16} aria-hidden="true"/>
           </a>

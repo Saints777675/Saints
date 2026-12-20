@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## Saints · Estética Automotiva
+
+- A página inicial apresenta o estúdio em uma grade interativa com três boxes de demonstração, orçamento, canais de contato e etapas do pátio. Entrar abre o painel livre em /app.
+- A navegação destaca o módulo ativo. A home respeita movimento reduzido e mantém o texto legível durante a rolagem.
+
 ## 2026-12-19 · Preparação para Cloudflare
 
 - Adiciona configuração inicial do OpenNext para Cloudflare Workers. A publicação depende da geração do pacote e da configuração dos serviços hospedados.
