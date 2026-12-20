@@ -1,6 +1,5 @@
 import "server-only";
 import { z } from "zod";
-import { openStudioAccessEnabled } from "@/config/environment";
 import { siteOrigin } from "@/config/site";
 
 const errors = {
@@ -41,16 +40,11 @@ export function parse<Output>(schema: z.ZodType<Output>, value: unknown): Output
 }
 
 export function checkOrigin(request: Request) {
-  const expected = siteOrigin();
   const origin = request.headers.get("origin");
-  if (expected) {
-    if (origin !== expected) throw new ApiError("forbidden");
-    return;
-  }
-  if (openStudioAccessEnabled() && origin) {
-    const requestOrigin = new URL(request.url).origin;
-    if (origin === requestOrigin) return;
-  }
+  if (!origin) throw new ApiError("forbidden");
+  const expected = siteOrigin();
+  const requestOrigin = new URL(request.url).origin;
+  if (origin === expected || origin === requestOrigin) return;
   throw new ApiError("forbidden");
 }
 

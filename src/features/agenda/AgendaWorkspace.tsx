@@ -116,6 +116,7 @@ export function AgendaWorkspace({
     pickInitialSelection(initialSnapshot.reservations, initialReservationId),
   );
   const [hourPreset, setHourPreset] = useState<string>("8-18");
+  const [pendingSunday, setPendingSunday] = useState<boolean | null>(null);
   const [loadingBoard, setLoadingBoard] = useState(false);
   const [mutating, setMutating] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
@@ -131,6 +132,7 @@ export function AgendaWorkspace({
   const [blockDialogNonce, setBlockDialogNonce] = useState(0);
   const [dialogError, setDialogError] = useState("");
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const boardRequestRef = useRef(0);
 
   const todayDate = useMemo(() => workspaceDate(snapshot.timeZone), [snapshot.timeZone]);
   const weekBounds = useMemo(
@@ -167,6 +169,7 @@ export function AgendaWorkspace({
       opts?: { syncUrl?: boolean; refreshOptions?: boolean; selectId?: string | null },
     ) => {
       const org = snapshot.organizationId;
+      const requestId = ++boardRequestRef.current;
       setLoadingBoard(true);
       setBoardError("");
       try {
@@ -182,6 +185,7 @@ export function AgendaWorkspace({
           cache: "no-store",
         });
         const payload = await response.json();
+        if (requestId !== boardRequestRef.current) return;
         if (!response.ok) {
           throw new Error(payload.error?.message ?? "Não foi possível carregar a agenda.");
         }
@@ -205,8 +209,10 @@ export function AgendaWorkspace({
         const desired = opts?.selectId !== undefined ? opts.selectId : selectedId;
         setSelectedId(pickInitialSelection(nextSnapshot.reservations, desired ?? undefined));
 
-        if (opts?.syncUrl !== false) {
-          router.replace(
+        if (opts?.syncUrl !== false && typeof window !== "undefined") {
+          window.history.replaceState(
+            null,
+            "",
             agendaUrl(org, {
               view: next.view,
               date: next.date,
@@ -214,16 +220,16 @@ export function AgendaWorkspace({
               includeSunday: next.includeSunday,
               reservationId: opts?.selectId ?? undefined,
             }),
-            { scroll: false },
           );
         }
       } catch (failure) {
+        if (requestId !== boardRequestRef.current) return;
         setBoardError(failure instanceof Error ? failure.message : "A agenda está indisponível. Tente novamente.");
       } finally {
-        setLoadingBoard(false);
+        if (requestId === boardRequestRef.current) setLoadingBoard(false);
       }
     },
-    [snapshot.organizationId, selectedId, router],
+    [snapshot.organizationId, selectedId],
   );
 
   function switchView(nextView: AgendaView) {
@@ -549,18 +555,20 @@ export function AgendaWorkspace({
               <label className="agenda-sunday-toggle">
                 <input
                   type="checkbox"
-                  checked={snapshot.includeSunday}
+                  checked={pendingSunday ?? snapshot.includeSunday}
                   disabled={loadingBoard}
                   onChange={event => {
+                    const nextIncludeSunday = event.target.checked;
+                    setPendingSunday(nextIncludeSunday);
                     void fetchBoard({
                       view: "week",
                       date: snapshot.date,
                       resourceId: snapshot.resourceId,
-                      includeSunday: event.target.checked,
-                    });
+                      includeSunday: nextIncludeSunday,
+                    }).finally(() => setPendingSunday(null));
                   }}
                 />
-                <span>{snapshot.includeSunday ? "Seg–Dom" : "Seg–Sáb"}</span>
+                <span>{(pendingSunday ?? snapshot.includeSunday) ? "Seg–Dom" : "Seg–Sáb"}</span>
               </label>
             </>
           )}

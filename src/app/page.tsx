@@ -2,7 +2,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { brand } from "@/config/brand";
-import { openStudioAccessEnabled } from "@/config/environment";
 import { automotiveSegment } from "@/config/segments";
 import {
   automotiveHomeSteps,
@@ -25,7 +24,6 @@ export function generateMetadata() {
 
 export default function Home() {
   const [first, second] = brand.promise.split(". ");
-  const openAccess = openStudioAccessEnabled();
   return <MarketingFrame>
     <section className="landing-hero" aria-labelledby="promise">
       <div className="hero-grid" aria-hidden="true"/>
@@ -33,13 +31,8 @@ export default function Home() {
         <h1 id="promise">{first}.<br/>{second}</h1>
         <p>{budgetPromise}</p>
         <div className="hero-actions">
-          {openAccess ? <>
-            <Link prefetch={false} href="/app" className="button primary">Abrir painel <ArrowRight size={16} aria-hidden="true"/></Link>
-            <Link prefetch={false} href={automotiveSegment.href} className="button secondary">Conhecer Estética Automotiva</Link>
-          </> : <>
-            <Link prefetch={false} href="/register" className="button primary">Criar conta <ArrowRight size={16} aria-hidden="true"/></Link>
-            <Link prefetch={false} href="/login" className="button secondary">Entrar</Link>
-          </>}
+          <Link prefetch={false} href="/app" className="button primary">Entrar <ArrowRight size={16} aria-hidden="true"/></Link>
+          <Link prefetch={false} href={automotiveSegment.href} className="button secondary">Conhecer Estética Automotiva</Link>
         </div>
       </div>
       <div className="hero-art">
@@ -56,11 +49,9 @@ export default function Home() {
           <span className="overline">Versão lançada</span>
           <h2 id="segment-title">Soluções por segmento</h2>
         </div>
-        <p>{openAccess
-          ? "A versão da Saints para Estética Automotiva já está publicada com acesso livre ao painel. Conheça tudo o que ela oferece ou abra o painel agora mesmo."
-          : "A versão da Saints para Estética Automotiva já está publicada. Conheça tudo o que ela oferece, crie sua conta ou entre para começar a usar no seu estúdio."}</p>
+        <p>A versão da Saints para Estética Automotiva já está publicada com acesso totalmente livre. Conheça tudo o que ela oferece ou clique em Entrar para abrir o painel agora mesmo.</p>
       </div>
-      <SegmentCards openAccess={openAccess}/>
+      <SegmentCards/>
     </section>
 
     <section id="como-funciona" tabIndex={-1} className="wrap marketing-block" aria-labelledby="how-it-works-title">
@@ -104,17 +95,10 @@ export default function Home() {
     <section className="final-cta" aria-labelledby="next-step">
       <div data-scroll-reveal="">
         <h2 id="next-step">Seu próximo passo começa aqui.</h2>
-        <p>{openAccess
-          ? "Abra o painel da Saints Estética Automotiva agora mesmo, sem precisar fazer login."
-          : "Crie sua conta ou faça login para abrir o painel da Saints Estética Automotiva."}</p>
+        <p>Clique em Entrar para abrir o painel da Saints Estética Automotiva com acesso totalmente livre.</p>
         <div className="hero-actions">
-          {openAccess ? <>
-            <Link prefetch={false} href="/app" className="button primary">Abrir painel <ArrowRight size={16} aria-hidden="true"/></Link>
-            <Link prefetch={false} href={automotiveSegment.href} className="button secondary">Conhecer Estética Automotiva</Link>
-          </> : <>
-            <Link prefetch={false} href="/register" className="button primary">Criar conta <ArrowRight size={16} aria-hidden="true"/></Link>
-            <Link prefetch={false} href="/login" className="button secondary">Entrar</Link>
-          </>}
+          <Link prefetch={false} href="/app" className="button primary">Entrar <ArrowRight size={16} aria-hidden="true"/></Link>
+          <Link prefetch={false} href={automotiveSegment.href} className="button secondary">Conhecer Estética Automotiva</Link>
         </div>
       </div>
     </section>

@@ -7,6 +7,8 @@ import {
   ArrowUpRight,
   Bot,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Download,
   ExternalLink,
@@ -419,6 +421,7 @@ export function OperationalAssistantPanel({
   const [turns, setTurns] = useState<ConversationEntry[]>([]);
   const [error, setError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
+  const [minimized, setMinimized] = useState(false);
 
   // WhatsApp composer state
   const [activeDraft, setActiveDraft] = useState<AiWhatsAppDraft | null>(null);
@@ -767,24 +770,59 @@ export function OperationalAssistantPanel({
 
   return (
     <section
-      className={variant === "drawer" ? "saints-ai-ops saints-ai-ops--drawer" : "saints-ai-ops"}
+      className={[
+        "saints-ai-ops",
+        variant === "drawer" ? "saints-ai-ops--drawer" : "",
+        minimized ? "saints-ai-ops--minimized" : "",
+      ].filter(Boolean).join(" ")}
       aria-labelledby={`${baseId}-heading`}
     >
       <div className="saints-ai-ops-header">
         <div className="saints-ai-ops-heading">
           <h2 id={`${baseId}-heading`}>Central operacional Saints IA</h2>
-          <p>Consulte dados reais do workspace, prepare WhatsApp, crie mídia e confirme alterações com segurança.</p>
+          {!minimized && (
+            <p>Consulte dados reais do workspace, prepare WhatsApp, crie mídia e confirme alterações com segurança.</p>
+          )}
         </div>
-        <div className="saints-ai-context-pills">
-          <span className="saints-ai-pill">
-            <Bot size={14} aria-hidden="true" />
-            {workspaceTitle}
-          </span>
-          <span className="saints-ai-pill saints-ai-pill--secondary">{segmentPillLabel}</span>
-          <span className="saints-ai-pill saints-ai-pill--secondary">Perfil: {rolePillLabel}</span>
-          <span className="saints-ai-pill saints-ai-pill--secondary">Tela: {screenLabels[resolvedScreen]}</span>
+        <div className="saints-ai-ops-header-actions">
+          <div className="saints-ai-context-pills">
+            <span className="saints-ai-pill">
+              <Bot size={14} aria-hidden="true" />
+              {workspaceTitle}
+            </span>
+            {!minimized && (
+              <>
+                <span className="saints-ai-pill saints-ai-pill--secondary">{segmentPillLabel}</span>
+                <span className="saints-ai-pill saints-ai-pill--secondary">Perfil: {rolePillLabel}</span>
+                <span className="saints-ai-pill saints-ai-pill--secondary">Tela: {screenLabels[resolvedScreen]}</span>
+              </>
+            )}
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            className="saints-ai-minimize-btn"
+            aria-expanded={!minimized}
+            aria-controls={`${baseId}-body`}
+            onClick={() => setMinimized(previous => !previous)}
+          >
+            {minimized ? (
+              <>
+                <ChevronDown size={15} aria-hidden="true" />
+                Abrir
+              </>
+            ) : (
+              <>
+                <ChevronUp size={15} aria-hidden="true" />
+                Minimizar
+              </>
+            )}
+          </Button>
         </div>
       </div>
+
+      {!minimized && (
+      <div id={`${baseId}-body`} className="saints-ai-ops-body">
 
       <div
         className="saints-ai-tabs"
@@ -1344,6 +1382,8 @@ export function OperationalAssistantPanel({
             </ul>
           )}
         </div>
+      )}
+      </div>
       )}
     </section>
   );

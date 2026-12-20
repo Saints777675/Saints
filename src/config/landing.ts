@@ -53,8 +53,8 @@ export const automotiveStudioHighlights = [
 
 export const questions = [
   [
-    "Preciso de uma conta para usar a Saints Estética Automotiva?",
-    "Por enquanto, o painel da Saints Estética Automotiva está com acesso livre. Clique em Abrir painel para usar Hoje, Agenda, Orçamentos, Clientes e veículos, Saints IA e Configurações diretamente.",
+    "Preciso fazer login para usar a Saints Estética Automotiva?",
+    "Não. O acesso ao site e ao painel da Saints Estética Automotiva é totalmente livre. Clique em Entrar para abrir direto Hoje, Agenda, Orçamentos, Clientes e veículos, Saints IA e Configurações.",
   ],
   [
     "Meu cliente precisa criar conta para aprovar o orçamento?",

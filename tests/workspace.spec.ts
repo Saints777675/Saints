@@ -19,10 +19,11 @@ test("preserva consentimento, políticas públicas e acesso privado",async({page
     expect((await request.get(route)).ok()).toBe(true);
   }
   await page.goto("/register");
-  await expect(page).toHaveURL(/\/register$/);
-  await expect(page.getByLabel("Nome completo")).toBeVisible();
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
   await page.goto("/app/agenda");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/app\/agenda$/);
+  await expect(page.getByRole("heading", { name: "Agenda", exact: true })).toBeVisible();
   if(info.project.name==="Chrome") {
     await page.goto("/");
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);

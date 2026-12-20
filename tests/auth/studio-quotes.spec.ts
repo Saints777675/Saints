@@ -143,6 +143,7 @@ for (const width of [390,1440]) test(`jornada do piloto com decisão pública e 
     const detailPanel=page.locator(".agenda-detail-panel");
     await expect(detailPanel).toContainText("Fiat Uno");
     await detailPanel.getByRole("button",{name:"Confirmar reserva no box"}).click();
+    await expect(page.getByRole("status")).toContainText("Reserva confirmada no box.");
     const range=page.getByRole("group",{name:"Alternar visualização da agenda"});
     const slot=page.getByRole("button",{name:/Fiat Uno · ABC1D23/}).filter({visible:true}).first();
     await expect(slot).toBeVisible();

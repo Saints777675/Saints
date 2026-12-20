@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { MarketingFrame } from "@/components/marketing/MarketingFrame";
 import { brand } from "@/config/brand";
-import { openStudioAccessEnabled } from "@/config/environment";
 import { automotiveSegment } from "@/config/segments";
 import { canIndex, siteOrigin } from "@/config/site";
 
@@ -132,7 +131,6 @@ export function generateMetadata(): Metadata {
 }
 
 export default function AutomotivePage() {
-  const openAccess = openStudioAccessEnabled();
   return <MarketingFrame>
     <section className="landing-hero segment-hero" aria-labelledby="automotive-title">
       <div className="hero-grid" aria-hidden="true"/>
@@ -141,18 +139,9 @@ export default function AutomotivePage() {
         <h1 id="automotive-title">{title}</h1>
         <p>{description}</p>
         <div className="hero-actions">
-          {openAccess ? (
-            <Link prefetch={false} className="button primary" href="/app">
-              Abrir painel <ArrowRight size={16} aria-hidden="true"/>
-            </Link>
-          ) : <>
-            <Link prefetch={false} className="button primary" href="/register">
-              Criar conta <ArrowRight size={16} aria-hidden="true"/>
-            </Link>
-            <Link prefetch={false} className="button secondary" href="/login">
-              Entrar no painel
-            </Link>
-          </>}
+          <Link prefetch={false} className="button primary" href="/app">
+            Entrar <ArrowRight size={16} aria-hidden="true"/>
+          </Link>
           <a className="button secondary" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
             Falar sobre meu estúdio <ArrowUpRight size={16} aria-hidden="true"/>
           </a>
@@ -235,19 +224,12 @@ export default function AutomotivePage() {
     <section className="final-cta" aria-labelledby="studio-start">
       <div>
         <h2 id="studio-start">Comece a organizar seu estúdio</h2>
-        <p>{openAccess
-          ? "O painel da Saints Estética Automotiva está aberto para acesso livre. Entre direto e teste Hoje, Agenda, Orçamentos, Clientes e Saints IA."
-          : "Crie sua conta gratuitamente para cadastrar seu estúdio ou entre com seu acesso para abrir o painel da Saints Estética Automotiva."}</p>
+        <p>O painel da Saints Estética Automotiva está com acesso totalmente livre. Clique em Entrar e use Hoje, Agenda, Orçamentos, Clientes e Saints IA diretamente.</p>
         <div className="hero-actions">
-          {openAccess ? <>
-            <Link prefetch={false} className="button primary" href="/app">Abrir painel <ArrowRight size={16} aria-hidden="true"/></Link>
-            <a className="button secondary" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
-              Falar sobre meu estúdio <ArrowUpRight size={16} aria-hidden="true"/>
-            </a>
-          </> : <>
-            <Link prefetch={false} className="button primary" href="/register">Criar conta <ArrowRight size={16} aria-hidden="true"/></Link>
-            <Link prefetch={false} className="button secondary" href="/login">Entrar no painel</Link>
-          </>}
+          <Link prefetch={false} className="button primary" href="/app">Entrar <ArrowRight size={16} aria-hidden="true"/></Link>
+          <a className="button secondary" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
+            Falar sobre meu estúdio <ArrowUpRight size={16} aria-hidden="true"/>
+          </a>
         </div>
       </div>
     </section>

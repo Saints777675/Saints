@@ -2,6 +2,9 @@ node_modules/
 .codex-history/
 .next/
 .next-auth/
+.open-next/
+.wrangler/
+.dev.vars*
 next-env.d.ts
 test-results/
 playwright-report/

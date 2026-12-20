@@ -1,9 +1,6 @@
 import "server-only";
-import { createClient } from "@supabase/supabase-js";
 import { z } from "@/lib/validation.mjs";
-import { authConfiguration, openStudioAccessEnabled } from "@/config/environment";
 import { openStudioPublicClient } from "@/server/open-studio/runtime";
-import { supabaseFetch } from "@/lib/supabase-fetch";
 import { ApiError, parse } from "@/server/core/api";
 import { minuteLimit } from "@/server/core/rate-limit";
 import { organizationAccess } from "@/server/modules/organizations/access";
@@ -32,12 +29,7 @@ export async function readStudioQuotes(org:string, options:{id?:string;status?:S
 }
 
 function publicClient() {
-  if (openStudioAccessEnabled()) return openStudioPublicClient();
-  const access = authConfiguration();
-  if (!access) throw new ApiError("unavailable");
-  return createClient(access.provider,access.key,{
-    auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:supabaseFetch},
-  });
+  return openStudioPublicClient();
 }
 
 function publicFailure(error:{code:string}) {

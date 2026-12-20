@@ -1,5 +1,9 @@
 # Histórico de mudanças
 
+## 2026-12-19 · Preparação para Cloudflare
+
+- Adiciona configuração inicial do OpenNext para Cloudflare Workers. A publicação depende da geração do pacote e da configuração dos serviços hospedados.
+
 ## 2026-12-19 · Reativação da Saints IA operacional em qualquer segmento 10
 
 - Reativa a **Saints IA** no menu lateral e em um botão global no cabeçalho (`AssistantQuickLauncher`) com drawer acessível em qualquer tela autenticada e acesso em tela cheia (`/app/assistant`) tanto para **Estética Automotiva** quanto para workspaces gerais sem segmento.

@@ -5,7 +5,7 @@ import { Button, IconButton } from "@/components/ui/controls";
 
 const notices = {
   contact: ["Contato", "O canal oficial de contato será divulgado aqui quando estiver disponível."],
-  status: ["Status dos recursos", "Entre na sua conta para abrir o workspace. A contratação e a cobrança estão em preparação."],
+  status: ["Status dos recursos", "O acesso ao site e ao painel da Saints Estética Automotiva está totalmente livre."],
 } as const;
 type Notice = keyof typeof notices;
 const OpenNotice = createContext<(notice: Notice) => void>(() => {});
