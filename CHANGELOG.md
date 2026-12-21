@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+- A Etapa 1 da evolução multissetor documenta o estado da Estética Automotiva e amplia a regressão do cadastro de cliente até a entrega e o retorno, incluindo decisão pública de orçamento e confirmação de alteração pela Saints IA.
+
 - A página inicial remove dois textos de acesso e o cartão do Google Maps deixa de exibir o rótulo acima do título.
 
 ## Saints · Estética Automotiva
