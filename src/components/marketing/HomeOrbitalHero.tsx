@@ -135,7 +135,6 @@ export function HomeOrbitalHero() {
       </div>
 
       <div className="hero-copy home-hero-copy">
-        <span className="home-scene-kicker">Estética Automotiva · Acesso livre</span>
         <h1 id="promise">
           {first}.<br />
           {second}
@@ -149,7 +148,6 @@ export function HomeOrbitalHero() {
             Conhecer Estética Automotiva
           </Link>
         </div>
-        <p className="home-hero-fineprint">Acesso totalmente livre ao painel · Sem criar conta</p>
       </div>
     </section>
   );

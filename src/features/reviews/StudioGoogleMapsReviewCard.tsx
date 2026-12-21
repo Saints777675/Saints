@@ -128,7 +128,6 @@ export function StudioGoogleMapsReviewCard({ initialProfile, clientName, clientP
     <section className="sa-card studio-maps-card" aria-labelledby="studio-maps-heading">
       <div className="studio-maps-head">
         <div>
-          <p className="overline">Avaliação no Google Maps</p>
           <h2 id="studio-maps-heading">Compartilhar link do Google Maps</h2>
           <p className="studio-maps-subtitle">
             Gere o link do endereço da sua estética automotiva para enviar aos clientes avaliarem no Google Maps.

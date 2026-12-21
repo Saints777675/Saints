@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+- A página inicial remove dois textos de acesso e o cartão do Google Maps deixa de exibir o rótulo acima do título.
+
 ## Saints · Estética Automotiva
 
 - A prévia local usa a mesma origem no navegador e no servidor para carregar Clientes e veículos. Os itens fictícios dos orçamentos seguem o contrato da página pública de aprovação.
