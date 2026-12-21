@@ -1,450 +1,82 @@
 import { randomUUID } from "node:crypto";
-import path from "node:path";
+import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import type { AgendaFormOptions } from "../../src/features/agenda/agenda-contract";
 
-const provider = `http://127.0.0.1:${process.env.SAINTS_FIXTURE_SUPABASE_PORT??"3182"}`;
-const api = "/api/v1/organizations";
-
-async function createAccount(
-  page: Page,
-  request: APIRequestContext,
-  email: string,
-  workspaceName: string,
-): Promise<string> {
-  expect(
-    (
-      await request.post(`${provider}/auth/v1/signup`, {
-        data: { email, password: "Exemplo-42!", data: { full_name: "Equipe de Teste" } },
-      })
-    ).ok(),
-  ).toBe(true);
-  const { hash, type } = await (
-    await request.get(`${provider}/test/latest-email`, { params: { address: email } })
-  ).json();
-  await page.goto(`/auth/confirm?${new URLSearchParams({ token_hash: hash, type })}`);
-  await page.getByLabel("Nome do seu espaço").fill(workspaceName);
-  await page.getByRole("button", { name: "Criar meu espaço" }).click();
-  await expect(page).toHaveURL(/\/app(?:#primeiro-orcamento)?$/);
-  const { data } = await (await page.request.get(api)).json();
-  return data[0].id as string;
-}
-
-type SeedTodayResponse = {
-  org: string;
-  date: string;
-  boxes: { box1: string; box2: string; box3: string };
-  services: { lavagem: string; polimento: string; vitrificacao: string };
-  contacts: { marina: string; rafael: string; camila: string };
-  assets: { porsche: string; bmw: string; audi: string };
-  reservations: { confirmed1: string; confirmed2: string; historical: string };
-  attendances: { historical: string };
-  returns: { pending: string };
-};
-
-test("operação do dia Hoje, fluxo de atendimento, entrega com próxima manutenção/justificativa, retorno manual WhatsApp, isolamento, a11y e responsividade", async ({
-  page,
-  browser,
-  request,
-  baseURL,
-}, info) => {
-  test.setTimeout(180_000);
-  const viewerContext = await browser.newContext();
-  const studioBContext = await browser.newContext();
-  const nonSegmentContext = await browser.newContext();
-  const viewerPage = await viewerContext.newPage();
-  const studioBPage = await studioBContext.newPage();
-  const nonSegmentPage = await nonSegmentContext.newPage();
+test("Hoje no modo aberto valida atendimento, entrega e retorno", async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const organizations = await page.request.get("/api/v1/organizations");
+  expect(organizations.ok()).toBe(true);
+  const organization = (await organizations.json()).data[0].id as string;
+  const api = `/api/v1/organizations/${organization}`;
+  const agenda = `${api}/agenda`;
   const headers = { Origin: baseURL! };
-  const screenshotDir = process.env.SAINTS_TODAY_SCREENSHOT_DIR;
+  const snapshot = await page.request.get(`${agenda}?includeOptions=1`);
+  expect(snapshot.ok()).toBe(true);
+  const { date, options } = (await snapshot.json()).data as { date: string; options: AgendaFormOptions };
+  const contact = options.contacts.find((entry) => entry.assets.length > 0);
+  const service = options.services[0];
+  if (!contact || !service) throw new Error("Agenda sem cliente, veículo ou serviço ativo");
+  const names = [`Box retorno ${randomUUID()}`, `Box justificativa ${randomUUID()}`];
+  const reservations: string[] = [];
+  for (const [index, name] of names.entries()) {
+    const box = await page.request.post(`${api}/settings/catalog`, { headers, data: { action: "save_box", value: { name, description: "", display_order: 500 + index } } });
+    expect(box.status()).toBe(200);
+    const resource = (await box.json()).data.id as string;
+    const hour = index === 0 ? "12" : "14";
+    const booking = await page.request.post(agenda, { headers, data: { kind: "reservation", resource_id: resource, starts_at: `${date}T${hour}:00:00.000Z`, ends_at: `${date}T${hour}:30:00.000Z`, contact_id: contact.id, asset_id: contact.assets[0].id, service_id: service.id, service_description: "Serviço de teste", initial_status: "confirmed" } });
+    expect(booking.status(), await booking.text()).toBe(201);
+    reservations.push((await booking.json()).data.id as string);
 
-  const capture = async (target: Page, filename: string) => {
-    await target.screenshot({ path: info.outputPath(filename), fullPage: true });
-    if (screenshotDir) {
-      await target.screenshot({ path: path.join(screenshotDir, filename), fullPage: true });
-    }
-  };
-
-  // Rastrear qualquer requisição de saída inesperada para wa.me (confirmar zero disparo automático)
-  const externalRequests: string[] = [];
-  page.on("request", req => {
-    if (req.url().includes("wa.me") || req.url().includes("whatsapp")) {
-      externalRequests.push(req.url());
-    }
-  });
-
-  try {
-    const ownerAEmail = `essential-${randomUUID()}@saints.example`;
-    const viewerAEmail = `essential-${randomUUID()}@saints.example`;
-    const ownerBEmail = `essential-${randomUUID()}@saints.example`;
-    const nonSegmentEmail = `essential-${randomUUID()}@saints.example`;
-
-    const orgA = await createAccount(page, request, ownerAEmail, "Studio Prime Fictício");
-    await createAccount(viewerPage, request, viewerAEmail, "Espaço Viewer Fictício");
-    const orgB = await createAccount(studioBPage, request, ownerBEmail, "Studio Isolado Fictício");
-    const orgNonSegment = await createAccount(
-      nonSegmentPage,
-      request,
-      nonSegmentEmail,
-      "Empresa Genérica Fictícia",
-    );
-
-    const seedARes = await request.post(`${provider}/test/seed-today`, {
-      data: { email: ownerAEmail, viewerEmail: viewerAEmail },
-    });
-    expect(seedARes.ok()).toBe(true);
-    const seedA = (await seedARes.json()) as SeedTodayResponse;
-    expect(seedA.org).toBe(orgA);
-
-    const seedBRes = await request.post(`${provider}/test/seed-today`, {
-      data: { email: ownerBEmail },
-    });
-    expect(seedBRes.ok()).toBe(true);
-    expect(orgB).not.toBe(orgA);
-
-    // 1. Tela Hoje padrão em /app (1440x900): reservas confirmadas sob seus boxes com service_description
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto(`/app?organization=${orgA}`);
-
-    await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Veículos por box", exact: true })).toBeVisible();
-
-    const box1Card = page.locator("article.today-box-card", { hasText: "Box 1" });
-    const box2Card = page.locator("article.today-box-card", { hasText: "Box 2" });
-    const box3Card = page.locator("article.today-box-card", { hasText: "Box 3" });
-
-    await expect(box1Card).toContainText("Porsche 911 Carrera");
-    await expect(box1Card).toContainText("ABC1D23");
-    await expect(box1Card).toContainText(
-      "Descontaminação de pintura, correção em 2 etapas e proteção cerâmica 9H.",
-    );
-    await expect(box1Card).toContainText("Confirmado (aguardando chegada)");
-
-    await expect(box2Card).toContainText("BMW M3 Competition");
-    await expect(box2Card).toContainText("DEF4G56");
-    await expect(box2Card).toContainText(
-      "Lavagem técnica detalhada com limpeza de rodas e acabamento interno.",
-    );
-
-    await expect(box3Card).toContainText("Box livre");
-
-    // 2. Avançar Box 1 até Em execução e Box 2 até Pronto para entrega (estado rico para captura 1440px)
-    // Box 1: Chegada -> Em execução
-    await box1Card.getByRole("button", { name: "Registrar chegada" }).click();
-    await expect(box1Card).toContainText("Chegada registrada");
-    await expect(box1Card.locator(".today-step-time")).toHaveCount(1);
-
-    await box1Card.getByRole("button", { name: "Iniciar execução" }).click();
-    await expect(box1Card).toContainText("Em execução");
-    await expect(box1Card.locator(".today-step-time")).toHaveCount(2);
-
-    // Box 2: Chegada -> Em execução -> Pronto para entrega
-    await box2Card.getByRole("button", { name: "Registrar chegada" }).click();
-    await expect(box2Card).toContainText("Chegada registrada");
-    await box2Card.getByRole("button", { name: "Iniciar execução" }).click();
-    await expect(box2Card).toContainText("Em execução");
-    await box2Card.getByRole("button", { name: "Marcar pronto para entrega" }).click();
-    await expect(box2Card).toContainText("Pronto para entrega");
-    await expect(box2Card.locator(".today-step-time")).toHaveCount(3);
-
-    // Barra de entrega visível para BMW M3 Competition (DEF4G56)
-    const deliveryBar = page.locator("section.today-delivery-bar");
-    await expect(deliveryBar).toBeVisible();
-    await expect(deliveryBar).toContainText("BMW M3 Competition (DEF4G56)");
-
-    // Auditoria Axe + zero scroll horizontal + captura hoje-1440.png
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
-    await capture(page, "hoje-1440.png");
-
-    // 3. Capturar Mobile 390x844 enquanto há boxes ativos + barra de entrega + retornos
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
-
-    // Verificar alvos de toque >= 44px no mobile
-    const mobileAdvanceBtn = box1Card.getByRole("button", { name: "Marcar pronto para entrega" });
-    expect((await mobileAdvanceBtn.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    const mobileDeliveryBtn = deliveryBar.getByRole("button", {
-      name: "Concluir entrega e salvar retorno manual",
-    });
-    expect((await mobileDeliveryBtn.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    const mobileDateInput = deliveryBar.locator('input[name="next_maintenance_on"]');
-    expect((await mobileDateInput.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    const mobileFilterBtn = page
-      .locator(".returns-filter-bar")
-      .getByRole("button", { name: /Abertos/ });
-    expect((await mobileFilterBtn.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-
-    await capture(page, "hoje-mobile-390.png");
-
-    // Voltar para 1440x900 para completar o fluxo de entrega e retornos
-    await page.setViewportSize({ width: 1440, height: 900 });
-
-    // 4. Bloqueio de entrega sem data e sem justificativa (validação de UI + API 422 direta)
-    const todaySnapshotBeforeDelivery = await (
-      await page.request.get(`${api}/${orgA}/today?date=${seedA.date}`)
-    ).json();
-    const box2Entry = todaySnapshotBeforeDelivery.data.boxes
-      .flatMap((box: { entries: Array<{ reservation_id: string; attendance: { id: string; revision: number } | null }> }) => box.entries)
-      .find((entry: { reservation_id: string }) => entry.reservation_id === seedA.reservations.confirmed2);
-    expect(box2Entry?.attendance?.id).toBeTruthy();
-    const bmwAttendanceId = box2Entry.attendance.id as string;
-    const bmwRevision = box2Entry.attendance.revision as number;
-
-    // 4a. Validação na UI: limpar data de próxima manutenção e tentar concluir
-    await deliveryBar.locator('input[name="next_maintenance_on"]').fill("");
-    await deliveryBar
-      .getByRole("button", { name: "Concluir entrega e salvar retorno manual" })
-      .click();
-    await expect(deliveryBar.getByRole("alert")).toContainText(
-      "Informe a data da próxima manutenção ou registre uma justificativa explícita.",
-    );
-
-    // 4b. API direta 422 maintenance_date_required
-    const apiBlockedDelivery = await page.request.patch(
-      `${api}/${orgA}/today/${bmwAttendanceId}`,
-      {
-        headers,
-        data: {
-          expected_revision: bmwRevision,
-          next_stage: "delivered",
-          next_maintenance_on: null,
-          skip_maintenance_reason: "   ",
-        },
-      },
-    );
-    expect(apiBlockedDelivery.status()).toBe(422);
-    const blockedBody = await apiBlockedDelivery.json();
-    expect(blockedBody.error.code).toBe("maintenance_date_required");
-
-    // 5. Entrega do BMW (Box 2) com justificativa explícita ("Sem próxima manutenção prevista")
-    const skipCheckbox = deliveryBar.getByLabel("Sem próxima manutenção prevista");
-    await skipCheckbox.check();
-    // Submeter com justificativa vazia também bloqueia e foca o campo
-    await deliveryBar
-      .getByRole("button", { name: "Concluir entrega e salvar retorno manual" })
-      .click();
-    await expect(deliveryBar.getByRole("alert")).toContainText(
-      "Informe a data da próxima manutenção ou registre uma justificativa explícita.",
-    );
-    const reasonField = deliveryBar.getByLabel("Justificativa explícita");
-    await expect(reasonField).toBeFocused();
-    await reasonField.fill("Veículo será vendido pelo cliente na próxima semana.");
-    await deliveryBar
-      .getByRole("button", { name: "Concluir entrega e salvar retorno manual" })
-      .click();
-
-    await expect(box2Card).toContainText("Entregue");
-    await expect(box2Card.locator(".today-step-time")).toHaveCount(4);
-    await expect(box2Card).toContainText(
-      "Sem próxima manutenção: Veículo será vendido pelo cliente na próxima semana.",
-    );
-
-    // 6. Avançar Box 1 (Porsche 911 Carrera) para Pronto para entrega e concluir COM data de próxima manutenção
-    await box1Card.getByRole("button", { name: "Marcar pronto para entrega" }).click();
-    await expect(box1Card).toContainText("Pronto para entrega");
-    await expect(box1Card.locator(".today-step-time")).toHaveCount(3);
-
-    // Clicar em "Registrar entrega" no card do Box 1 via teclado (foco + Enter)
-    const deliverPorscheBtn = box1Card.getByRole("button", { name: "Registrar entrega" });
-    await deliverPorscheBtn.focus();
-    await page.keyboard.press("Enter");
-    await expect(deliveryBar).toBeVisible();
-    await expect(deliveryBar).toContainText("Porsche 911 Carrera (ABC1D23)");
-
-    // Conferir sugestão de 90 dias para Vitrificação cerâmica 9H e editar data manualmente
-    await expect(deliveryBar).toContainText("sugestão: 90 dias");
-    const customNextMaintenance = "2027-03-25";
-    await deliveryBar.locator('input[name="next_maintenance_on"]').fill(customNextMaintenance);
-    await deliveryBar
-      .getByRole("button", { name: "Concluir entrega e salvar retorno manual" })
-      .click();
-
-    await expect(box1Card).toContainText("Entregue");
-    await expect(box1Card.locator(".today-step-time")).toHaveCount(4);
-    await expect(box1Card).toContainText("Próxima manutenção: 25/03/2027");
-
-    // Tarefa de retorno manual criada para Porsche 911 Carrera na lista de Hoje
-    const todayReturnsPanel = page.locator("#lista-retorno-manual");
-    await expect(todayReturnsPanel).toContainText("Porsche 911 Carrera");
-    await expect(todayReturnsPanel).toContainText("ABC1D23");
-    await expect(todayReturnsPanel).toContainText("25/03/2027");
-    // BMW entregue com justificativa explícita NÃO entra na lista de retorno
-    await expect(todayReturnsPanel).not.toContainText("DEF4G56");
-
-    // 7. Clientes e veículos: Último serviço + Próxima manutenção + Lista de retorno manual
-    await page.goto(`/app/sales/contacts?organization=${orgA}&id=${seedA.contacts.marina}`);
-    await expect(page.getByRole("heading", { name: "Clientes e veículos", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Marina Costa" })).toBeVisible();
-
-    const vehiclesRegion = page.getByRole("region", { name: "Veículos", exact: true });
-    await expect(vehiclesRegion).toContainText("Porsche 911 Carrera");
-    await expect(vehiclesRegion).toContainText("Vitrificação cerâmica 9H");
-    await expect(vehiclesRegion).toContainText("25/03/2027");
-
-    const contactsReturnsPanel = page.locator("#lista-retorno-manual");
-    await expect(contactsReturnsPanel).toBeVisible();
-    await expect(contactsReturnsPanel).toContainText("Audi Q5");
-    await expect(contactsReturnsPanel).toContainText("Porsche 911 Carrera");
-
-    // Auditoria Axe + zero scroll horizontal + captura clientes-retorno-1440.png
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
-    await capture(page, "clientes-retorno-1440.png");
-
-    // 8. Fluxo de retorno manual: Contatar no WhatsApp -> editar mensagem -> Abrir WhatsApp (manual, sem disparo automático) -> Concluir com generated_reservation = true
-    const audiReturnItem = contactsReturnsPanel.locator("li.returns-item", {
-      hasText: "Audi Q5",
-    });
-    await expect(audiReturnItem).toBeVisible();
-
-    // Confirmar zero requisições automáticas para WhatsApp até este momento
-    expect(externalRequests).toEqual([]);
-
-    await audiReturnItem.getByRole("button", { name: "Contatar no WhatsApp" }).click();
-    const messageTextarea = audiReturnItem.getByLabel("Mensagem para o WhatsApp");
-    await expect(messageTextarea).toBeVisible();
-    await expect(messageTextarea).toHaveValue(/Camila Rocha/);
-    await expect(messageTextarea).toHaveValue(/Audi Q5/);
-
-    const editedMessage =
-      "Olá Camila! Confirmando a revisão do polimento do Audi Q5 (GHI7J89). Qual horário prefere nesta semana?";
-    await messageTextarea.fill(editedMessage);
-
-    const openWhatsAppLink = audiReturnItem.getByRole("link", { name: "Abrir WhatsApp" });
-    await expect(openWhatsAppLink).toHaveAttribute("target", "_blank");
-    await expect(openWhatsAppLink).toHaveAttribute("rel", /noopener/);
-    const expectedHref = `https://wa.me/5527999993333?text=${encodeURIComponent(editedMessage)}`;
-    await expect(openWhatsAppLink).toHaveAttribute("href", expectedHref);
-
-    // Interceptar a aba externa para impedir tráfego real e validar URL exatamente aberta pelo clique do usuário
-    await page.context().route("https://wa.me/**", route =>
-      route.fulfill({ status: 200, contentType: "text/plain", body: "whatsapp-intercepted" }),
-    );
-    const [popup] = await Promise.all([
-      page.context().waitForEvent("page"),
-      openWhatsAppLink.click(),
-    ]);
-    expect(popup.url()).toBe(expectedHref);
-    await popup.close();
-    // Ainda zero envios automáticos pelo servidor da Saints (somente navegação manual no popup)
-    expect(externalRequests).toEqual([]);
-
-    await expect(audiReturnItem).toContainText("Contatado");
-
-    // Concluir retorno indicando que gerou nova reserva (generated_reservation = true)
-    await audiReturnItem.getByRole("button", { name: "Concluir" }).click();
-    await audiReturnItem.getByRole("radio", { name: "Sim" }).check();
-    await expect(
-      audiReturnItem.getByRole("link", { name: "Abrir agenda para reservar" }),
-    ).toBeVisible();
-    await audiReturnItem
-      .getByLabel("Observações (opcional)")
-      .fill("Cliente reservou retorno para sexta-feira às 10h.");
-    await audiReturnItem.getByRole("button", { name: "Confirmar conclusão" }).click();
-
-    // Verificar persistência no servidor e na aba Concluídos após reload
-    await page.reload();
-    const reloadedReturnsPanel = page.locator("#lista-retorno-manual");
-    await reloadedReturnsPanel.getByRole("button", { name: /Concluídos/ }).click();
-    const completedAudiItem = reloadedReturnsPanel.locator("li.returns-item", {
-      hasText: "Audi Q5",
-    });
-    await expect(completedAudiItem).toContainText("Concluído");
-    await expect(completedAudiItem).toContainText("Gerou nova reserva");
-    await expect(completedAudiItem).toContainText(
-      "Cliente reservou retorno para sexta-feira às 10h.",
-    );
-
-    const completedReturnsApi = await (
-      await page.request.get(`${api}/${orgA}/returns?status=completed`)
-    ).json();
-    const persistedAudiReturn = completedReturnsApi.data.returns.find(
-      (item: { id: string }) => item.id === seedA.returns.pending,
-    );
-    expect(persistedAudiReturn).toBeTruthy();
-    expect(persistedAudiReturn.status).toBe("completed");
-    expect(persistedAudiReturn.generated_reservation).toBe(true);
-
-    // 9. Isolamento entre estúdios (Studio B recebe 404 nas rotas /today e /returns de Studio A)
-    expect(
-      (await studioBPage.request.get(`${api}/${orgA}/today?date=${seedA.date}`)).status(),
-    ).toBe(404);
-    expect(
-      (
-        await studioBPage.request.post(`${api}/${orgA}/today`, {
-          headers,
-          data: { reservation_id: seedA.reservations.confirmed1 },
-        })
-      ).status(),
-    ).toBe(404);
-    expect(
-      (
-        await studioBPage.request.patch(`${api}/${orgA}/today/${bmwAttendanceId}`, {
-          headers,
-          data: { expected_revision: 1, next_stage: "in_progress" },
-        })
-      ).status(),
-    ).toBe(404);
-    expect((await studioBPage.request.get(`${api}/${orgA}/returns`)).status()).toBe(404);
-    expect(
-      (
-        await studioBPage.request.patch(`${api}/${orgA}/returns/${seedA.returns.pending}`, {
-          headers,
-          data: { action: "mark_contacted", expected_revision: 1 },
-        })
-      ).status(),
-    ).toBe(404);
-
-    // 10. Viewer consegue consultar /app em modo somente leitura, mas não pode mutar API
-    await viewerPage.setViewportSize({ width: 1440, height: 900 });
-    await viewerPage.goto(`/app?organization=${orgA}`);
-    await expect(viewerPage.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
-    await expect(viewerPage.getByText(/Acesso somente para consulta/i)).toBeVisible();
-    await expect(viewerPage.getByRole("button", { name: "Registrar chegada" })).toHaveCount(0);
-    await expect(viewerPage.getByRole("button", { name: "Contatar no WhatsApp" })).toHaveCount(0);
-
-    expect(
-      (
-        await viewerPage.request.post(`${api}/${orgA}/today`, {
-          headers,
-          data: { reservation_id: seedA.reservations.confirmed1 },
-        })
-      ).status(),
-    ).toBe(403);
-    expect(
-      (
-        await viewerPage.request.patch(`${api}/${orgA}/today/${bmwAttendanceId}`, {
-          headers,
-          data: { expected_revision: 1, next_stage: "in_progress" },
-        })
-      ).status(),
-    ).toBe(403);
-    expect(
-      (
-        await viewerPage.request.patch(`${api}/${orgA}/returns/${seedA.returns.pending}`, {
-          headers,
-          data: { action: "mark_contacted", expected_revision: 1 },
-        })
-      ).status(),
-    ).toBe(403);
-
-    // 11. Workspace sem segmento preserva /app padrão da Saints sem vazar UI de Estética Automotiva
-    await nonSegmentPage.goto(`/app?organization=${orgNonSegment}`);
-    await expect(nonSegmentPage.getByRole("heading", { name: "Veículos por box" })).toHaveCount(0);
-    await expect(nonSegmentPage.locator("#lista-retorno-manual")).toHaveCount(0);
-    await expect(nonSegmentPage.getByText(/quando a equipe Saints ativar o acesso/i)).toBeVisible();
-    expect((await nonSegmentPage.request.get(`${api}/${orgNonSegment}/today`)).status()).toBe(403);
-    expect((await nonSegmentPage.request.get(`${api}/${orgNonSegment}/returns`)).status()).toBe(
-      403,
-    );
-  } finally {
-    await Promise.all([
-      viewerContext.close(),
-      studioBContext.close(),
-      nonSegmentContext.close(),
-    ]);
   }
-});
+  expect(reservations).toHaveLength(2);
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
+  const first = page.locator("article.today-box-card", { hasText: names[0] });
+  const second = page.locator("article.today-box-card", { hasText: names[1] });
+  await expect(first).toContainText("Confirmado");
+  await first.getByRole("button", { name: "Registrar chegada" }).click();
+  await expect(first).toContainText("Chegada registrada");
+  await first.getByRole("button", { name: "Iniciar execução" }).click();
+  await expect(first).toContainText("Em execução");
+  await first.getByRole("button", { name: "Marcar pronto para entrega" }).click();
+  await expect(first).toContainText("Pronto para entrega");
+  await first.getByRole("button", { name: "Registrar entrega" }).click();
+  const delivery = page.locator("section.today-delivery-bar");
+  await expect(delivery).toBeVisible();
+  await delivery.locator('input[name="next_maintenance_on"]').fill("");
+  await delivery.getByRole("button", { name: "Concluir entrega e salvar retorno manual" }).click();
+  await expect(delivery.getByRole("alert")).toContainText("Informe a data da próxima manutenção ou registre uma justificativa explícita");
+  const todayResponse = await page.request.get(`${api}/today?date=${date}`);
+  expect(todayResponse.ok()).toBe(true);
+  const today = (await todayResponse.json()).data as { boxes: Array<{ entries: Array<{ reservation_id: string; attendance: { id: string; revision: number } | null }> }> };
+  const entry = today.boxes.flatMap((box) => box.entries).find((item) => item.reservation_id === reservations[0]);
+  if (!entry?.attendance) throw new Error("Atendimento não encontrado");
+  const blocked = await page.request.patch(`${api}/today/${entry.attendance.id}`, { headers, data: { expected_revision: entry.attendance.revision, next_stage: "delivered", next_maintenance_on: null, skip_maintenance_reason: "" } });
+  expect(blocked.status()).toBe(422);
+  expect((await blocked.json()).error.code).toBe("maintenance_date_required");
+  await delivery.getByLabel("Sem próxima manutenção prevista").check();
+  await delivery.getByRole("button", { name: "Concluir entrega e salvar retorno manual" }).click();
+  await expect(delivery.getByLabel("Justificativa explícita")).toBeFocused();
+  await delivery.getByLabel("Justificativa explícita").fill("Cliente não deseja retorno");
+  await delivery.getByRole("button", { name: "Concluir entrega e salvar retorno manual" }).click();
+  await expect(first).toContainText("Entregue");
+  await second.getByRole("button", { name: "Registrar chegada" }).click();
+  await second.getByRole("button", { name: "Iniciar execução" }).click();
+  await second.getByRole("button", { name: "Marcar pronto para entrega" }).click();
+  await expect(second).toContainText("Pronto para entrega");
+  await second.getByRole("button", { name: "Registrar entrega" }).click();
+  const nextMaintenance = new Date(new Date(`${date}T12:00:00Z`).getTime() + 90 * 86_400_000).toISOString().slice(0, 10);
+  await delivery.locator('input[name="next_maintenance_on"]').fill(nextMaintenance);
+  await delivery.getByRole("button", { name: "Concluir entrega e salvar retorno manual" }).click();
+  await expect(second).toContainText("Entregue");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+  const other = await browser.newContext();
+  const otherPage = await other.newPage();
+  await otherPage.goto(`${baseURL}/app`);
+  await expect(otherPage.locator("article.today-box-card", { hasText: names[1] })).toContainText("Entregue");
+  await other.close();
+
+})

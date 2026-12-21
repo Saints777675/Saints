@@ -1934,8 +1934,13 @@ async function handleNaturalChat(
     if (access.segment === "estetica_automotiva") {
       const priceCents = parseBrlCentsFromText(message);
       const catalog = await readCatalogSettings(access.organizationId, 1, 1);
-      const matched = catalog.services.find(svc => norm.includes(normalizeText(svc.name)));
-      if (matched && priceCents !== null) {
+      const matches = catalog.services
+        .filter((svc) => norm.includes(normalizeText(svc.name)))
+        .sort((a, b) => normalizeText(b.name).length - normalizeText(a.name).length);
+      const matched = matches[0];
+      const matchedName = matched ? normalizeText(matched.name) : "";
+      const ambiguous = matches.slice(1).some((svc) => normalizeText(svc.name) === matchedName || !matchedName.includes(normalizeText(svc.name)) || norm.replace(matchedName, " ").includes(normalizeText(svc.name)));
+      if (matched && !ambiguous && priceCents !== null) {
         return createWriteProposal(access, "update_service_price", {
           service_id: matched.id,
           base_price_cents: priceCents,
@@ -1944,7 +1949,7 @@ async function handleNaturalChat(
       const listPreview = catalog.services.slice(0, 5).map(s => `${s.name} (${formatCentsPtBr(s.base_price_cents)})`).join(", ");
       return {
         kind: "answer",
-        answer: `Para criar uma proposta de alteração de preço com confirmação, informe o serviço e o novo valor (por exemplo: *"Atualizar preço de Polimento técnico para R$ 1.950"*). Serviços atuais: ${listPreview || "nenhum cadastrado"}.`,
+        answer: ambiguous ? "Encontrei mais de um serviço no pedido. Informe apenas um serviço e o novo valor." : `Para criar uma proposta de alteração de preço com confirmação, informe o serviço e o novo valor (por exemplo: *"Atualizar preço de Polimento técnico para R$ 1.950"*). Serviços atuais: ${listPreview || "nenhum cadastrado"}.`,
         toolName: "update_service_price",
         toolLabel: toolLabel("update_service_price"),
         auditId: null,
