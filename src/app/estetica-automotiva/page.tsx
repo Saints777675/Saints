@@ -11,6 +11,8 @@ import {
   Users,
 } from "lucide-react";
 import { MarketingFrame } from "@/components/marketing/MarketingFrame";
+import { HomeOrbitalScenes } from "@/components/marketing/HomeOrbitalScenes";
+import { HomePhoneShowcase } from "@/components/marketing/HomePhoneShowcase";
 import { StudioBentoShowcase } from "@/components/marketing/StudioBentoShowcase";
 import { brand } from "@/config/brand";
 import { automotiveSegment } from "@/config/segments";
@@ -132,7 +134,7 @@ export function generateMetadata(): Metadata {
 }
 
 export default function AutomotivePage() {
-  return <MarketingFrame>
+  return <MarketingFrame automotive>
     <section className="landing-hero segment-hero" aria-labelledby="automotive-title">
       <div className="hero-grid" aria-hidden="true"/>
       <div className="hero-copy">
@@ -149,6 +151,8 @@ export default function AutomotivePage() {
         </div>
       </div>
     </section>
+
+    <HomePhoneShowcase variant="card"/>
 
     <section className="wrap marketing-block" aria-labelledby="automotive-what-is">
       <div className="section-lead" data-scroll-reveal="">
@@ -200,7 +204,7 @@ export default function AutomotivePage() {
       </ol>
     </section>
 
-    <section className="wrap marketing-block" aria-labelledby="automotive-features">
+    <section id="recursos-do-estudio" className="wrap marketing-block" aria-labelledby="automotive-features">
       <div className="section-lead">
         <div>
           <span className="overline">Funcionalidades detalhadas</span>
@@ -222,6 +226,8 @@ export default function AutomotivePage() {
       <h2 id="studio-team">Cada pessoa tem acesso ao que precisa</h2>
       <p>O <strong>Dono</strong> organiza serviços, preços base, boxes disponíveis, convites e desativação de membros. A <strong>Recepção</strong> usa o mesmo painel para operar Hoje, Agenda, Orçamentos, Clientes e veículos e a Saints IA — sem acesso às configurações restritas do estúdio.</p>
     </section>
+
+    <HomeOrbitalScenes/>
 
     <section className="final-cta" aria-labelledby="studio-start">
       <div>

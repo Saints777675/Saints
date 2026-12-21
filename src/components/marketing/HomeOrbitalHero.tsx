@@ -3,8 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { brand } from "@/config/brand";
-import { budgetPromise } from "@/config/landing";
-import { automotiveSegment } from "@/config/segments";
+import { platformDescription } from "@/config/landing";
 
 const kineticWordmark = ["S", "A", "I", "N", "T", "S"] as const;
 
@@ -139,13 +138,10 @@ export function HomeOrbitalHero() {
           {first}.<br />
           {second}
         </h1>
-        <p>{budgetPromise}</p>
+        <p>{platformDescription}</p>
         <div className="hero-actions">
           <Link prefetch={false} href="/app" className="button primary button-sheen home-pill-cta">
             Entrar <ArrowRight size={16} aria-hidden="true" />
-          </Link>
-          <Link prefetch={false} href={automotiveSegment.href} className="button secondary home-pill-ghost">
-            Conhecer Estética Automotiva
           </Link>
         </div>
       </div>

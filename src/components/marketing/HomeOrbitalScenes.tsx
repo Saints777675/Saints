@@ -438,7 +438,7 @@ export function HomeOrbitalScenes() {
 
         <div className="home-scene-header" data-scroll-reveal="">
           <span className="home-scene-kicker">{automotiveSegment.badge}</span>
-          <h2 id="segment-title">Soluções por segmento</h2>
+          <h2 id="segment-title">Recursos para seu estúdio</h2>
           <p>
             A versão da Saints para Estética Automotiva reúne orçamento no celular, agenda por box, controle de pátio e retornos em um só espaço aberto.
           </p>
@@ -494,10 +494,10 @@ export function HomeOrbitalScenes() {
             <div className="home-bento-actions">
               <Link
                 prefetch={false}
-                href={automotiveSegment.href}
+                href="#recursos-do-estudio"
                 className="button secondary home-pill-ghost"
               >
-                Conhecer Estética Automotiva <ArrowRight size={16} aria-hidden="true" />
+                Ver recursos do painel <ArrowRight size={16} aria-hidden="true" />
               </Link>
             </div>
           </article>

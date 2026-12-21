@@ -2,8 +2,8 @@ export const navigation = [
   ["Estética Automotiva", "/estetica-automotiva"],
 ] as const;
 
-export const budgetPromise =
-  "Envie orçamentos pelo WhatsApp, receba a aprovação pelo celular e reserve o box para cada serviço.";
+export const platformDescription =
+  "A Saints é uma plataforma de gestão com IA para negócios de serviços. Reúna clientes, orçamentos e agenda em um só lugar.";
 
 export const automotiveHomeSteps = [
   [

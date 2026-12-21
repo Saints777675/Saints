@@ -6,9 +6,14 @@ import { ChevronDown, Menu } from "lucide-react";
 import { automotiveSegment } from "@/config/segments";
 import { Signature } from "@/components/layout/Signature";
 
-export function SiteHeader({ chromeMark = false, home = false }: { chromeMark?: boolean; home?: boolean }) {
+export function SiteHeader({ chromeMark = false, home = false, automotive = false }: { chromeMark?: boolean; home?: boolean; automotive?: boolean }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const pathname = usePathname();
+  const sectionLinks = automotive ? <>
+    <a href="#como-funciona">Como funciona</a>
+    <a href="#no-seu-negocio">No seu estúdio</a>
+    <a href="#duvidas">Dúvidas</a>
+  </> : null;
   const solutions = (mobile: boolean) => <details className="solutions-nav" onKeyDown={event => {
     if (event.key === "Escape" && event.currentTarget.open) {
       event.stopPropagation();
@@ -65,9 +70,7 @@ export function SiteHeader({ chromeMark = false, home = false }: { chromeMark?: 
     </Link>
     <nav aria-label="Navegação principal" className="home-pill-links">
       {solutions(false)}
-      <a href="#como-funciona">Como funciona</a>
-      <a href="#no-seu-negocio">No seu estúdio</a>
-      <a href="#duvidas">Dúvidas</a>
+      {sectionLinks}
     </nav>
     <div className="header-actions">
       <Link prefetch={false} className="button primary button-sheen home-pill-cta" href="/app">Entrar</Link>
@@ -84,9 +87,7 @@ export function SiteHeader({ chromeMark = false, home = false }: { chromeMark?: 
         if (link && menu.current) menu.current.open = false;
       }}>
         {solutions(true)}
-        <a href="#como-funciona">Como funciona</a>
-        <a href="#no-seu-negocio">No seu estúdio</a>
-        <a href="#duvidas">Dúvidas</a>
+        {sectionLinks}
         <Link prefetch={false} href="/app">Entrar</Link>
       </nav>
     </details>

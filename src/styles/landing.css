@@ -769,7 +769,7 @@
   gap: 28px;
 }
 .footer-tagline { font-size: 13px; color: #9DA4B2; max-width: 30ch; margin-top: 12px; }
-.footer-columns h3 { font-size: 13.5px; letter-spacing: 0; margin: 0 0 12px; color: #FFFFFF; }
+.footer-columns h2 { font-size: 13.5px; letter-spacing: 0; margin: 0 0 12px; color: #FFFFFF; }
 .footer-columns :is(div:not(:first-child) > button, div:not(:first-child) > a) {
   display: flex;
   width: fit-content;
