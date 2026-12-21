@@ -31,7 +31,7 @@ No login e no cadastro, digite uma senha fictícia e alterne **Mostrar** e **Ocu
 
 No cadastro e na definição de uma nova senha, a Saints consulta o Pwned Passwords pelo prefixo de cinco caracteres do hash. A correlação do sufixo ocorre no servidor. Senhas expostas são recusadas. A indisponibilidade da consulta adia a criação ou troca de senha. No plano gratuito, a proteção se aplica aos formulários da Saints. A política nativa que também cobre chamadas diretas ao Supabase requer plano Pro ou superior. [Consulta por prefixo](https://haveibeenpwned.com/API/v3#PwnedPasswords) · [Proteção nativa do Supabase](https://supabase.com/docs/guides/auth/password-security)
 
-Use [.env.example](../.env.example) como referência para `.env.local` em desenvolvimento e para as variáveis do ambiente hospedado. Rode a verificação do perfil antes do build. Gere um novo build ao mudar de perfil, pois metadados, sitemap e robots são pré-renderizados.
+Use [.env.example](../.env.example) como referência para `.env.local` em desenvolvimento e para as variáveis do ambiente hospedado. Rode a verificação do perfil antes do build. As rotas `robots.txt` e `sitemap.xml` consultam o perfil e a origem do servidor quando recebem uma requisição.
 
 | Perfil | Configuração |
 | --- | --- |
@@ -54,7 +54,7 @@ Na compilação local de produção, a landing abriu com 412, 810 e 1440 px sem 
 
 1. Execute `pnpm build` e `pnpm start --port 3000`.
 2. Em outro terminal, execute `pnpm smoke:preview http://127.0.0.1:3000`. Para uma prévia hospedada, forneça sua origem HTTPS.
-3. O teste verifica `/healthz`, landing, login, bloqueio de rastreamento e redirecionamento anônimo de `/demo` e `/app`. A rota de saúde indica disponibilidade do servidor. A validação do provedor e do banco ocorre nas etapas de conta e dados. A suíte de navegador habilita a demonstração apenas em loopback com `SAINTS_INTERNAL_DEMO=1` e `SITE_ENVIRONMENT=local`.
+3. O teste verifica `/healthz`, a página inicial, os redirecionamentos de `/login` e `/demo`, a resposta de `/app`, o bloqueio de rastreamento e o sitemap sem URLs na prévia. A rota de saúde indica disponibilidade do servidor. A validação do provedor e do banco ocorre nas etapas de conta e dados. A suíte de navegador habilita a demonstração apenas em loopback com `SAINTS_INTERNAL_DEMO=1` e `SITE_ENVIRONMENT=local`.
 
 ## Verificação com um projeto Supabase de homologação
 

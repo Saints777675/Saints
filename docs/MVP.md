@@ -1,5 +1,11 @@
 # Saints · MVP demonstrativo
 
+## Revisão do workspace em 21 de dezembro de 2026
+
+Um build local iniciado com `SITE_ENVIRONMENT=production`, `SITE_INDEXING_ENABLED=true` e uma origem HTTPS fictícia devolvia `Disallow: /`. Com as rotas de indexação avaliadas por requisição, o mesmo build anunciou a origem HTTPS e listou a página de Estética Automotiva no sitemap. Iniciado por `pnpm preview:local`, devolveu `Disallow: /` e um sitemap vazio. `pnpm smoke:preview` passou nas sete rotas em loopback.
+
+No Windows, passaram `pnpm lint`, `pnpm typecheck`, `pnpm build`, 55 testes unitários, 20 testes de PostgreSQL embarcado, 28 testes do backend Python e sete testes do Smart Router. A suíte pública no Chrome, Edge, Firefox e WebKit passou em 17 cenários, com três omissões previstas do cenário de escrita exclusivo do Chrome. `pnpm test:auth` passou em oito cenários com provedor simulado. A verificação da indexação usou uma origem fictícia e um servidor local.
+
 ## Prévia local do painel
 
 A [Etapa 1 da evolução multissetor](stages/SAINTS_GESTAO_01_DIAGNOSTICO.md) registra a jornada automotiva completa na prévia e a cobertura de regras e isolamento em PostgreSQL embarcado.

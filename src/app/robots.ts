@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
 import {canIndex,siteOrigin} from "@/config/site";
+
+export const dynamic = "force-dynamic";
+
 export default function robots():MetadataRoute.Robots{
  const origin=siteOrigin();
  // Public capture pages remain crawlable where indexing is enabled so crawlers can read their noindex header.

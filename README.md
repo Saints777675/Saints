@@ -1,6 +1,6 @@
 # Saints
 
-A landing está em `/` e o acesso ao workspace começa em `/login`. A área privada usa Supabase Auth e salva os dados do CRM por organização. A demonstração integral roda apenas com a configuração local de testes.
+A página inicial está em `/`. O botão **Entrar** abre o painel em `/app`, e a rota antiga `/login` redireciona para o mesmo destino. A prévia demonstrativa usa dados fictícios. As integrações autenticadas do workspace usam Supabase Auth e dados associados à organização.
 
 ## Executar
 

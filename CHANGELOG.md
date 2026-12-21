@@ -1,5 +1,8 @@
 # Histórico de mudanças
 
+- `robots.txt` e `sitemap.xml` usam o perfil e a origem do servidor em execução, inclusive quando o mesmo build é reutilizado entre ambientes.
+- Remove do lockfile a referência à skill `apple-design`, retirada do repositório.
+
 - A página inicial apresenta a Saints como plataforma de gestão com IA. As demonstrações, a rotina do estúdio e as perguntas sobre estética automotiva agora ficam na página do segmento, acessível pelo menu Soluções.
 
 - A Etapa 1 da evolução multissetor documenta o estado da Estética Automotiva e amplia a regressão do cadastro de cliente até a entrega e o retorno, incluindo decisão pública de orçamento e confirmação de alteração pela Saints IA.

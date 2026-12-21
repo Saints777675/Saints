@@ -27,6 +27,12 @@ if (!origin) {
       assert.equal(response.status, 200);
       assert.match(await response.text(), /^Disallow: \/\r?$/m);
     }],
+    ["/sitemap.xml", async response => {
+      assert.equal(response.status, 200);
+      const sitemap = await response.text();
+      assert.match(sitemap, /<urlset\b/);
+      assert.doesNotMatch(sitemap, /<loc\b/);
+    }],
     ["/app", response => {
       assert.equal(response.status, 200);
       assert.match(response.headers.get("cache-control") ?? "", /no-store/);
