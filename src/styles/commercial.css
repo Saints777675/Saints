@@ -41,11 +41,15 @@
 .commercial-table table {width:100%;border-collapse:collapse}
 .commercial-table :is(th,td) {text-align:start;padding:10px;border-bottom:1px solid var(--border)}
 .commercial-error {padding:10px 12px;border:1px solid var(--strong);border-radius:8px}
-@media (max-width:560px) {
+@media (max-width:640px) {
   .commercial-nav {gap:5px}
-  .commercial-nav .button {padding-inline:9px;font-size:12px}
-  .commercial-filters label:not(.checkbox) {flex-basis:42%}
+  .commercial-nav .button {padding-inline:10px;font-size:12.5px}
+  .commercial-filters label:not(.checkbox) {flex:1 1 min(100%,220px)}
   .commercial-board {grid-auto-columns:minmax(200px,85%)}
+}
+@media (max-width:420px) {
+  .commercial-filters > .button {flex:1 1 100%}
+  .vehicle-service-dates {grid-template-columns:1fr}
 }
 
 .commercial-board-essential {grid-template-columns:repeat(4,minmax(14rem,1fr))}

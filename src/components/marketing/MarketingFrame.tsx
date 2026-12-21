@@ -14,7 +14,7 @@ export function MarketingFrame({ children, home = false }: { children: ReactNode
     <AccessProvider>
       <MotionSurface/>
       <a className="skip" href="#conteudo">Ir para o conteúdo</a>
-      <SiteHeader chromeMark/>
+      <SiteHeader chromeMark home={home}/>
       <main id="conteudo">{children}</main>
       <footer className="site-footer">
         <div className="wrap footer-columns">

@@ -71,7 +71,7 @@
 }
 
 .agenda-header-actions .button {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   font-size: 13px;
   gap: 6px;
@@ -93,7 +93,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 34px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0 12px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -142,9 +143,9 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 36px;
-  min-width: 36px;
-  padding: 0 10px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
@@ -169,7 +170,7 @@
 
 .agenda-date-picker input[type="date"],
 .agenda-filter-select {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -197,8 +198,9 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
@@ -240,7 +242,7 @@
   align-items: start;
 }
 
-@media (min-width: 1040px) {
+@media (min-width: 1180px) {
   .agenda-layout {
     grid-template-columns: minmax(0, 1fr) 352px;
   }
@@ -257,19 +259,20 @@
 
 .agenda-board-scroll {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
 }
 
 /* Day View Grid (Desktop/Tablet) */
 .agenda-day-grid {
   display: grid;
-  min-width: 100%;
+  width: max(100%, calc(70px + var(--agenda-box-count, 3) * 216px));
   --agenda-row-height: 68px;
 }
 
 .agenda-day-header {
   display: grid;
-  grid-template-columns: 70px repeat(var(--agenda-box-count, 3), minmax(210px, 1fr));
+  grid-template-columns: 70px repeat(var(--agenda-box-count, 3), minmax(216px, 1fr));
   border-bottom: 1px solid var(--border);
   background: var(--subtle);
 }
@@ -316,7 +319,7 @@
 
 .agenda-day-body {
   display: grid;
-  grid-template-columns: 70px repeat(var(--agenda-box-count, 3), minmax(210px, 1fr));
+  grid-template-columns: 70px repeat(var(--agenda-box-count, 3), minmax(216px, 1fr));
   background: var(--bg);
 }
 
@@ -474,9 +477,11 @@
 
 .agenda-card-top {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px 6px;
+  min-width: 0;
 }
 
 .agenda-card-meta {
@@ -485,6 +490,8 @@
   line-height: 1.3;
   color: var(--secondary);
   letter-spacing: 0.02em;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .agenda-card-title {
@@ -529,7 +536,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 100%;
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--strong);
@@ -616,7 +624,8 @@
 /* Full Week View */
 .agenda-week-grid {
   display: grid;
-  grid-template-columns: repeat(var(--agenda-week-days, 6), minmax(168px, 1fr));
+  width: max(100%, calc(var(--agenda-week-days, 6) * 190px));
+  grid-template-columns: repeat(var(--agenda-week-days, 6), minmax(190px, 1fr));
   background: var(--bg);
 }
 
@@ -698,8 +707,8 @@
 
 .agenda-week-slot-btn {
   width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 8px 10px;
   border: 1px dashed var(--border);
   border-radius: 8px;
   background: transparent;
@@ -819,7 +828,7 @@
   min-width: 0;
 }
 
-@media (min-width: 1040px) {
+@media (min-width: 1180px) {
   .agenda-detail-panel {
     position: sticky;
     top: 16px;
@@ -866,7 +875,7 @@
 
 .agenda-detail-fact {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   font-size: 13px;
@@ -890,6 +899,11 @@
 }
 
 .agenda-detail-fact dd.agenda-tone-confirmed a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
+  min-width: 44px;
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -987,6 +1001,16 @@
   gap: 8px;
 }
 
+@media (max-width: 400px) {
+  .agenda-detail-actions-row {
+    grid-template-columns: 1fr;
+  }
+
+  .agenda-header-actions > .button {
+    flex: 1 1 auto;
+  }
+}
+
 .agenda-btn-danger {
   background: rgba(255, 184, 179, 0.08);
   border: 1px solid rgba(255, 184, 179, 0.42);
@@ -1054,7 +1078,7 @@
 
 .agenda-history summary {
   cursor: pointer;
-  min-height: 36px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1237,13 +1261,15 @@
 .agenda-whatsapp-link {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
+  min-width: 44px;
   gap: 5px;
   color: #8fcca7;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 1024px) {
   .agenda-field :is(input, select, textarea),
   .agenda-inline-form :is(input, select, textarea),
   .agenda-date-picker input[type="date"],

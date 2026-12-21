@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+
+const REVEAL_SELECTOR = "[data-scroll-reveal], .home-stagger-card, .home-closing-scene";
 
 export function MotionSurface() {
+  const pathname = usePathname();
+
   useEffect(() => {
     const root = document.getElementById("inicio");
     if (!root) return;
@@ -10,6 +15,57 @@ export function MotionSurface() {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const wall = root.querySelector<HTMLElement>(".kinetic-wall");
     const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+    // Progressive scroll reveal: SSR/no-JS stays 100% visible; JS enhances below-the-fold items
+    const revealTargets = Array.from(root.querySelectorAll<HTMLElement>(REVEAL_SELECTOR));
+    let revealObserver: IntersectionObserver | null = null;
+
+    const revealAllImmediately = () => {
+      revealObserver?.disconnect();
+      revealObserver = null;
+      for (const el of revealTargets) {
+        el.dataset.revealed = "true";
+      }
+    };
+
+    if (motion.matches || !("IntersectionObserver" in window)) {
+      revealAllImmediately();
+    } else {
+      revealObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              (entry.target as HTMLElement).dataset.revealed = "true";
+              revealObserver?.unobserve(entry.target);
+            }
+          }
+        },
+        { rootMargin: "0px 0px -28px 0px", threshold: 0.06 }
+      );
+
+      const viewportCutoff = window.innerHeight * 0.94;
+      for (const el of revealTargets) {
+        if (el.closest("[hidden], [aria-live], [role=dialog]")) {
+          el.dataset.revealed = "true";
+          continue;
+        }
+        const rect = el.getBoundingClientRect();
+        if (!rect.height || rect.top < viewportCutoff) {
+          el.dataset.revealed = "true";
+        } else {
+          el.dataset.revealed = "pending";
+          revealObserver.observe(el);
+        }
+      }
+    }
+
+    const onMotionChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        revealAllImmediately();
+        root.style.setProperty("--scroll-progress", "0");
+      }
+    };
+    motion.addEventListener("change", onMotionChange);
 
     // Header glass state on scroll + subtle scroll-linked CSS custom property
     let rafId = 0;
@@ -52,10 +108,12 @@ export function MotionSurface() {
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
+      revealObserver?.disconnect();
+      motion.removeEventListener("change", onMotionChange);
       window.removeEventListener("scroll", onScroll);
       root.removeEventListener("pointermove", onPointerMove);
     };
-  }, []);
+  }, [pathname]);
 
   return null;
 }

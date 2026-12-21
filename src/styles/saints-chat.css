@@ -56,24 +56,24 @@
 .saints-chat-memories .button {margin:4px 4px 4px 0}
 .saints-chat-input {display:grid;min-width:0;flex:1;gap:5px}
 .saints-chat-composer textarea {padding:4px 0;min-width:0;max-width:100%;min-height:56px;resize:vertical;border:0;color:var(--primary);background:transparent}
-.saints-chat-context>summary {cursor:pointer;min-height:36px;align-content:center;color:var(--secondary);font-size:13px}
-.saints-chat-composer .checkbox {margin:0;min-height:36px}
+.saints-chat-context>summary {cursor:pointer;display:flex;align-items:center;min-height:44px;min-width:44px;color:var(--secondary);font-size:13px}
+.saints-chat-composer .checkbox {margin:0;min-height:44px}
 .saints-chat-privacy,.saints-chat-history p {font-size:13px}
 .saints-chat-status:empty {display:none}
 .saints-chat-composer [role="alert"] {overflow-wrap:anywhere}
-@media(max-width:650px){
+@media(max-width:960px){
   .saints-chat {grid-template-columns:minmax(0,1fr)}
   .saints-chat-heading {flex-wrap:wrap}
   .saints-chat-main {padding-block:22px}
   .saints-chat-history {border-inline-end:0;border-bottom:1px solid var(--border)}
   .saints-chat-history h2 {margin-top:12px}
-  .saints-chat-history-actions {display:flex;gap:8px}
+  .saints-chat-history-actions {display:flex;flex-wrap:wrap;gap:8px}
   .saints-chat-history .saints-chat-history-toggle {display:inline-flex}
   .saints-chat-history-content[data-expanded="false"] {display:none}
   .saints-chat-history ul {max-height:190px;overflow:auto}
   .saints-chat-empty {padding-block:16px 20px}
   .saints-chat-fresh .saints-chat-main {justify-content:flex-start}
-  .saints-chat-selects label {display:grid;gap:4px}
+  .saints-chat-selects {flex-wrap:wrap} .saints-chat-selects label {display:grid;gap:4px;flex:1 1 180px}
 }
 
 .workspace .saints-chat-main { padding-block: clamp(22px, 3vw, 42px); }
@@ -97,4 +97,10 @@
 .workspace .saints-chat-history .saints-chat-heading {
   border-bottom: 1px solid #ffffff18;
   padding-bottom: 16px;
+}
+@media (pointer: coarse), (max-width: 1024px) {
+  .saints-chat-composer textarea,
+  .saints-chat-selects select {
+    font-size: 1rem;
+  }
 }

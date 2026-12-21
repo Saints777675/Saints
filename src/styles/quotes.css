@@ -1,5 +1,5 @@
 .public-quote,.studio-quotes {color:var(--primary);overflow-wrap:anywhere}
-.public-quote {max-width:620px;margin-inline:auto;padding:clamp(24px,6vw,56px) clamp(16px,4vw,28px);display:grid;gap:var(--space-5,20px)}
+.public-quote {max-width:620px;margin-inline:auto;padding:max(clamp(24px,6vw,56px),env(safe-area-inset-top)) max(clamp(16px,4vw,28px),env(safe-area-inset-right)) max(clamp(32px,6vw,56px),calc(20px + env(safe-area-inset-bottom))) max(clamp(16px,4vw,28px),env(safe-area-inset-left));display:grid;gap:var(--space-5,20px)}
 .quote-heading :is(h1,p),.quote-list-heading h1 {margin:0}
 .quote-heading>span,.quote-secondary,.quote-facts dt,.quote-items small,.quote-rows p,.quote-history time {color:var(--secondary)}
 .quote-heading>span,.quote-facts dt {font-size:.875rem}
@@ -40,5 +40,6 @@
 .quote-line-fields legend {padding-inline:.4rem;font-weight:600}
 .quote-line-fields textarea {min-height:64px}
 .quote-preview-total {display:flex;flex-wrap:wrap;gap:var(--space-2,8px);margin:0}
-@media (min-width:1050px){.quote-detail-grid {grid-template-columns:1.5fr minmax(0,1fr)}}
-@media (max-width:580px){.quote-fields,.quote-rows li {grid-template-columns:minmax(0,1fr)}.quote-status {width:fit-content}}
+@media (min-width:1120px){.quote-detail-grid {grid-template-columns:1.5fr minmax(0,1fr)}}
+@media (max-width:640px){.quote-fields,.quote-rows li {grid-template-columns:minmax(0,1fr)}.quote-status {width:fit-content}}
+@media (max-width:440px){.studio-quotes .quote-filters>* {flex:1 1 100%}.quote-filters select {width:100%}}

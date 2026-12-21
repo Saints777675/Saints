@@ -6,7 +6,7 @@ import { ChevronDown, Menu } from "lucide-react";
 import { automotiveSegment } from "@/config/segments";
 import { Signature } from "@/components/layout/Signature";
 
-export function SiteHeader({ chromeMark = false }: { chromeMark?: boolean }) {
+export function SiteHeader({ chromeMark = false, home = false }: { chromeMark?: boolean; home?: boolean }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const pathname = usePathname();
   const solutions = (mobile: boolean) => <details className="solutions-nav" onKeyDown={event => {
@@ -33,11 +33,44 @@ export function SiteHeader({ chromeMark = false }: { chromeMark?: boolean }) {
     </div>
   </details>;
 
-  return <header className="site-header"><div className="site-bar">
-    <Link prefetch={false} href="/" className="site-brand" aria-label="Saints, início"><Signature chromeMark={chromeMark}/></Link>
-    <nav aria-label="Navegação principal">{solutions(false)}</nav>
+  if (!home) {
+    return <header className="site-header"><div className="site-bar">
+      <Link prefetch={false} href="/" className="site-brand" aria-label="Saints, início"><Signature chromeMark={chromeMark}/></Link>
+      <nav aria-label="Navegação principal">{solutions(false)}</nav>
+      <div className="header-actions">
+        <Link prefetch={false} className="button primary button-sheen" href="/app">Entrar</Link>
+      </div>
+      <details className="mobile-menu" ref={menu} onKeyDown={event => {
+        if (event.key === "Escape" && menu.current) {
+          menu.current.open = false;
+          menu.current.querySelector("summary")?.focus();
+        }
+      }}>
+        <summary aria-label="Menu de navegação"><Menu size={22}/></summary>
+        <nav aria-label="Navegação móvel" onClick={event => {
+          const link = (event.target as HTMLElement).closest("a");
+          if (link && menu.current) menu.current.open = false;
+        }}>
+          {solutions(true)}
+          <Link prefetch={false} href="/app">Entrar</Link>
+        </nav>
+      </details>
+    </div></header>;
+  }
+
+  return <header className="site-header site-header--floating"><div className="site-bar home-nav-pill">
+    <Link prefetch={false} href="/" className="site-brand home-pill-brand" aria-label="Saints, início">
+      <Signature chromeMark={chromeMark} symbolOnly/>
+      <span className="home-brand-wordmark">SAINTS</span>
+    </Link>
+    <nav aria-label="Navegação principal" className="home-pill-links">
+      {solutions(false)}
+      <a href="#como-funciona">Como funciona</a>
+      <a href="#no-seu-negocio">No seu estúdio</a>
+      <a href="#duvidas">Dúvidas</a>
+    </nav>
     <div className="header-actions">
-      <Link prefetch={false} className="button primary button-sheen" href="/app">Entrar</Link>
+      <Link prefetch={false} className="button primary button-sheen home-pill-cta" href="/app">Entrar</Link>
     </div>
     <details className="mobile-menu" ref={menu} onKeyDown={event => {
       if (event.key === "Escape" && menu.current) {
@@ -45,12 +78,15 @@ export function SiteHeader({ chromeMark = false }: { chromeMark?: boolean }) {
         menu.current.querySelector("summary")?.focus();
       }
     }}>
-      <summary aria-label="Menu de navegação"><Menu size={22}/></summary>
+      <summary aria-label="Menu de navegação"><Menu size={22} aria-hidden="true"/></summary>
       <nav aria-label="Navegação móvel" onClick={event => {
         const link = (event.target as HTMLElement).closest("a");
         if (link && menu.current) menu.current.open = false;
       }}>
         {solutions(true)}
+        <a href="#como-funciona">Como funciona</a>
+        <a href="#no-seu-negocio">No seu estúdio</a>
+        <a href="#duvidas">Dúvidas</a>
         <Link prefetch={false} href="/app">Entrar</Link>
       </nav>
     </details>

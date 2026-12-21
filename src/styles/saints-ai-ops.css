@@ -62,9 +62,11 @@
 .saints-ai-minimize-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
   gap: 5px;
-  min-height: 36px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 4px 12px;
   font-size: 12px;
   white-space: nowrap;
@@ -140,8 +142,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 0;
-  min-height: 38px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 5px 10px;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -183,8 +185,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
   border: 1px solid var(--strong);
   border-radius: 999px;
   background: var(--elevated);
@@ -411,6 +414,7 @@
   align-items: center;
   gap: 6px;
   min-height: 44px;
+  min-width: 44px;
   color: var(--primary);
   font-size: 13px;
   text-decoration: underline;
@@ -691,7 +695,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
-  padding: 14px 16px;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left));
   border-bottom: 1px solid var(--border);
   background: var(--subtle);
 }
@@ -744,8 +748,14 @@
 .saints-ai-drawer-body {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px;
+  padding: 16px max(16px, env(safe-area-inset-right)) max(16px, calc(12px + env(safe-area-inset-bottom))) max(16px, env(safe-area-inset-left));
   min-width: 0;
+}
+
+@media (max-width: 900px) and (min-width: 641px) {
+  .saints-ai-drawer {
+    width: min(500px, 92vw);
+  }
 }
 
 @media (max-width: 640px) {

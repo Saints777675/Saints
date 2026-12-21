@@ -184,6 +184,7 @@ a.today-kpi-card:hover {
 }
 
 .today-box-card {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
@@ -424,6 +425,13 @@ a.today-kpi-card:hover {
   gap: 6px;
 }
 
+@container (max-width: 460px) {
+  .today-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+  }
+}
+
 .today-step {
   display: grid;
   gap: 3px;
@@ -518,8 +526,9 @@ a.today-kpi-card:hover {
 }
 
 .today-delivery-switcher button {
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--subtle);
@@ -687,7 +696,8 @@ a.today-kpi-card:hover {
 
 .returns-filter-bar button {
   flex: 1 1 auto;
-  min-height: 36px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 4px 10px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -875,7 +885,8 @@ a.today-kpi-card:hover {
 }
 
 .studio-contacts-tabs button {
-  min-height: 40px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0 14px;
   border: 1px solid transparent;
   border-radius: 7px;
