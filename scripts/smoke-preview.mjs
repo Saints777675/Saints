@@ -15,21 +15,20 @@ if (!origin) {
     }],
     ["/demo", response => {
       assert.equal(response.status, 307);
-      assert.equal(new URL(response.headers.get("location"), origin).href, origin + "/login");
+      assert.equal(new URL(response.headers.get("location"), origin).href, origin + "/");
       assert.equal(response.headers.get("cache-control"), "private, no-store");
     }],
     ["/login", response => {
-      assert.equal(response.status, 200);
+      assert.equal(response.status, 307);
+      assert.equal(new URL(response.headers.get("location"), origin).href, origin + "/app");
       assert.match(response.headers.get("cache-control") ?? "", /no-store/);
-      assert.equal(response.headers.get("referrer-policy"), "no-referrer");
     }],
     ["/robots.txt", async response => {
       assert.equal(response.status, 200);
       assert.match(await response.text(), /^Disallow: \/\r?$/m);
     }],
     ["/app", response => {
-      assert.equal(response.status, 307);
-      assert.equal(new URL(response.headers.get("location"), origin).href, origin + "/login");
+      assert.equal(response.status, 200);
       assert.match(response.headers.get("cache-control") ?? "", /no-store/);
     }],
   ];
@@ -37,7 +36,7 @@ if (!origin) {
   for (const [path, verify] of routes) {
     try {
       const response = await fetch(origin + path, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
-      if (["/", "/login", "/app"].includes(path)) {
+      if (["/", "/app"].includes(path)) {
         if (origin.startsWith("https://")) {
           const hsts = response.headers.get("strict-transport-security") ?? "";
           assert.ok(Number(/(?:^|;)\s*max-age=(\d+)/i.exec(hsts)?.[1]) > 0, "HSTS ausente ou desativado");
