@@ -25,30 +25,9 @@ const message = "Olá! Conheci a Saints para Estética Automotiva e quero saber 
 const whatsappUrl = `https://wa.me/${brand.pilotWhatsApp}?text=${encodeURIComponent(message)}`;
 
 const problems = [
-  [
-    "Orçamentos espalhados em conversas",
-    "Cadastre o cliente e todos os veículos dele uma única vez. Monte orçamentos com itens do catálogo, quantidades, validade e cálculo automático no servidor.",
-  ],
-  [
-    "Confirmações sem registro formal",
-    "Compartilhe um link individual pelo WhatsApp do estúdio. A aprovação ou recusa do cliente fica gravada com data, hora e proteção contra alterações repetidas.",
-  ],
-  [
-    "Choques de horário nos boxes",
-    "Organize o trabalho por box nas visões Dia e Semana completa. O sistema bloqueia reservas sobrepostas no servidor e no banco, inclusive em bloqueios e serviços de vários dias.",
-  ],
-  [
-    "Falta de visibilidade do que está no pátio",
-    "Acompanhe na tela Hoje cada veículo por box — da chegada à execução, pronto para entrega e entregue — com a descrição exata do serviço do dia.",
-  ],
-  [
-    "Manutenções esquecidas após a entrega",
-    "Ao concluir a entrega, registre a próxima data de manutenção. O veículo fica atualizado e entra automaticamente na lista manual de retorno para contato pelo WhatsApp.",
-  ],
-  [
-    "Tempo perdido conferindo dados manualmente",
-    "Use a Saints IA em qualquer tela do painel para conferir agenda, orçamentos, retornos e preços, preparar mensagens editáveis no WhatsApp ou propor ajustes com sua confirmação.",
-  ],
+  ["Orçamentos organizados", "Envie o link pelo WhatsApp e acompanhe a decisão do cliente."],
+  ["Agenda sem sobreposição", "Reserve cada box e evite conflitos de horário."],
+  ["Controle do pátio e dos retornos", "Acompanhe cada veículo até a entrega e registre a próxima manutenção."],
 ] as const;
 
 const modules = [
@@ -130,10 +109,8 @@ export default function AutomotivePage() {
     <section className="wrap marketing-block" aria-labelledby="automotive-problems">
       <div className="section-lead">
         <div>
-          <span className="overline">O que ela resolve</span>
           <h2 id="automotive-problems">O que a Saints resolve no seu estúdio</h2>
         </div>
-        <p>Cada recurso ataca diretamente os gargalos que fazem um estúdio perder orçamentos, atrasar entregas ou esquecer revisões recorrentes.</p>
       </div>
       <div className="feature-list">
         {problems.map(([name, detail]) => <article key={name}>

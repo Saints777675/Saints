@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+- A seção “O que a Saints resolve no seu estúdio” resume os benefícios em três cartões.
+
 - Removidos os três cartões de texto abaixo da demonstração de recursos na página de Estética Automotiva.
 
 - A página de Estética Automotiva deixa de exibir o bloco “Recursos para seu estúdio”.
