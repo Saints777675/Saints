@@ -24,21 +24,6 @@ const description =
 const message = "Olá! Conheci a Saints para Estética Automotiva e quero saber como ela pode ajudar meu estúdio.";
 const whatsappUrl = `https://wa.me/${brand.pilotWhatsApp}?text=${encodeURIComponent(message)}`;
 
-const whatItIs = [
-  [
-    "Feita para venda por orçamento",
-    "Projetada para estúdios que executam serviços técnicos como polimento, vitrificação cerâmica, aplicação de PPF, higienização e detalhamento automotivo.",
-  ],
-  [
-    "Um só painel do orçamento à entrega",
-    "Reúne clientes, veículos por placa, catálogo de serviços, orçamentos com link individual, agenda por box, controle de pátio no Hoje, retornos de manutenção e Saints IA.",
-  ],
-  [
-    "Sem fricção para o cliente final",
-    "O dono do carro recebe o orçamento no WhatsApp e aprova ou recusa direto pelo celular, sem precisar baixar aplicativo nem criar conta.",
-  ],
-] as const;
-
 const problems = [
   [
     "Orçamentos espalhados em conversas",
@@ -140,12 +125,6 @@ export default function AutomotivePage() {
         <p>Em vez de planilhas, cadernos e mensagens soltas no WhatsApp, seu estúdio opera em um único espaço privado configurado para a rotina de estética automotiva.</p>
       </div>
       <StudioBentoShowcase/>
-      <div className="feature-list">
-        {whatItIs.map(([name, detail]) => <article key={name} data-spotlight="" data-scroll-reveal="">
-          <h3>{name}</h3>
-          <p>{detail}</p>
-        </article>)}
-      </div>
     </section>
 
     <section className="wrap marketing-block" aria-labelledby="automotive-problems">

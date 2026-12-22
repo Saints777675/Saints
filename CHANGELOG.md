@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+- Removidos os três cartões de texto abaixo da demonstração de recursos na página de Estética Automotiva.
+
 - A página de Estética Automotiva deixa de exibir o bloco “Recursos para seu estúdio”.
 
 - A página de Estética Automotiva deixa de exibir a seção “Do orçamento ao retorno de manutenção”.
