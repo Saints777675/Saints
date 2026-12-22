@@ -29,7 +29,7 @@ for (const width of [390, 1440]) test(`Home livre e botão Entrar levando direto
 
   await expect(page).toHaveURL(/\/estetica-automotiva$/);
   await expect(page.getByRole("heading", { name: "Rápido. Organizado. No celular." })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Recursos para seu estúdio" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recursos para seu estúdio" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Como funciona na estética automotiva" })).toBeVisible();
   await expect(page.getByRole("heading", { name: /A Saints no seu negócio de estética automotiva/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Perguntas.*frequentes/ })).toBeVisible();
