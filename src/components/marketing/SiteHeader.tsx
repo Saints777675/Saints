@@ -11,7 +11,6 @@ export function SiteHeader({ chromeMark = false, home = false, automotive = fals
   const pathname = usePathname();
   const sectionLinks = automotive ? <>
     <a href="#como-funciona">Como funciona</a>
-    <a href="#no-seu-negocio">No seu estúdio</a>
     <a href="#duvidas">Dúvidas</a>
   </> : null;
   const solutions = (mobile: boolean) => <details className="solutions-nav" onKeyDown={event => {

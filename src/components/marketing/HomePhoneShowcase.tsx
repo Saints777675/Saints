@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowRight, Check, CheckCircle2, Settings } from "lucide-react";
+import { Check, CheckCircle2, Settings } from "lucide-react";
 
 type GlobeDot = {
   key: string;
@@ -251,24 +250,11 @@ export function HomePhoneShowcase({ variant = "card" }: { variant?: "card" | "pe
         <div className="home-phone-copy">
           <p className="studio-demo-label">Demonstração interativa · dados fictícios</p>
           <h2 id="home-phone-heading" className="home-phone-headline">
-            <span>Rápido.</span>
-            <span>Organizado.</span>
-            <span>No celular.</span>
+            Veja como o cliente aprova pelo celular
           </h2>
           <p>
-            Envie o link individual pelo WhatsApp do estúdio e receba a decisão formal do cliente no celular com data e
-            hora gravadas, pronto para reservar o box.
+            Experimente a aprovação do orçamento na tela de exemplo.
           </p>
-          <div className="home-phone-cta-row">
-            <Link prefetch={false} href="/app" className="button primary button-sheen home-pill-cta">
-              Entrar <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-            <span className="home-phone-note">
-              Painel livre da Estética Automotiva
-              <br />
-              Pronto para usar
-            </span>
-          </div>
         </div>
 
         <div className="home-phone-device-wrap">

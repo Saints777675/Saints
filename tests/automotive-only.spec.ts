@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 for (const width of [390, 1440]) test(`Home livre e botão Entrar levando direto ao painel em ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
 
   const hero = page.locator(".landing-hero");
@@ -28,28 +29,30 @@ for (const width of [390, 1440]) test(`Home livre e botão Entrar levando direto
   await nav.getByRole("link", { name: "Estética Automotiva", exact: true }).click();
 
   await expect(page).toHaveURL(/\/estetica-automotiva$/);
-  await expect(page.getByRole("heading", { name: "Rápido. Organizado. No celular." })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Recursos para seu estúdio" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Como funciona na estética automotiva" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /A Saints no seu negócio de estética automotiva/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Perguntas.*frequentes/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "A plataforma operacional da Saints para estúdios automotivos" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "O que a Saints resolve no seu estúdio" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Do orçamento ao retorno de manutenção" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Tudo o que você encontra no painel" })).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.locator(":scope > section")).toHaveCount(5);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Saints para Estética Automotiva");
+  await expect(main.getByRole("heading", { name: "Veja como o cliente aprova pelo celular" })).toBeVisible();
+  const demo = main.getByRole("button", { name: /Simular aprovação|Alternar demonstração/ });
+  await expect(demo).toHaveAttribute("aria-pressed", "false");
+  await demo.press("Space");
+  await expect(demo).toHaveAttribute("aria-pressed", "true");
+  await expect(main.getByText("Orçamento aprovado", { exact: true })).toBeVisible();
+  await expect(main.locator("#como-funciona li")).toHaveCount(3);
+  await expect(main.getByRole("heading", { name: "Perguntas frequentes" })).toBeVisible();
   await expect(page.getByText(/\bPiloto\b/i)).toHaveCount(0);
   await expect(page.locator('a[href="/login"], a[href="/register"]')).toHaveCount(0);
   await expect(page.getByRole("link", { name: /^Criar conta$/i })).toHaveCount(0);
 
   const footer = page.getByRole("region", { name: "Comece a organizar seu estúdio" });
-  await expect(footer.getByRole("link", { name: /^Entrar$/ })).toHaveAttribute("href", "/app");
+  await expect(footer.getByRole("link", { name: "Entrar no painel" })).toHaveAttribute("href", "/app");
 
   const contact = await page.getByRole("link", { name: "Falar sobre meu estúdio" }).first().getAttribute("href");
   expect(new URL(contact!).searchParams.get("text")).toContain("quero saber como ela pode ajudar meu estúdio");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // Clicar em Entrar leva direto ao painel sem login
-  await footer.getByRole("link", { name: /^Entrar$/ }).click();
+  await footer.getByRole("link", { name: "Entrar no painel" }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sair" })).toHaveCount(0);
