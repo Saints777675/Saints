@@ -1,7 +1,5 @@
 # Histórico de mudanças
 
-- A página de Estética Automotiva reúne sua apresentação em cinco blocos. A demonstração de aprovação pelo celular acompanha o fluxo de três passos, as dúvidas e o acesso ao painel.
-
 - `robots.txt` e `sitemap.xml` usam o perfil e a origem do servidor em execução, inclusive quando o mesmo build é reutilizado entre ambientes.
 - Remove do lockfile a referência à skill `apple-design`, retirada do repositório.
 
