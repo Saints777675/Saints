@@ -35,7 +35,7 @@ for (const width of [390, 1440]) test(`Home livre e botão Entrar levando direto
   await expect(page.getByRole("heading", { name: /Perguntas.*frequentes/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "A plataforma operacional da Saints para estúdios automotivos" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "O que a Saints resolve no seu estúdio" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Do orçamento ao retorno de manutenção" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Do orçamento ao retorno de manutenção" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Tudo o que você encontra no painel" })).toBeVisible();
   await expect(page.getByText(/\bPiloto\b/i)).toHaveCount(0);
   await expect(page.locator('a[href="/login"], a[href="/register"]')).toHaveCount(0);

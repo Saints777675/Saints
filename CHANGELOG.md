@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+- A página de Estética Automotiva deixa de exibir a seção “Do orçamento ao retorno de manutenção”.
+
 - `robots.txt` e `sitemap.xml` usam o perfil e a origem do servidor em execução, inclusive quando o mesmo build é reutilizado entre ambientes.
 - Remove do lockfile a referência à skill `apple-design`, retirada do repositório.
 

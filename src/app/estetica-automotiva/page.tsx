@@ -66,29 +66,6 @@ const problems = [
   ],
 ] as const;
 
-const steps = [
-  [
-    "Cadastre cliente e veículos",
-    "Guarde nome, WhatsApp e quantos veículos o cliente tiver, com busca rápida por nome, telefone ou placa.",
-  ],
-  [
-    "Envie o orçamento pelo WhatsApp",
-    "Selecione os serviços do catálogo, ajuste quantidades e validade e compartilhe o link exclusivo pelo WhatsApp do estúdio.",
-  ],
-  [
-    "Receba a decisão pelo celular",
-    "O cliente vê apenas o orçamento do seu veículo e aprova ou recusa em segundos, sem criar conta, com data e hora registradas.",
-  ],
-  [
-    "Reserve o box na agenda",
-    "A partir do orçamento aprovado ou direto na grade, escolha box, data, horário e descrição do serviço do dia — com suporte a vários dias e bloqueios.",
-  ],
-  [
-    "Execute no Hoje e programe o retorno",
-    "Avance o veículo por chegada, execução, pronto e entregue. Na entrega, defina a próxima manutenção para alimentar a lista manual de retorno.",
-  ],
-] as const;
-
 const modules = [
   [
     "Hoje · Operação diária por box",
@@ -185,23 +162,6 @@ export default function AutomotivePage() {
           <p>{detail}</p>
         </article>)}
       </div>
-    </section>
-
-    <section className="wrap marketing-block" aria-labelledby="automotive-workflow">
-      <div className="section-lead">
-        <div>
-          <span className="overline">O que ela faz</span>
-          <h2 id="automotive-workflow">Do orçamento ao retorno de manutenção</h2>
-        </div>
-        <p>Um fluxo simples, pensado para ser usado na bancada da recepção e no celular do dono sem curvas longas de aprendizado.</p>
-      </div>
-      <ol className="step-list">
-        {steps.map(([name, detail], index) => <li key={name}>
-          <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-          <h3>{name}</h3>
-          <p>{detail}</p>
-        </li>)}
-      </ol>
     </section>
 
     <section id="recursos-do-estudio" className="wrap marketing-block" aria-labelledby="automotive-features">
