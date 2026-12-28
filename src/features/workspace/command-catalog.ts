@@ -1,11 +1,27 @@
+import { studioQuoteUrl } from "@/features/commercial/studio-quote-contract";
 import { tools } from "./catalog";
 
 export const commandModules = ["today", "crm", "assistant", "settings", "plans", "feedback", "help", "sales"] as const;
 export type CommandModule = typeof commandModules[number];
 export const moduleTitle = (module: CommandModule) => tools.find(([,section]) => section === (module === "today" ? "" : module))?.[0] ?? module;
 export const moduleUrl = (module: CommandModule) => module === "today" ? "/app" : `/app/${module}`;
-export const searchKinds = ["all", "budget", "contact", "model", "offer", "lead", "customer", "document"] as const;
-export const searchLabels = {all:"Tudo",budget:"Orçamentos",contact:"Contatos dos pedidos",model:"Modelos de CRM",offer:"Propostas",lead:"Leads",customer:"Clientes e contatos",document:"Documentos"};
+export const legacySearchKinds = ["all", "budget", "contact", "model", "offer", "lead", "customer", "document"] as const;
+export const automotiveSearchKinds = ["all", "customer", "vehicle", "quote"] as const;
+export const searchKinds = ["all", "budget", "contact", "model", "offer", "lead", "customer", "document", "vehicle", "quote"] as const;
+export const searchLabels: Record<SearchKind, string> = {
+  all: "Tudo",
+  budget: "Orçamentos",
+  contact: "Contatos dos pedidos",
+  model: "Modelos de CRM",
+  offer: "Propostas",
+  lead: "Leads",
+  customer: "Clientes e contatos",
+  document: "Documentos",
+  vehicle: "Veículos e placas",
+  quote: "Orçamentos",
+};
+export type LegacySearchKind = typeof legacySearchKinds[number];
+export type AutomotiveSearchKind = typeof automotiveSearchKinds[number];
 export type SearchKind = typeof searchKinds[number];
 export type OrganizationPlan = "essential" | "pro";
 export const organizationPlan = (value:unknown):OrganizationPlan => value === "pro" ? "pro" : "essential";
@@ -39,6 +55,23 @@ export const commands = [
   {id:"create-budget", description:"Criar orçamento", category:"Criação", href:"/app/sales/proposals?mode=quotes&novo=1", permission:"write"},
 ] as const;
 
+export const automotiveCommands = [
+  ...segmentNavigation.estetica_automotiva.map(([description, href], index) => ({
+    id: `studio-${index}` as const,
+    description,
+    category: "Navegação" as const,
+    href,
+    permission: href === "/app/settings/workspace" ? ("settings" as const) : ("read" as const),
+  })),
+  {
+    id: "create-studio-quote" as const,
+    description: "Novo orçamento",
+    category: "Criação" as const,
+    href: "/app/sales/proposals?mode=quotes&novo=1",
+    permission: "write" as const,
+  },
+] as const;
+
 export function opportunityUrl(org:string, model:string, opportunity?:string, offer=false) {
   const params = new URLSearchParams({organization:org});
   if (opportunity) params.set("opportunity",opportunity);
@@ -46,6 +79,8 @@ export function opportunityUrl(org:string, model:string, opportunity?:string, of
 }
 
 export function searchRecordUrl(org:string,item:SearchItem) {
+  if (item.kind==="quote") return studioQuoteUrl(org,{id:item.resource_id});
+  if (item.kind==="vehicle") return `/app/sales/contacts?${new URLSearchParams({organization:org,id:item.model_id??item.resource_id})}`;
   const view=item.kind==="lead"?"sales/leads":item.kind==="customer"?"sales/contacts":item.kind==="document"?"administration/documents":null;
   if(view)return `/app/${view}?${new URLSearchParams({organization:org,id:item.resource_id})}`;
   return item.model_id?opportunityUrl(org,item.model_id,item.kind==="model"?undefined:item.resource_id,item.kind==="offer"):workspacePath("/app/crm",org);

@@ -16,6 +16,7 @@ export default defineConfig({
     { command: "node tests/fixtures/supabase.mjs", url: provider + "/auth/v1/health" },
     { command: process.env.SAINTS_TEST_PRODUCTION === "1" ? `pnpm start --port ${sitePort}` : `pnpm dev --port ${sitePort}`, url: site + "/login", timeout: 120_000, env: {
       SAINTS_AUTH_TEST: "1",
+      SAINTS_DEMO_MODE: "0",
       SAINTS_CAPTURE_METRICS_SERVICE_KEY: "saints-capture-fixture-only",
       SAINTS_INTERNAL_DEMO: "0",
       SAINTS_OAUTH_PROVIDERS: "google,github",

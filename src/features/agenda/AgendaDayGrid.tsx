@@ -1,7 +1,7 @@
 "use client";
 
-import type { CSSProperties } from "react";
-import { Plus } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { GripVertical, Plus } from "lucide-react";
 import type { AgendaReservation, AgendaResource } from "./agenda-contract";
 import {
   doesReservationCoverDay,
@@ -14,6 +14,15 @@ import {
   getReservationStatusText,
   getReservationTone,
 } from "./AgendaDetailPanel";
+import { isActiveSlotStatus } from "./agenda-contract";
+
+export type OptimisticAgendaMove = {
+  reservationId: string;
+  resourceId: string;
+  resourceName: string;
+  startsAt: string;
+  endsAt: string;
+};
 
 type AgendaDayGridProps = {
   date: string;
@@ -24,24 +33,84 @@ type AgendaDayGridProps = {
   startHour: number;
   endHour: number;
   writable: boolean;
+  busy?: boolean;
+  optimisticMove?: OptimisticAgendaMove | null;
   onSelect: (reservation: AgendaReservation) => void;
   onPickSlot: (slot: { resourceId: string; date: string; startTime: string }) => void;
+  onDropReschedule?: (reservation: AgendaReservation, targetBoxId: string, targetStartTime: string) => void;
 };
 
 const ROW_HEIGHT = 68;
+const DRAG_THRESHOLD_PX = 8;
+
+type DropTargetSlot = {
+  boxId: string;
+  startTime: string;
+};
+
+type ActiveDragState = {
+  reservationId: string;
+  dx: number;
+  dy: number;
+  hoveredSlot: DropTargetSlot | null;
+};
+
+function findDropTargetSlot(
+  container: HTMLElement | null,
+  clientX: number,
+  clientY: number,
+): DropTargetSlot | null {
+  if (typeof document !== "undefined" && typeof document.elementsFromPoint === "function") {
+    const hits = document.elementsFromPoint(clientX, clientY);
+    for (const el of hits) {
+      const cell =
+        el instanceof HTMLElement
+          ? el.closest<HTMLElement>(".agenda-slot-cell[data-box-id][data-start-time]")
+          : null;
+      if (cell && (!container || container.contains(cell))) {
+        const boxId = cell.dataset.boxId;
+        const startTime = cell.dataset.startTime;
+        if (boxId && startTime) return { boxId, startTime };
+      }
+    }
+  }
+  if (container) {
+    const cells = container.querySelectorAll<HTMLElement>(".agenda-slot-cell[data-box-id][data-start-time]");
+    for (const cell of cells) {
+      const rect = cell.getBoundingClientRect();
+      if (
+        clientX >= rect.left &&
+        clientX <= rect.right &&
+        clientY >= rect.top &&
+        clientY <= rect.bottom
+      ) {
+        const boxId = cell.dataset.boxId;
+        const startTime = cell.dataset.startTime;
+        if (boxId && startTime) return { boxId, startTime };
+      }
+    }
+  }
+  return null;
+}
 
 function DayReservationCard({
   reservation,
   date,
   timeZone,
   selected,
+  draggable,
   onSelect,
+  onCardClick,
+  onCardPointerDown,
 }: {
   reservation: AgendaReservation;
   date: string;
   timeZone: string;
   selected: boolean;
+  draggable?: boolean;
   onSelect: () => void;
+  onCardClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  onCardPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void;
 }) {
   const isBlock = reservation.kind === "block";
   const tone = getReservationTone(reservation);
@@ -76,11 +145,20 @@ function DayReservationCard({
       className="agenda-card"
       data-kind={reservation.kind}
       data-tone={tone}
+      data-draggable={draggable ? "true" : undefined}
       aria-pressed={selected}
-      onClick={onSelect}
+      onClick={onCardClick ?? onSelect}
+      onPointerDown={onCardPointerDown}
     >
       <div className="agenda-card-top">
-        <span className="agenda-card-meta">{topMeta}</span>
+        <span className="agenda-card-meta-group">
+          {draggable && (
+            <span className="agenda-drag-handle" aria-hidden="true">
+              <GripVertical size={14} aria-hidden="true" />
+            </span>
+          )}
+          <span className="agenda-card-meta">{topMeta}</span>
+        </span>
         {!isBlock && (
           <span className="agenda-status-pill" data-tone={tone}>
             <span className="agenda-status-dot" aria-hidden="true" />
@@ -179,9 +257,121 @@ export function AgendaDayGrid({
   startHour,
   endHour,
   writable,
+  busy = false,
+  optimisticMove = null,
   onSelect,
   onPickSlot,
+  onDropReschedule,
 }: AgendaDayGridProps) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const suppressClickRef = useRef(false);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  const onDropRescheduleRef = useRef(onDropReschedule);
+  const [dragState, setDragState] = useState<ActiveDragState | null>(null);
+
+  useEffect(() => {
+    onDropRescheduleRef.current = onDropReschedule;
+  }, [onDropReschedule]);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+    };
+  }, []);
+
+  const effectiveReservations = useMemo(() => {
+    if (!optimisticMove) return reservations;
+    return reservations.map(item =>
+      item.id === optimisticMove.reservationId
+        ? {
+            ...item,
+            resource_id: optimisticMove.resourceId,
+            resource_name: optimisticMove.resourceName,
+            starts_at: optimisticMove.startsAt,
+            ends_at: optimisticMove.endsAt,
+          }
+        : item,
+    );
+  }, [reservations, optimisticMove]);
+
+  function startCardDrag(reservation: AgendaReservation, event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!writable || busy || !onDropRescheduleRef.current || !isActiveSlotStatus(reservation.status)) {
+      return;
+    }
+    if (!event.isPrimary) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    if (target?.closest("a, input, select, textarea, button:not(.agenda-card)")) return;
+    if (event.pointerType !== "mouse" && !target?.closest(".agenda-drag-handle")) return;
+
+    dragCleanupRef.current?.();
+
+    const pointerId = event.pointerId;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let active = false;
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== pointerId) return;
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+      if (!active) {
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+        active = true;
+        suppressClickRef.current = true;
+      }
+      const hoveredSlot = findDropTargetSlot(gridRef.current, moveEvent.clientX, moveEvent.clientY);
+      setDragState({
+        reservationId: reservation.id,
+        dx,
+        dy,
+        hoveredSlot,
+      });
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerCancel);
+      window.removeEventListener("keydown", handleKeyDown);
+      dragCleanupRef.current = null;
+    };
+
+    const finishDrag = (endEvent: PointerEvent, cancelled: boolean) => {
+      if (endEvent.pointerId !== pointerId) return;
+      cleanup();
+      if (!active) return;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
+      const dropSlot = cancelled
+        ? null
+        : findDropTargetSlot(gridRef.current, endEvent.clientX, endEvent.clientY);
+      setDragState(null);
+      if (dropSlot) {
+        onDropRescheduleRef.current?.(reservation, dropSlot.boxId, dropSlot.startTime);
+      }
+    };
+
+    const handlePointerUp = (upEvent: PointerEvent) => finishDrag(upEvent, false);
+    const handlePointerCancel = (cancelEvent: PointerEvent) => finishDrag(cancelEvent, true);
+    const handleKeyDown = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key !== "Escape") return;
+      cleanup();
+      if (active) {
+        suppressClickRef.current = false;
+        setDragState(null);
+      }
+    };
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerCancel);
+    window.addEventListener("keydown", handleKeyDown);
+    dragCleanupRef.current = cleanup;
+  }
+
   if (!resources.length) {
     return (
       <section className="agenda-board" aria-label="Grade diária por box">
@@ -198,7 +388,7 @@ export function AgendaDayGrid({
   const gridStartMinutes = startHour * 60;
   const gridEndMinutes = endHour * 60;
 
-  const dayReservations = reservations
+  const dayReservations = effectiveReservations
     .filter(item => doesReservationCoverDay(item, date, timeZone))
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
 
@@ -211,7 +401,12 @@ export function AgendaDayGrid({
     <section className="agenda-board" aria-label="Grade diária por box">
       {/* Desktop / Tablet time × box grid */}
       <div className="agenda-board-desktop agenda-board-scroll">
-        <div className="agenda-day-grid" style={gridStyle}>
+        <div
+          ref={gridRef}
+          className="agenda-day-grid"
+          style={gridStyle}
+          data-dragging={dragState ? "true" : undefined}
+        >
           <div className="agenda-day-header">
             <div className="agenda-time-heading">
               HORA
@@ -239,11 +434,17 @@ export function AgendaDayGrid({
                 <div key={box.id} className="agenda-box-column" role="group" aria-label={box.name}>
                   {hours.map(hour => {
                     const startTime = `${String(hour).padStart(2, "0")}:00`;
+                    const isDropTarget =
+                      dragState?.hoveredSlot?.boxId === box.id &&
+                      dragState.hoveredSlot.startTime === startTime;
                     return (
                       <button
                         key={hour}
                         type="button"
                         className="agenda-slot-cell"
+                        data-box-id={box.id}
+                        data-start-time={startTime}
+                        data-drop-target={isDropTarget ? "true" : undefined}
                         data-readonly={!writable || undefined}
                         disabled={!writable}
                         aria-label={
@@ -252,7 +453,8 @@ export function AgendaDayGrid({
                             : `${box.name} às ${startTime}`
                         }
                         onClick={() => {
-                          if (writable) onPickSlot({ resourceId: box.id, date, startTime });
+                          if (suppressClickRef.current) return;
+                          if (writable && !busy) onPickSlot({ resourceId: box.id, date, startTime });
                         }}
                       >
                         {writable ? `+ ${startTime}` : ""}
@@ -271,17 +473,25 @@ export function AgendaDayGrid({
                         );
                         const widthPct = 100 / laneCount;
                         const leftPct = lane * widthPct;
+                        const canDrag = Boolean(
+                          writable && !busy && onDropReschedule && isActiveSlotStatus(item.status),
+                        );
+                        const isDraggingThis = dragState?.reservationId === item.id;
 
                         return (
                           <div
                             key={item.id}
                             className="agenda-day-event-slot"
+                            data-dragging={isDraggingThis ? "true" : undefined}
                             style={{
                               top: `${topPx}px`,
                               height: `${heightPx}px`,
                               left: laneCount > 1 ? `calc(${leftPct}% + 4px)` : "6px",
                               right: laneCount > 1 ? undefined : "6px",
                               width: laneCount > 1 ? `calc(${widthPct}% - 8px)` : undefined,
+                              transform: isDraggingThis
+                                ? `translate3d(${dragState.dx}px, ${dragState.dy}px, 0)`
+                                : undefined,
                             }}
                           >
                             <DayReservationCard
@@ -289,7 +499,18 @@ export function AgendaDayGrid({
                               date={date}
                               timeZone={timeZone}
                               selected={selectedId === item.id}
+                              draggable={canDrag}
                               onSelect={() => onSelect(item)}
+                              onCardClick={event => {
+                                if (suppressClickRef.current) {
+                                  suppressClickRef.current = false;
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  return;
+                                }
+                                onSelect(item);
+                              }}
+                              onCardPointerDown={event => startCardDrag(item, event)}
                             />
                           </div>
                         );

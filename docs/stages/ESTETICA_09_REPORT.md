@@ -38,7 +38,13 @@ No seed de banco, Aurora registrou 1 falta em 2 horários elegíveis em 7 dias (
 ## Checklist de homologação
 
 - [x] Validar migrations e contagens com dados fictícios locais.
-- [ ] Conferir o histórico aplicado no ambiente de homologação e obter autorização para aplicar as pendências.
-- [ ] Se ausentes, aplicar em ordem `20261218195500_studio_access`, `20261218201000_customer_assets`, `20261218202500_organization_catalog`, `20261218204000_commercial_quote_decisions`, `20261219130000_resource_reservations`, `20261219163000_studio_operations_returns` e `20261219180000_pilot_metrics`.
+- [ ] Conferir o histórico aplicado em `supabase_migrations.schema_migrations` no ambiente de homologação (incluindo eventuais pendências anteriores: `20261212210000_connection_monitor.sql`, `20261213160000_ai_simulator_adoption.sql`, `20261216150000_capture_pages.sql` — pré-requisito SQL obrigatório antes de `studio_access` por criar `public.capture_pages` — e `20261216160000_google_reviews_engine.sql`) e obter autorização explícita do fundador para aplicar as pendências.
+- [ ] Se ausentes, aplicar em ordem exata as 8 migrations pendentes do estúdio/IA: `20261218195500_studio_access.sql`, `20261218201000_customer_assets.sql`, `20261218202500_organization_catalog.sql`, `20261218204000_commercial_quote_decisions.sql`, `20261219130000_resource_reservations.sql`, `20261219163000_studio_operations_returns.sql`, `20261219180000_pilot_metrics.sql` e `20261219193000_saints_ai_operations.sql` (com `20261219190000_automotive_workspace_default.sql` posicionada cronologicamente entre `pilot_metrics` e `saints_ai_operations` para definir o segmento padrão `'estetica_automotiva'`).
 - [ ] Em homologação, conferir permissões com operador e membro, comparar painel e CSV e executar a jornada com dados fictícios.
 - [ ] Produção aguarda autorização separada e evidências de homologação. O seed é exclusivo do teste local.
+
+### Estado da Sprint 2 (modularização e migrations)
+
+- **Modularização de `src/server/open-studio/`:** `runtime.ts` (1.786 linhas) foi dividido em 7 módulos de domínio + fachada, todos `< 350` linhas e sem ciclos (`store.ts` 269, `catalog.ts` 236, `contacts.ts` 189, `quotes.ts` 260, `agenda.ts` 268, `today.ts` 317, `assistant.ts` 151 e `runtime.ts` 151 linhas), preservando os 6 exports públicos.
+- **Fronteira de autenticação (`SAINTS_DEMO_MODE=1`):** o modo demo em memória ficou restrito a ambiente local/loopback com `SAINTS_DEMO_MODE=1` (*fail-closed* fora de `local` ou com `SAINTS_DEMO_MODE` ausente/`0`), restabelecendo sessão Supabase e isolamento multi-tenant em `preview`, `staging` e `production`.
+- **Status das migrations:** validação executada apenas em `PGlite` local (`pnpm test:db`); nenhuma migration remota ou deploy foi executado em staging ou produção.

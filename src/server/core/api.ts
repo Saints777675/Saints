@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { openStudioAccessEnabled } from "@/config/environment";
 import { siteOrigin } from "@/config/site";
 
 const errors = {
@@ -20,7 +21,10 @@ const errors = {
   quote_not_approved: [422,"Somente orçamentos aprovados pelo cliente podem gerar reserva de box."],
   maintenance_date_required: [422,"Informe a data da próxima manutenção ou registre uma justificativa explícita para concluir a entrega."],
   too_large: [413,"A solicitação excede o tamanho permitido."],
+  photo_too_large: [413,"A foto excede o limite de 5 MB."],
   media_type: [415,"Envie os dados no formato JSON."],
+  invalid_photo_type: [415,"Envie apenas imagens JPEG, PNG ou WebP."],
+  photo_limit_reached: [422,"Limite de 6 fotos por etapa atingido neste atendimento."],
   rate_limited: [429,"Aguarde um minuto antes de tentar novamente."],
   media_quota_exceeded: [429,"A cota mensal de geração de mídia deste workspace foi atingida."],
   media_provider_unconfigured: [503,"O provedor de geração de mídia não está configurado neste ambiente."],
@@ -40,11 +44,16 @@ export function parse<Output>(schema: z.ZodType<Output>, value: unknown): Output
 }
 
 export function checkOrigin(request: Request) {
-  const origin = request.headers.get("origin");
-  if (!origin) throw new ApiError("forbidden");
   const expected = siteOrigin();
-  const requestOrigin = new URL(request.url).origin;
-  if (origin === expected || origin === requestOrigin) return;
+  const origin = request.headers.get("origin");
+  if (expected) {
+    if (origin !== expected) throw new ApiError("forbidden");
+    return;
+  }
+  if (openStudioAccessEnabled() && origin) {
+    const requestOrigin = new URL(request.url).origin;
+    if (origin === requestOrigin) return;
+  }
   throw new ApiError("forbidden");
 }
 
@@ -77,6 +86,16 @@ export async function readJson(request: Request, limit = 12_288): Promise<unknow
 
 type AuditEvent = "crm.created" | "crm.updated" | "crm.deleted";
 
+export function errorResponse(error: unknown, requestId = crypto.randomUUID(), durationMs = 0) {
+  const headers = { "Cache-Control":"private, no-store", "X-Request-Id":requestId };
+  const code = error instanceof ApiError ? error.code : "unavailable";
+  const [failure,message] = errors[code];
+  const context = { requestId, durationMs };
+  if (failure >= 500) console.error(JSON.stringify({level:"error",event:"api.unavailable",code,...context}));
+  if (failure===403||failure===429) console.warn(JSON.stringify({level:"warn",event:"api.rejected",code,...context}));
+  return Response.json({error:{code,message,requestId}},{status:failure,headers:failure===429?{...headers,"Retry-After":"60"}:headers});
+}
+
 export async function respond(operation: () => Promise<unknown>, status = 200, audit?: AuditEvent) {
   const requestId = crypto.randomUUID();
   const headers = { "Cache-Control":"private, no-store", "X-Request-Id":requestId };
@@ -87,10 +106,6 @@ export async function respond(operation: () => Promise<unknown>, status = 200, a
     if (audit) console.info(JSON.stringify({level:"info",event:audit,...context()}));
     return Response.json({data},{status,headers});
   } catch (error) {
-    const code = error instanceof ApiError ? error.code : "unavailable";
-    const [failure,message] = errors[code];
-    if (failure >= 500) console.error(JSON.stringify({level:"error",event:"api.unavailable",code,...context()}));
-    if (failure===403||failure===429) console.warn(JSON.stringify({level:"warn",event:"api.rejected",code,...context()}));
-    return Response.json({error:{code,message,requestId}},{status:failure,headers:failure===429?{...headers,"Retry-After":"60"}:headers});
+    return errorResponse(error, requestId, Math.round(performance.now()-started));
   }
 }

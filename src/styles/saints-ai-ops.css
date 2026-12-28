@@ -372,6 +372,7 @@
 
 .saints-ai-data-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
@@ -419,6 +420,26 @@
   font-size: 13px;
   text-decoration: underline;
   text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+}
+
+.saints-ai-ops .sa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.saints-ai-data-card .sa-actions {
+  margin-top: 4px;
+}
+
+.saints-ai-data-card .sa-actions .button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 

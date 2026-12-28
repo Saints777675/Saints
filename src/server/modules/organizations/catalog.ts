@@ -8,7 +8,7 @@ const tables = {
   boxes:"organization_schedulable_resources",
 } as const;
 const fields = {
-  services:"id,name,duration_value,duration_unit,base_price_cents,active,revision",
+  services:"id,name,duration_value,duration_unit,base_price_cents,is_package,package_items,price_hatch_cents,price_sedan_cents,price_suv_cents,price_picape_cents,active,revision",
   boxes:"id,name,description,display_order,active,revision",
 } as const;
 type Kind = keyof typeof tables;
@@ -60,7 +60,22 @@ export async function writeCatalogSettings(org:string,input:unknown) {
   const {client,organizationId} = await catalogAccess(org,true);
   const command = parse(studioCatalogCommand,input);
   const kind = command.action==="set_active"?command.kind:command.action==="save_service"?"services":"boxes";
-  const values = command.action==="set_active"?{active:command.active}:command.value;
+  const values = command.action==="set_active"
+    ? {active:command.active}
+    : command.action==="save_service"
+      ? {
+          name:command.value.name,
+          duration_value:command.value.duration_value,
+          duration_unit:command.value.duration_unit,
+          base_price_cents:command.value.base_price_cents,
+          ...(command.value.is_package!==undefined ? {is_package:command.value.is_package} : {}),
+          ...(command.value.package_items!==undefined ? {package_items:command.value.package_items} : {}),
+          ...(command.value.price_hatch_cents!==undefined ? {price_hatch_cents:command.value.price_hatch_cents} : {}),
+          ...(command.value.price_sedan_cents!==undefined ? {price_sedan_cents:command.value.price_sedan_cents} : {}),
+          ...(command.value.price_suv_cents!==undefined ? {price_suv_cents:command.value.price_suv_cents} : {}),
+          ...(command.value.price_picape_cents!==undefined ? {price_picape_cents:command.value.price_picape_cents} : {}),
+        }
+      : command.value;
   const target = command.target;
   const table = client.from(tables[kind]);
   const result = target

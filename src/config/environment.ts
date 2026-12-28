@@ -40,9 +40,19 @@ export function indexingAllowed(env: Environment = process.env) {
     && Boolean(parseSiteOrigin(env.SITE_URL)?.startsWith("https:"));
 }
 
-export function openStudioAccessEnabled(env: Environment = process.env) {
+export function demoModeEnabled(env: Environment = process.env) {
+  if (env.SAINTS_DEMO_MODE !== "1") return false;
   if (env.SAINTS_AUTH_TEST === "1" || env.SAINTS_REQUIRE_AUTH === "1") return false;
-  return env.SAINTS_OPEN_STUDIO === "1";
+  if (env.SITE_ENVIRONMENT && env.SITE_ENVIRONMENT !== "local") return false;
+  if (env.SITE_URL) {
+    const origin = parseSiteOrigin(env.SITE_URL);
+    if (!origin || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname)) return false;
+  }
+  return true;
+}
+
+export function openStudioAccessEnabled(env: Environment = process.env) {
+  return demoModeEnabled(env);
 }
 
 export function internalDemoEnabled(env: Environment = process.env) {
@@ -71,6 +81,9 @@ export function checkEnvironment(stage: Stage, env: Environment = process.env) {
   }
   if (env.SAINTS_INTERNAL_DEMO === "1" && (stage !== "local" || !internalDemoEnabled(env))) {
     issues.push("A demonstração interna exige o perfil local e uma origem de loopback.");
+  }
+  if (env.SAINTS_DEMO_MODE === "1" && (stage !== "local" || !demoModeEnabled({ ...env, SITE_ENVIRONMENT: stage, SAINTS_AUTH_TEST: undefined, SAINTS_REQUIRE_AUTH: undefined }))) {
+    issues.push("SAINTS_DEMO_MODE=1 exige o perfil local e uma origem de loopback.");
   }
   if (key && !isPublishableKey(key)) {
     issues.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY aceita apenas chave publicável ou anon legada.");

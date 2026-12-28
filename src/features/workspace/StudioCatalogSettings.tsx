@@ -2,13 +2,37 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Boxes, Clock3, Plus } from "lucide-react";
-import { Button, Field } from "@/components/ui/controls";
+import { Button, Checkbox, Field } from "@/components/ui/controls";
 import type { WorkspaceResourceLabels } from "@/config/segments";
 import { dealAmountInput, formatDealAmount, parseDealAmount } from "@/features/commercial/deal-money";
-import { serviceDuration, studioBoxInput, studioServiceInput, type StudioBox, type StudioCatalog, type StudioService } from "./catalog-contract";
+import {
+  serviceDuration,
+  studioBoxInput,
+  studioServiceInput,
+  vehicleSizeLabels,
+  vehicleSizes,
+  type StudioBox,
+  type StudioCatalog,
+  type StudioService,
+  type VehicleSize,
+} from "./catalog-contract";
 
 type Kind = "services"|"boxes";
 type Editor = {kind:"services";row?:StudioService}|{kind:"boxes";row?:StudioBox};
+
+const sizeFields: ReadonlyArray<{ key: VehicleSize; name: string; label: string }> = [
+  { key: "hatch", name: "price_hatch", label: "Preço Hatch (opcional)" },
+  { key: "sedan", name: "price_sedan", label: "Preço Sedan (opcional)" },
+  { key: "suv", name: "price_suv", label: "Preço SUV (opcional)" },
+  { key: "picape", name: "price_picape", label: "Preço Picape (opcional)" },
+];
+
+function sizePriceSummary(row: StudioService) {
+  const parts = vehicleSizes
+    .filter(size => row[`price_${size}_cents`] !== null)
+    .map(size => `${vehicleSizeLabels[size]} ${formatDealAmount(row[`price_${size}_cents`]!)}`);
+  return parts.join(" · ");
+}
 
 export function StudioCatalogSettings({organization,initial,resource}:{organization:string;initial:StudioCatalog|null;resource:WorkspaceResourceLabels}) {
   const [catalog,setCatalog] = useState(initial);
@@ -89,14 +113,49 @@ export function StudioCatalogSettings({organization,initial,resource}:{organizat
         invalid("Informe o preço base em reais, com até duas casas decimais. Use zero se não houver cobrança.","price");
         return;
       }
+      const parseOptionalSizePrice = (fieldName: string, label: string): number | null | undefined => {
+        const raw = field(fieldName);
+        if (!raw) return null;
+        const parsed = parseDealAmount(raw);
+        if (parsed == null) {
+          invalid(`Informe ${label} em reais, com até duas casas decimais, ou deixe vazio.`, fieldName);
+          return undefined;
+        }
+        return parsed;
+      };
+      const priceHatch = parseOptionalSizePrice("price_hatch", "o preço para Hatch");
+      if (priceHatch === undefined) return;
+      const priceSedan = parseOptionalSizePrice("price_sedan", "o preço para Sedan");
+      if (priceSedan === undefined) return;
+      const priceSuv = parseOptionalSizePrice("price_suv", "o preço para SUV");
+      if (priceSuv === undefined) return;
+      const pricePicape = parseOptionalSizePrice("price_picape", "o preço para Picape");
+      if (pricePicape === undefined) return;
       const duration = field("duration").replace(",",".");
       const value = studioServiceInput.safeParse({
-        name,duration_value:/^\d{1,4}(?:\.\d{1,2})?$/.test(duration)?Number(duration):0,
-        duration_unit:field("unit"),base_price_cents:price,
+        name,
+        duration_value:/^\d{1,4}(?:\.\d{1,2})?$/.test(duration)?Number(duration):0,
+        duration_unit:field("unit"),
+        base_price_cents:price,
+        is_package:form.get("is_package") === "on",
+        package_items:field("package_items"),
+        price_hatch_cents:priceHatch,
+        price_sedan_cents:priceSedan,
+        price_suv_cents:priceSuv,
+        price_picape_cents:pricePicape,
       });
       if (!value.success) {
         const issue = value.error.issues[0];
-        invalid(issue.message,issue.path[0]==="duration_value"?"duration":String(issue.path[0]));
+        const pathKey = String(issue.path[0] ?? "name");
+        const fieldMap: Record<string, string> = {
+          duration_value: "duration",
+          base_price_cents: "price",
+          price_hatch_cents: "price_hatch",
+          price_sedan_cents: "price_sedan",
+          price_suv_cents: "price_suv",
+          price_picape_cents: "price_picape",
+        };
+        invalid(issue.message, fieldMap[pathKey] ?? pathKey);
         return;
       }
       await write({action:"save_service",value:value.data,target},"Serviço salvo.",target?pages:{...pages,services:1});
@@ -133,13 +192,18 @@ export function StudioCatalogSettings({organization,initial,resource}:{organizat
           <div><h2 id={`studio-${kind}`}>{services?"Serviços e preços base":resource.title}</h2>
             <p>{services?"Defina o valor de partida e o tempo necessário para os serviços do estúdio.":resource.description}</p></div>
         </div>
-        {rows.length>0 ? <ul className="studio-setting-rows">{rows.map(row=><li key={row.id}>
-          <div><strong>{row.name}</strong>
-            <span>{("duration_unit" in row)
-              ? `${serviceDuration(row)} · ${formatDealAmount(row.base_price_cents)}`
-              : [`Ordem ${row.display_order}`,row.description].filter(Boolean).join(" · ")}</span>
-          </div>
-          <span className="studio-item-state">{row.active?"Ativo":"Desativado"}</span>
+        {rows.length>0 ? <ul className="studio-setting-rows">{rows.map(row=>{
+          const sizes = "duration_unit" in row ? sizePriceSummary(row) : "";
+          return <li key={row.id}>
+            <div><strong>{row.name}</strong>
+              {"duration_unit" in row ? <>
+                <span>{`${serviceDuration(row)} · ${formatDealAmount(row.base_price_cents)}`}</span>
+                {row.is_package && <span className="studio-package-tag">Pacote / Combo</span>}
+                {row.is_package && row.package_items && <span className="studio-package-items">{row.package_items}</span>}
+                {sizes && <span className="studio-size-summary">{sizes}</span>}
+              </> : <span>{[`Ordem ${row.display_order}`,row.description].filter(Boolean).join(" · ")}</span>}
+            </div>
+            <span className="studio-item-state">{row.active?"Ativo":"Desativado"}</span>
           <div className="sa-actions">
             <Button variant="secondary" disabled={busy||Boolean(editor)} aria-label={`Editar ${row.name}`} onClick={event=>open(
               "duration_unit" in row?{kind:"services",row}:{kind:"boxes",row},event.currentTarget,
@@ -149,7 +213,8 @@ export function StudioCatalogSettings({organization,initial,resource}:{organizat
                 row.active?`${row.name} foi desativado.`:`${row.name} está ativo.`);
             }}>{row.active?"Desativar":"Reativar"}</Button>
           </div>
-        </li>)}</ul> : <p className="studio-empty">{`Nenhum ${item} cadastrado.`}</p>}
+        </li>;
+        })}</ul> : <p className="studio-empty">{`Nenhum ${item} cadastrado.`}</p>}
         {(pages[kind]>1||more)&&<nav className="sa-actions" aria-label={`Páginas de ${services?"serviços":resource.plural}`}>
           <Button variant="secondary" disabled={busy||Boolean(editor)||pages[kind]===1} onClick={()=>void changePage(kind,pages[kind]-1)}>Anterior</Button>
           <span>Página {pages[kind]}</span>
@@ -170,6 +235,23 @@ export function StudioCatalogSettings({organization,initial,resource}:{organizat
             </div>
             <Field label="Preço base em reais" name="price" help="Ex.: 250,00." inputMode="decimal" required maxLength={13}
               defaultValue={dealAmountInput(editing.row?.base_price_cents??null)}/>
+            <div className="studio-size-prices">
+              {sizeFields.map(sizeField=><Field
+                key={sizeField.name}
+                label={sizeField.label}
+                name={sizeField.name}
+                help="Deixe vazio para usar o preço base."
+                inputMode="decimal"
+                maxLength={13}
+                defaultValue={dealAmountInput(editing.row?.[`price_${sizeField.key}_cents`]??null)}
+              />)}
+            </div>
+            <Checkbox name="is_package" defaultChecked={editing.row?.is_package??false}>Este cadastro é um pacote/combo</Checkbox>
+            <label>Itens do pacote / combo (opcional)
+              <textarea name="package_items" maxLength={400} rows={2}
+                placeholder="Ex.: Lavagem descontaminante + Polimento técnico + Vitrificação 9H"
+                defaultValue={editing.row?.package_items??""}/>
+            </label>
           </>:<>
             <label>Descrição ou uso<textarea name="description" maxLength={400} rows={2} defaultValue={editing.row?.description}/></label>
             <Field label="Ordem de exibição" name="order" help="Números menores aparecem primeiro." type="number" min={0} max={9999} step={1} required

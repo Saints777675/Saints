@@ -1,8 +1,11 @@
 import { HomeOrbitalHero } from "@/components/marketing/HomeOrbitalHero";
+import { HomeStudioPreview } from "@/components/marketing/HomeStudioPreview";
 import { MarketingFrame } from "@/components/marketing/MarketingFrame";
 import { brand } from "@/config/brand";
 import { platformDescription } from "@/config/landing";
-import { canIndex, siteOrigin } from "@/config/site";
+import { canIndex, isDemoMode, siteOrigin } from "@/config/site";
+
+export const dynamic = "force-dynamic";
 
 export function generateMetadata() {
   const origin = siteOrigin();
@@ -19,9 +22,11 @@ export function generateMetadata() {
 }
 
 export default function Home() {
+  const demoMode = isDemoMode();
   return (
-    <MarketingFrame home>
-      <HomeOrbitalHero />
+    <MarketingFrame home demoMode={demoMode}>
+      <HomeOrbitalHero demoMode={demoMode} />
+      <HomeStudioPreview demoMode={demoMode} />
     </MarketingFrame>
   );
 }

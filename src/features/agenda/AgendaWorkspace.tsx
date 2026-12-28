@@ -21,9 +21,13 @@ import {
   type TransitionReservationInput,
   type TransitionReservationResult,
 } from "./agenda-contract";
-import { AgendaDayGrid } from "./AgendaDayGrid";
+import { AgendaDayGrid, type OptimisticAgendaMove } from "./AgendaDayGrid";
 import { AgendaWeekGrid } from "./AgendaWeekGrid";
-import { AgendaDetailPanel, computeEffectiveHoursRange } from "./AgendaDetailPanel";
+import {
+  AgendaDetailPanel,
+  buildIsoInTimeZone,
+  computeEffectiveHoursRange,
+} from "./AgendaDetailPanel";
 import { AgendaReservationDialog, type ReservationDialogSlot } from "./AgendaReservationDialog";
 import { AgendaBlockDialog } from "./AgendaBlockDialog";
 import "@/styles/agenda.css";
@@ -119,6 +123,7 @@ export function AgendaWorkspace({
   const [pendingSunday, setPendingSunday] = useState<boolean | null>(null);
   const [loadingBoard, setLoadingBoard] = useState(false);
   const [mutating, setMutating] = useState(false);
+  const [optimisticMove, setOptimisticMove] = useState<OptimisticAgendaMove | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
   const [boardError, setBoardError] = useState(quotePrefillError ?? "");
 
@@ -411,6 +416,130 @@ export function AgendaWorkspace({
     }
   }
 
+  async function handleDropReschedule(
+    reservation: AgendaReservation,
+    targetBoxId: string,
+    targetStartTime: string,
+  ): Promise<void> {
+    if (!snapshot.canWrite || mutating || loadingBoard || !isActiveSlotStatus(reservation.status)) {
+      return;
+    }
+    const targetBox = snapshot.resources.find(box => box.id === targetBoxId);
+    if (!targetBox) return;
+
+    const startsAt = buildIsoInTimeZone(snapshot.date, targetStartTime, snapshot.timeZone);
+    if (!startsAt) return;
+
+    const durationMs = Math.max(
+      15 * 60 * 1000,
+      Date.parse(reservation.ends_at) - Date.parse(reservation.starts_at),
+    );
+    const endsAt = new Date(Date.parse(startsAt) + durationMs).toISOString();
+
+    if (
+      targetBoxId === reservation.resource_id &&
+      Date.parse(startsAt) === Date.parse(reservation.starts_at)
+    ) {
+      return;
+    }
+
+    setMutating(true);
+    setBoardError("");
+    setStatusMessage("");
+    setOptimisticMove({
+      reservationId: reservation.id,
+      resourceId: targetBoxId,
+      resourceName: targetBox.name,
+      startsAt,
+      endsAt,
+    });
+
+    try {
+      const response = await fetch(
+        `/api/v1/organizations/${snapshot.organizationId}/agenda/${reservation.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "reschedule",
+            expected_revision: reservation.revision,
+            resource_id: targetBoxId,
+            starts_at: startsAt,
+            ends_at: endsAt,
+            note: "",
+          } satisfies TransitionReservationInput),
+        },
+      );
+      let json: { data?: TransitionReservationResult; error?: { code?: string; message?: string } } = {};
+      try {
+        json = (await response.json()) as typeof json;
+      } catch {
+        json = {};
+      }
+
+      if (!response.ok || !json.data) {
+        setOptimisticMove(null);
+        setSelectedId(reservation.id);
+        if (response.status === 409) {
+          const code = json.error?.code;
+          if (code === "slot_conflict") {
+            setBoardError(
+              "Conflito de horário: este box já está ocupado nesse intervalo. A reserva foi mantida no horário original.",
+            );
+          } else if (code === "conflict") {
+            setBoardError(
+              "Esta reserva foi alterada recentemente. A posição original foi restaurada; atualize a agenda.",
+            );
+          } else {
+            setBoardError(
+              json.error?.message ??
+                "Conflito de horário: este box já está ocupado nesse intervalo. A reserva foi mantida no horário original.",
+            );
+          }
+        } else {
+          setBoardError(
+            json.error?.message ??
+              "Não foi possível remarcar o horário. A posição original foi restaurada.",
+          );
+        }
+        return;
+      }
+
+      const updated = json.data;
+      const nextDate = new Intl.DateTimeFormat("en-CA", {
+        timeZone: snapshot.timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date(updated.reservation.starts_at));
+
+      const shouldMoveDate =
+        snapshot.view === "day"
+          ? nextDate !== snapshot.date
+          : nextDate < snapshot.rangeStart || nextDate > snapshot.rangeEnd;
+
+      await fetchBoard(
+        {
+          view: snapshot.view,
+          date: shouldMoveDate ? nextDate : snapshot.date,
+          resourceId: snapshot.resourceId,
+          includeSunday: snapshot.includeSunday,
+        },
+        { selectId: updated.reservation.id },
+      );
+      setOptimisticMove(null);
+      setStatusMessage(`Horário remarcado para ${targetBox.name} às ${targetStartTime}.`);
+    } catch {
+      setOptimisticMove(null);
+      setSelectedId(reservation.id);
+      setBoardError(
+        "Não foi possível remarcar o horário. A posição original foi restaurada; tente novamente.",
+      );
+    } finally {
+      setMutating(false);
+    }
+  }
+
   const periodOverline = formatPeriodOverline(
     snapshot.view,
     snapshot.date,
@@ -598,8 +727,13 @@ export function AgendaWorkspace({
             startHour={effectiveHours.startHour}
             endHour={effectiveHours.endHour}
             writable={snapshot.canWrite}
+            busy={mutating || loadingBoard}
+            optimisticMove={optimisticMove}
             onSelect={item => setSelectedId(item.id)}
             onPickSlot={slot => openReservationDialog(slot)}
+            onDropReschedule={(reservation, targetBoxId, targetStartTime) => {
+              void handleDropReschedule(reservation, targetBoxId, targetStartTime);
+            }}
           />
         ) : (
           <AgendaWeekGrid

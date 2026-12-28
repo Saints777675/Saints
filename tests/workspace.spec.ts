@@ -29,3 +29,29 @@ test("preserva consentimento, políticas públicas e acesso privado",async({page
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   }
 });
+
+test("expõe manifest PWA e ícones válidos sem interceptação", async ({ request }) => {
+  const manifestResponse = await request.get("/manifest.webmanifest");
+  expect(manifestResponse.status()).toBe(200);
+  const manifest = await manifestResponse.json() as {
+    display?: string;
+    theme_color?: string;
+    background_color?: string;
+    icons?: { src: string; sizes?: string; type?: string; purpose?: string }[];
+  };
+  expect(manifest.display).toBe("standalone");
+  expect(manifest.theme_color).toBe("#050507");
+  expect(manifest.background_color).toBe("#050507");
+  expect(Array.isArray(manifest.icons)).toBe(true);
+
+  const iconSrcs = (manifest.icons ?? []).map((icon) => icon.src);
+  expect(iconSrcs).toContain("/icons/icon-192.png");
+  expect(iconSrcs).toContain("/icons/icon-512.png");
+  expect(iconSrcs).toContain("/icons/icon-maskable-512.png");
+
+  for (const iconPath of new Set([...iconSrcs, "/icons/apple-touch-icon.png"])) {
+    const iconResponse = await request.get(iconPath);
+    expect(iconResponse.status()).toBe(200);
+    expect(iconResponse.headers()["content-type"]).toContain("image/png");
+  }
+});

@@ -40,6 +40,39 @@
 .quote-line-fields legend {padding-inline:.4rem;font-weight:600}
 .quote-line-fields textarea {min-height:64px}
 .quote-preview-total {display:flex;flex-wrap:wrap;gap:var(--space-2,8px);margin:0}
+.quote-print-only {display:none}
+.quote-receipt-panel {display:grid;gap:var(--space-4,16px)}
+.public-quote-decision .quote-receipt-panel {margin-top:var(--space-4,16px)}
+.quote-receipt-card {border:1px solid var(--border);background:var(--surface);border-radius:var(--radius,10px);min-width:0;padding:clamp(16px,3vw,24px);display:grid;gap:var(--space-3,12px)}
+.quote-receipt-head {display:flex;align-items:center;gap:8px;min-width:0}
+.quote-receipt-head h3 {margin:0;font-size:1.05rem}
+.quote-reservation-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:var(--space-3,12px);margin:0;border-top:1px solid var(--border);padding-top:var(--space-3,12px)}
+.quote-reservation-facts div {min-width:0}
+.quote-reservation-facts dt {color:var(--secondary);font-size:.85rem}
+.quote-reservation-facts dd {margin:4px 0 0;font-weight:550;overflow-wrap:anywhere}
+.quote-pix-card p {margin:0}
+.quote-pix-row {display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3,12px);min-width:0}
+.quote-pix-key {flex:1 1 200px;min-width:0;padding:10px 12px;border:1px solid var(--strong);border-radius:8px;background:var(--bg);color:var(--primary);font-size:.9rem;overflow-wrap:anywhere;word-break:break-word}
+.quote-pix-row button,.quote-receipt-actions button {min-height:44px;min-width:44px}
+.quote-receipt-actions {display:flex;flex-wrap:wrap;gap:var(--space-3,12px)}
 @media (min-width:1120px){.quote-detail-grid {grid-template-columns:1.5fr minmax(0,1fr)}}
 @media (max-width:640px){.quote-fields,.quote-rows li {grid-template-columns:minmax(0,1fr)}.quote-status {width:fit-content}}
-@media (max-width:440px){.studio-quotes .quote-filters>* {flex:1 1 100%}.quote-filters select {width:100%}}
+@media (max-width:440px){.studio-quotes .quote-filters>* {flex:1 1 100%}.quote-filters select,.quote-pix-row button,.quote-receipt-actions button {width:100%}}
+@media print {
+  @page {margin:14mm;size:A4 portrait}
+  :root,.workspace,.public-quote,.studio-quotes {--primary:#111111 !important;--secondary:#3f3f46 !important}
+  html,body {color-scheme:light;background:#ffffff !important;color:#111111 !important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  html,body,.workspace,.workspace-body,.workspace .workspace-body,.public-quote,.studio-quotes,.quote-sheet,.workspace .quote-sheet,.quote-result,.quote-result p,.quote-receipt-card,.workspace .quote-receipt-card,.quote-pix-key {background:#ffffff !important;color:#111111 !important;border-color:#d4d4d8 !important;box-shadow:none !important}
+  .workspace .workspace-body h1,.workspace .workspace-body :is(.today-heading,.agenda-heading,.quote-list-heading,.commercial-heading,.studio-settings-heading) h1,.quote-heading h1,.quote-sheet :is(h2,h3),.quote-receipt-card :is(h2,h3),.quote-print-title {color:#111111 !important;-webkit-text-fill-color:#111111 !important;background:none !important}
+  .quote-secondary,.quote-heading>span,.quote-heading>p,.quote-facts dt,.quote-items p,.quote-items small,.quote-rows p,.quote-history time,.quote-reservation-facts dt,.quote-pix-card p,.quote-print-meta {color:#3f3f46 !important}
+  .workspace {display:block !important;min-height:0 !important}
+  .workspace>aside,.workspace-body>header,.skip,.studio-maps-card,.quote-back,.quote-print-hidden,.public-quote-actions {display:none !important}
+  .workspace-body main {padding:0 !important;max-width:none !important}
+  .public-quote,.studio-quotes {max-width:none !important;padding:0 !important;gap:14px !important}
+  .quote-sheet,.quote-result,.quote-receipt-card {border:1px solid #d4d4d8 !important;break-inside:avoid}
+  .quote-items li,.quote-history li,.quote-facts,.quote-reservation-facts {border-color:#d4d4d8 !important}
+  .quote-detail-grid {display:grid !important;grid-template-columns:1fr !important}
+  .quote-print-only {display:block !important;border-bottom:1px solid #d4d4d8 !important;padding-bottom:10px !important;margin-bottom:4px !important}
+  .quote-print-title {font-size:1.25rem !important;font-weight:700 !important;margin:0 0 4px !important}
+  .quote-print-meta {margin:0 !important;font-size:.9rem !important}
+}

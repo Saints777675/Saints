@@ -1,10 +1,22 @@
 import "server-only";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "@/lib/validation.mjs";
+import { authConfiguration, openStudioAccessEnabled } from "@/config/environment";
 import { openStudioPublicClient } from "@/server/open-studio/runtime";
+import { supabaseFetch } from "@/lib/supabase-fetch";
 import { ApiError, parse } from "@/server/core/api";
 import { minuteLimit } from "@/server/core/rate-limit";
 import { organizationAccess } from "@/server/modules/organizations/access";
-import { publicQuoteDecision, publicStudioQuote, quoteToken, type StudioQuoteRow, type StudioQuoteStatus } from "@/features/commercial/studio-quote-contract";
+import {
+  approvedQuoteReceipt,
+  publicQuoteDecision,
+  publicStudioQuote,
+  quoteLinkedReservation,
+  quoteToken,
+  type ApprovedQuoteReceipt,
+  type StudioQuoteRow,
+  type StudioQuoteStatus,
+} from "@/features/commercial/studio-quote-contract";
 
 const pageSize = 25;
 const limitPublicRead = minuteLimit(900);
@@ -29,7 +41,13 @@ export async function readStudioQuotes(org:string, options:{id?:string;status?:S
 }
 
 function publicClient() {
-  return openStudioPublicClient();
+  if (openStudioAccessEnabled()) return openStudioPublicClient();
+  const access = authConfiguration();
+  if (!access) throw new ApiError("unavailable");
+  return createClient(access.provider, access.key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: supabaseFetch },
+  });
 }
 
 function publicFailure(error:{code:string}) {
@@ -45,7 +63,11 @@ export async function readPublicStudioQuote(token:string) {
 }
 
 const publicResult = z.union([
-  z.strictObject({status:z.enum(["approved","declined"])}),
+  z.strictObject({
+    status:z.enum(["approved","declined"]),
+    pix_key:z.string().min(1).max(77).optional(),
+    reservation:quoteLinkedReservation.optional(),
+  }),
   z.object({error:z.enum(["not_found","quote_decided","quote_expired"])}),
 ]);
 export async function decidePublicStudioQuote(rawToken:string,body:unknown) {
@@ -57,4 +79,19 @@ export async function decidePublicStudioQuote(rawToken:string,body:unknown) {
   const result = parse(publicResult,data);
   if ("error" in result) throw new ApiError(result.error);
   return result;
+}
+
+export async function readApprovedQuoteReceipt(org:string, quoteId:string):Promise<ApprovedQuoteReceipt|null> {
+  const {client,organizationId,segment} = await organizationAccess(org,"read",true);
+  if (!segment) throw new ApiError("forbidden");
+  const documentId = parse(z.uuid(),quoteId);
+  const {data,error} = await client.rpc("read_studio_quote_receipt",{
+    p_org:organizationId,
+    p_document_id:documentId,
+  });
+  if (error) {
+    if (error.code==="42501") throw new ApiError("forbidden");
+    throw new ApiError("unavailable");
+  }
+  return parse(approvedQuoteReceipt.nullable(),data??null);
 }

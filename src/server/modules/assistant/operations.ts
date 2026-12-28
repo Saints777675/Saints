@@ -27,8 +27,10 @@ import { mediaProviderStatus, readOrgMediaLibrary } from "@/server/modules/assis
 import { businessProfileInput, emptyBusinessProfile } from "@/features/workspace/business-profile";
 import { serviceDuration, type StudioBox, type StudioService } from "@/features/workspace/catalog-contract";
 import { workspacePath } from "@/features/workspace/command-catalog";
-import { workspaceDate, workspaceTimeZone } from "@/features/crm/follow-ups";
-import { formatSlotTimeRange, reservationStatusLabels } from "@/features/agenda/agenda-contract";
+import { workspaceDate, workspaceTimeZone, addCalendarDays } from "@/features/crm/follow-ups";
+import { agendaUrl, agendaWeekBounds, formatSlotTimeRange, reservationStatusLabels } from "@/features/agenda/agenda-contract";
+import { studioQuoteUrl, type StudioQuoteRow } from "@/features/commercial/studio-quote-contract";
+import { computeWeeklyOpenSlots, filterStaleSentQuotes } from "@/features/assistant/ai-diagnostics";
 import {
   attendanceStageLabels,
   defaultReturnWhatsAppMessage,
@@ -44,6 +46,8 @@ import {
   aiCreateProposalDocumentParamsSchema,
   aiCreateReservationParamsSchema,
   aiCreateStudioQuoteParamsSchema,
+  aiDiagnoseStaleQuotesParamsSchema,
+  aiDiagnoseWeeklyOpenSlotsParamsSchema,
   aiLinkVehicleParamsSchema,
   aiProposalDecisionSchema,
   aiRoleLabels,
@@ -193,6 +197,20 @@ function buildQuickActions(access: ResolvedAccess): AiQuickAction[] {
             description: "Carros nos boxes, entregas e retornos pendentes",
             category: "read",
             prompt: "Quais carros estão nos boxes hoje e o que precisa de atenção?",
+          },
+          {
+            id: "studio-weekly-slots",
+            label: "Onde tenho janela livre esta semana?",
+            description: "Analisar boxes ativos e horários abertos da semana",
+            category: "read",
+            prompt: "Onde tenho janela livre esta semana?",
+          },
+          {
+            id: "studio-stale-quotes",
+            label: "Orçamentos sem resposta há +3 dias",
+            description: "Listar orçamentos enviados parados com rascunho de WhatsApp",
+            category: "read",
+            prompt: "Orçamentos sem resposta há +3 dias",
           },
           {
             id: "studio-quotes",
@@ -785,6 +803,233 @@ async function executeReadTool(
       href: workspacePath("/app/sales/opportunities", org),
     }));
     navigationLinks = [{ label: "Abrir Funil", href: workspacePath("/app/sales/opportunities", org) }];
+  } else if (toolName === "diagnose_weekly_open_slots") {
+    const parsed = parse(aiDiagnoseWeeklyOpenSlotsParamsSchema, params);
+    if (access.segment !== "estetica_automotiva") {
+      const [dealsRes, followUpsRes] = await Promise.all([
+        commercialListing(org, { view: "opportunities", page: 1 }).catch(() => ({ rows: [] })),
+        commercialListing(org, { view: "follow-ups", page: 1 }).catch(() => ({ rows: [] })),
+      ]);
+      const openDeals = (dealsRes.rows ?? []).length;
+      const openFollowUps = (followUpsRes.rows ?? []).length;
+      answer = `A análise de janelas livres por box se aplica a workspaces de **Estética Automotiva**. Em **${access.organizationName}** (Workspace geral), você tem **${openDeals}** negociação(ões) aberta(s) e **${openFollowUps}** retorno(s) comercial(is) na fila.`;
+      navigationLinks = [
+        { label: "Abrir Funil", href: workspacePath("/app/sales/opportunities", org) },
+        { label: "Abrir Retornos", href: workspacePath("/app/sales/leads", org) },
+      ];
+    } else {
+      const todayYmd = workspaceDate(access.timeZone);
+      const todayWeekday = new Date(`${todayYmd}T12:00:00Z`).getUTCDay();
+      const anchorDate =
+        parsed.date ??
+        (todayWeekday === 0 && !parsed.include_sunday ? addCalendarDays(todayYmd, 1) : todayYmd);
+      const board = await readAgendaBoard(org, {
+        view: "week",
+        date: anchorDate,
+        includeSunday: parsed.include_sunday,
+      });
+
+      if (board.resources.length === 0) {
+        answer = `Não há boxes ativos cadastrados em **${access.organizationName}**. Cadastre ou ative ao menos um box em Configurações para analisar as janelas livres da semana.`;
+        navigationLinks =
+          access.role === "owner"
+            ? [{ label: "Abrir Configurações", href: workspacePath("/app/settings/workspace", org) }]
+            : [{ label: "Abrir Agenda", href: workspacePath("/app/agenda", org) }];
+      } else {
+        const weekBounds = agendaWeekBounds(board.date, parsed.include_sunday);
+        const diagnosis = computeWeeklyOpenSlots({
+          resources: board.resources,
+          reservations: board.reservations,
+          weekDays: weekBounds.days,
+          todayYmd,
+          nowIso: new Date().toISOString(),
+          timeZone: board.timeZone,
+          minSlotMinutes: parsed.min_slot_minutes,
+        });
+        const canCreate = canUseAiTool(access.role, "create_reservation");
+        cards = diagnosis.bestSlots.slice(0, 8).map((slot, index) => ({
+          id: `${slot.resourceId}:${slot.startsAt}`,
+          title: `${slot.dayLabel} · ${slot.startTime}–${slot.endTime}`,
+          subtitle: slot.resourceName,
+          badge:
+            index === 0 && slot.durationMinutes >= 240
+              ? `Melhor janela · ${slot.durationLabel}`
+              : slot.durationLabel,
+          meta: [formatYmdPtBr(slot.date)],
+          href: canCreate
+            ? agendaUrl(org, { date: slot.date, box: slot.resourceId, novo: true })
+            : agendaUrl(org, { date: slot.date, box: slot.resourceId }),
+        }));
+        const topSlot = diagnosis.bestSlots[0];
+        answer =
+          diagnosis.totalOpenSlots > 0 && topSlot
+            ? `Encontrei **${diagnosis.totalOpenSlots}** janela(s) livre(s) (${Math.round((diagnosis.totalOpenMinutes / 60) * 10) / 10}h disponíveis no total) em **${diagnosis.activeBoxCount}** box(es) ativo(s) de ${formatYmdPtBr(weekBounds.start)} a ${formatYmdPtBr(weekBounds.end)}. Destaque: **${topSlot.dayLabel} (${topSlot.startTime}–${topSlot.endTime})** em **${topSlot.resourceName}** (${topSlot.durationLabel}).`
+            : `Não há janelas livres com pelo menos ${parsed.min_slot_minutes} minutos no restante da semana (${formatYmdPtBr(weekBounds.start)} a ${formatYmdPtBr(weekBounds.end)}) nos ${diagnosis.activeBoxCount} box(es) ativo(s) de **${access.organizationName}**.`;
+        navigationLinks = [
+          { label: "Abrir Agenda", href: agendaUrl(org, { view: "week", date: anchorDate }) },
+        ];
+      }
+    }
+  } else if (toolName === "diagnose_stale_quotes") {
+    const parsed = parse(aiDiagnoseStaleQuotesParamsSchema, params);
+    const canWhatsApp = canUseAiTool(access.role, "prepare_whatsapp_draft");
+    if (access.segment === "estetica_automotiva") {
+      const quotesRes = await access.client
+        .from("studio_quote_listing")
+        .select(
+          "id,title,contact_id,quote_asset_id,current_version,created_at,quote_sent_at,quote_decided_at,quote_expires_at,status,client_name,expires_on,total_cents,quote_details",
+        )
+        .eq("organization_id", org)
+        .eq("status", "sent")
+        .order("quote_sent_at", { ascending: true })
+        .limit(100)
+        .overrideTypes<StudioQuoteRow[], { merge: false }>();
+      if (quotesRes.error) throw new ApiError("unavailable");
+      const staleQuotes = filterStaleSentQuotes(quotesRes.data ?? [], {
+        minDays: parsed.min_days,
+        nowMs: Date.now(),
+        timeZone: access.timeZone,
+      });
+
+      const contactIds = [...new Set(staleQuotes.map(item => item.quote.contact_id).filter(Boolean))];
+      const phoneByContact = new Map<string, string>();
+      if (contactIds.length > 0) {
+        const contactsRes = await access.client
+          .from("commercial_contacts")
+          .select("id,phone")
+          .eq("organization_id", org)
+          .in("id", contactIds)
+          .overrideTypes<Array<{ id: string; phone: string | null }>, { merge: false }>();
+        if (!contactsRes.error) {
+          for (const contact of contactsRes.data ?? []) {
+            phoneByContact.set(contact.id, (contact.phone ?? "").trim());
+          }
+        }
+      }
+
+      cards = staleQuotes.slice(0, 10).map(({ quote, daysWaiting, sentYmd }) => {
+        const hasPhone = Boolean(phoneByContact.get(quote.contact_id));
+        return {
+          id: quote.id,
+          title: quote.title,
+          subtitle: `${quote.client_name} · ${quote.quote_details.vehicle.brand} ${quote.quote_details.vehicle.model} (${quote.quote_details.vehicle.plate})`,
+          badge: `Sem resposta há ${daysWaiting} dias`,
+          meta: [
+            formatCentsPtBr(quote.total_cents),
+            `Enviado em ${formatYmdPtBr(sentYmd)}`,
+            `Validade ${formatYmdPtBr(quote.expires_on)}`,
+            hasPhone ? "WhatsApp cadastrado" : "Sem telefone cadastrado",
+          ],
+          href: studioQuoteUrl(org, { id: quote.id }),
+          ...(canWhatsApp
+            ? {
+                action: {
+                  label: "Preparar WhatsApp",
+                  tool: "prepare_whatsapp_draft" as const,
+                  params: { kind: "quote_follow_up" as const, quote_id: quote.id },
+                },
+              }
+            : {}),
+        };
+      });
+      answer =
+        staleQuotes.length > 0
+          ? `Encontrei **${staleQuotes.length}** orçamento(s) enviado(s) sem decisão há mais de **${parsed.min_days} dia(s)** em **${access.organizationName}**. Você pode abrir cada pedido ou preparar um rascunho editável de WhatsApp para revisão.`
+          : `Nenhum orçamento enviado está sem resposta há mais de ${parsed.min_days} dia(s) em **${access.organizationName}**.`;
+      navigationLinks = [
+        { label: "Abrir Orçamentos", href: studioQuoteUrl(org, { status: "sent" }) },
+      ];
+    } else {
+      const docsRes = await access.client
+        .from("commercial_documents")
+        .select("id,kind,title,current_version,approved_version,opportunity_id,contact_id,created_at")
+        .eq("organization_id", org)
+        .in("kind", ["proposal", "quote"])
+        .is("approved_version", null)
+        .order("created_at", { ascending: true })
+        .limit(100)
+        .overrideTypes<
+          Array<{
+            id: string;
+            kind: string;
+            title: string;
+            current_version: number;
+            approved_version: number | null;
+            opportunity_id: string | null;
+            contact_id: string | null;
+            created_at: string;
+          }>,
+          { merge: false }
+        >();
+      if (docsRes.error) throw new ApiError("unavailable");
+      const nowMs = Date.now();
+      const thresholdMs = parsed.min_days * 86_400_000;
+      const staleDocs = (docsRes.data ?? [])
+        .filter(doc => {
+          const createdMs = Date.parse(doc.created_at);
+          return Number.isFinite(createdMs) && nowMs - createdMs > thresholdMs;
+        })
+        .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+
+      const contactIds = [
+        ...new Set(staleDocs.map(doc => doc.contact_id).filter((id): id is string => Boolean(id))),
+      ];
+      const contactById = new Map<string, { name: string; phone: string }>();
+      if (contactIds.length > 0) {
+        const contactsRes = await access.client
+          .from("commercial_contacts")
+          .select("id,name,phone")
+          .eq("organization_id", org)
+          .in("id", contactIds)
+          .overrideTypes<Array<{ id: string; name: string; phone: string | null }>, { merge: false }>();
+        if (!contactsRes.error) {
+          for (const contact of contactsRes.data ?? []) {
+            contactById.set(contact.id, {
+              name: contact.name,
+              phone: (contact.phone ?? "").trim(),
+            });
+          }
+        }
+      }
+
+      cards = staleDocs.slice(0, 10).map(doc => {
+        const daysWaiting = Math.floor((nowMs - Date.parse(doc.created_at)) / 86_400_000);
+        const createdYmd = workspaceDate(access.timeZone, new Date(doc.created_at));
+        const contact = doc.contact_id ? contactById.get(doc.contact_id) : undefined;
+        const hasPhone = Boolean(contact?.phone);
+        return {
+          id: doc.id,
+          title: doc.title,
+          subtitle: `${contact?.name ?? "Sem contato vinculado"} · ${doc.kind === "quote" ? "Orçamento" : "Proposta"} v${doc.current_version}`,
+          badge: `Sem resposta há ${daysWaiting} dias`,
+          meta: [
+            `Criado em ${formatYmdPtBr(createdYmd)}`,
+            hasPhone ? "WhatsApp cadastrado" : "Sem telefone cadastrado",
+          ],
+          href: workspacePath("/app/sales/proposals", org),
+          ...(canWhatsApp && doc.contact_id
+            ? {
+                action: {
+                  label: "Preparar WhatsApp",
+                  tool: "prepare_whatsapp_draft" as const,
+                  params: {
+                    kind: "quote_follow_up" as const,
+                    quote_id: doc.id,
+                    contact_id: doc.contact_id,
+                  },
+                },
+              }
+            : {}),
+        };
+      });
+      answer =
+        staleDocs.length > 0
+          ? `Encontrei **${staleDocs.length}** proposta(s) comercial(is) sem aprovação há mais de **${parsed.min_days} dia(s)** em **${access.organizationName}**.`
+          : `Nenhuma proposta comercial está pendente há mais de ${parsed.min_days} dia(s) em **${access.organizationName}**.`;
+      navigationLinks = [
+        { label: "Abrir Propostas", href: workspacePath("/app/sales/proposals", org) },
+      ];
+    }
   } else {
     const profileState = await readBusinessProfile(access.client, org);
     const profile = profileState.profile;
@@ -915,7 +1160,12 @@ async function buildWhatsAppDraft(
   }
 
   if (!message && access.segment === "estetica_automotiva" && (params.quote_id || kind === "quote_follow_up")) {
-    const quotes = await readStudioQuotes(org, { page: 1, id: params.quote_id }).catch(() => ({ rows: [] }));
+    const quotes = params.quote_id
+      ? await readStudioQuotes(org, { page: 1, id: params.quote_id })
+      : await readStudioQuotes(org, { page: 1 }).catch(() => ({ rows: [] }));
+    if (params.quote_id && !quotes.rows[0]) {
+      throw new ApiError("not_found");
+    }
     const needle = normalizeText(params.query ?? "");
     const quote = needle
       ? quotes.rows.find(row => normalizeText(`${row.client_name} ${row.title} ${row.quote_details.vehicle.plate}`).includes(needle)) ??
@@ -936,6 +1186,50 @@ async function buildWhatsAppDraft(
       contextLabel = `Orçamento · ${quote.title}`;
       kind = "quote_follow_up";
     }
+  }
+
+  if (!message && access.segment !== "estetica_automotiva" && params.quote_id) {
+    const docRes = await access.client
+      .from("commercial_documents")
+      .select("id,kind,title,current_version,approved_version,contact_id,created_at")
+      .eq("organization_id", org)
+      .eq("id", params.quote_id)
+      .maybeSingle()
+      .overrideTypes<
+        {
+          id: string;
+          kind: string;
+          title: string;
+          current_version: number;
+          approved_version: number | null;
+          contact_id: string | null;
+          created_at: string;
+        } | null,
+        { merge: false }
+      >();
+    if (docRes.error) throw new ApiError("unavailable");
+    const doc = docRes.data;
+    if (!doc) throw new ApiError("not_found");
+
+    const targetContactId = params.contact_id ?? doc.contact_id;
+    if (targetContactId) {
+      const contactRes = await access.client
+        .from("commercial_contacts")
+        .select("name,phone")
+        .eq("organization_id", org)
+        .eq("id", targetContactId)
+        .is("archived_at", null)
+        .maybeSingle()
+        .overrideTypes<{ name: string; phone: string | null } | null, { merge: false }>();
+      if (contactRes.data) {
+        recipientName = contactRes.data.name;
+        phone = contactRes.data.phone ?? "";
+      }
+    }
+    const docNoun = doc.kind === "quote" ? "o orçamento" : "a proposta";
+    message = `Olá, ${recipientName}! Tudo bem? Passando para saber se conseguiu analisar ${docNoun} "${doc.title}" enviada pela ${access.organizationName}. Se quiser revisar condições ou tirar dúvidas, estou à disposição!`;
+    contextLabel = `${doc.kind === "quote" ? "Orçamento" : "Proposta"} · ${doc.title}`;
+    kind = "quote_follow_up";
   }
 
   if (!message) {
@@ -2030,7 +2324,13 @@ async function handleNaturalChat(
     return runSoftwareHelp(access, message);
   }
 
-  // 5. Org-scoped read intents
+  // 5. Org-scoped read & diagnostic intents
+  if (/(?:\bjanela(?:s)?\s+livre(?:s)?\b|\bhorario(?:s)?\s+(?:livre(?:s)?|aberto(?:s)?|disponive(?:l|is)|vago(?:s)?)\b|\bvaga(?:s)?\s+(?:esta|nessa|na)\s+semana\b|\bonde\s+tenho\s+janela\b)/.test(norm)) {
+    return executeReadTool(access, "diagnose_weekly_open_slots", {});
+  }
+  if (/(?:orcamento|orcamentos|proposta|propostas).*(?:sem\s*resposta|sem\s*decisao|sem\s*retorno|parado|aguardando\s+(?:resposta|decisao|retorno)|ha\s*(?:\+?\s*3|mais\s*de\s*3|3\+?)\s*dias)|sem\s*resposta\s*ha\s*\+?\s*3\s*dias/.test(norm)) {
+    return executeReadTool(access, "diagnose_stale_quotes", {});
+  }
   if (/(?:hoje|nos boxes|em execucao|andamento|resumo do dia|resumo operacional)/.test(norm)) {
     return executeReadTool(access, "read_today_summary", {});
   }

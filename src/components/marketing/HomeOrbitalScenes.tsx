@@ -228,7 +228,7 @@ function HalftoneGlobeSvg() {
   );
 }
 
-export function HomeOrbitalScenes() {
+export function HomeOrbitalScenes({ demoMode = false }: { demoMode?: boolean }) {
   return (
     <>
       <section
@@ -371,23 +371,44 @@ export function HomeOrbitalScenes() {
         data-spotlight=""
       >
         <div className="home-closing-copy" data-scroll-reveal="">
-          <span className="home-scene-kicker">Acesso imediato</span>
+          <span className="home-scene-kicker">{demoMode ? "Acesso imediato" : "Comece agora"}</span>
           <h2 id="next-step">
             Pronto para levar sua estética
             <br />
             automotiva a outro nível?
           </h2>
           <p>
-            Clique em Entrar para abrir diretamente o painel da Saints Estética Automotiva.
+            {demoMode
+              ? "Clique em Entrar para abrir diretamente o painel da Saints Estética Automotiva."
+              : "Entre com sua conta ou cadastre seu estúdio para abrir o painel da Saints Estética Automotiva."}
           </p>
           <div className="hero-actions">
-            <Link
-              prefetch={false}
-              href="/app"
-              className="button primary button-sheen home-pill-cta"
-            >
-              Entrar <ArrowRight size={16} aria-hidden="true" />
-            </Link>
+            {demoMode ? (
+              <Link
+                prefetch={false}
+                href="/app"
+                className="button primary button-sheen home-pill-cta"
+              >
+                Entrar <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            ) : (
+              <>
+                <Link
+                  prefetch={false}
+                  href="/register"
+                  className="button primary button-sheen home-pill-cta"
+                >
+                  Criar conta <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+                <Link
+                  prefetch={false}
+                  href="/login"
+                  className="button secondary"
+                >
+                  Entrar
+                </Link>
+              </>
+            )}
           </div>
         </div>
         <HomePhoneShowcase variant="peek" />

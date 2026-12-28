@@ -3,16 +3,37 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/controls";
-import { studioQuoteLabels, type PublicStudioQuote } from "@/features/commercial/studio-quote-contract";
+import { ApprovedQuoteReceiptPanel } from "@/features/commercial/ApprovedQuoteReceiptPanel";
+import {
+  studioQuoteLabels,
+  type PublicStudioQuote,
+  type QuoteLinkedReservation,
+} from "@/features/commercial/studio-quote-contract";
 
 const explanations = {
   approved:"Sua aprovação foi registrada.",declined:"Sua recusa foi registrada.",
   expired:"A validade terminou. Fale com o estúdio para solicitar um orçamento atualizado.",
 };
 
-export function QuoteDecisionPanel({token,initial}:{token:string;initial:PublicStudioQuote["status"]}) {
+export function QuoteDecisionPanel({
+  token,
+  studio,
+  initial,
+  initialPixKey,
+  initialReservation,
+}:{
+  token:string;
+  studio:string;
+  initial:PublicStudioQuote["status"];
+  initialPixKey?:string;
+  initialReservation?:QuoteLinkedReservation;
+}) {
   const router = useRouter();
   const [decision,setDecision] = useState<"approved"|"declined">();
+  const [receipt,setReceipt] = useState<{pix_key?:string;reservation?:QuoteLinkedReservation}>({
+    pix_key: initialPixKey,
+    reservation: initialReservation,
+  });
   const [pending,setPending] = useState(false);
   const [error,setError] = useState("");
   const result = useRef<HTMLParagraphElement>(null);
@@ -31,7 +52,15 @@ export function QuoteDecisionPanel({token,initial}:{token:string;initial:PublicS
         if (response.status===409||response.status===410) router.refresh();
         throw new Error(payload.error?.message??"Não foi possível registrar sua decisão. Tente novamente.");
       }
-      setDecision(payload.data.status);
+      const data = payload.data as {
+        status:"approved"|"declined";
+        pix_key?:string;
+        reservation?:QuoteLinkedReservation;
+      };
+      setDecision(data.status);
+      if (data.status === "approved") {
+        setReceipt({ pix_key: data.pix_key, reservation: data.reservation });
+      }
     } catch (failure) {
       setError(failure instanceof Error?failure.message:"Não foi possível registrar sua decisão. Tente novamente.");
     } finally {setPending(false);}
@@ -45,6 +74,13 @@ export function QuoteDecisionPanel({token,initial}:{token:string;initial:PublicS
       <strong>{studioQuoteLabels[status]}</strong>
       <p ref={error?undefined:result} tabIndex={-1} role="status">{explanations[status]}</p>
     </div>}
+    {status==="approved" && (
+      <ApprovedQuoteReceiptPanel
+        studio={studio}
+        pixKey={receipt.pix_key}
+        reservation={receipt.reservation}
+      />
+    )}
     {error&&<p ref={result} tabIndex={-1} role="alert" className="quote-error">{error}</p>}
   </section>;
 }

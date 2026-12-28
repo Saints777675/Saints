@@ -35,12 +35,17 @@ Use [.env.example](../.env.example) como referência para `.env.local` em desenv
 
 | Perfil | Configuração |
 | --- | --- |
-| `local` | HTTP em loopback ou HTTPS. A tela de login só aceita contas com o Supabase configurado. |
-| `preview` | Origem HTTPS e Supabase configurado. Indexação desativada. |
-| `staging` | Origem HTTPS da Saints, endpoint HTTPS do projeto de homologação e chave publicável. Indexação desativada. |
-| `production` | Origem HTTPS e projeto Supabase próprio. A indexação pública requer `SITE_INDEXING_ENABLED=true`. |
+| `local` | HTTP em loopback ou HTTPS. A tela de login só aceita contas com o Supabase configurado. `SAINTS_DEMO_MODE=1` libera a demonstração local apenas quando `SITE_ENVIRONMENT=local` (ou indefinido) e `SITE_URL` é de loopback (ou indefinida), sem `SAINTS_AUTH_TEST=1` nem `SAINTS_REQUIRE_AUTH=1`. |
+| `preview` | Origem HTTPS e Supabase configurado. Indexação desativada. `SAINTS_DEMO_MODE` deve permanecer desativado (`0`/ausente). |
+| `staging` | Origem HTTPS da Saints, endpoint HTTPS do projeto de homologação e chave publicável. Indexação desativada. `SAINTS_DEMO_MODE` deve permanecer desativado (`0`/ausente). |
+| `production` | Origem HTTPS e projeto Supabase próprio. A indexação pública requer `SITE_INDEXING_ENABLED=true`. `SAINTS_DEMO_MODE` deve permanecer desativado (`0`/ausente). |
 
 Execute `pnpm env:check local`, `pnpm env:check preview` ou `pnpm env:check staging`, conforme o perfil. A rotina informa apenas os nomes das variáveis e os erros de configuração. A aplicação exige origem válida antes de ativar contas. O cliente do servidor aceita chaves `sb_publishable_…` e chaves `anon` legadas. Os cookies de sessão são `HttpOnly`, `SameSite=Lax` e usam `Secure` nas origens HTTPS. [Tipos de chaves do Supabase](https://supabase.com/docs/guides/getting-started/api-keys) · [Cliente Supabase SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client)
+
+### Isolamento do `SAINTS_DEMO_MODE=1`
+
+- `SAINTS_DEMO_MODE=1` é restrito à demonstração local e à prévia pública automatizada (Playwright público e `pnpm smoke:preview`) com `SITE_ENVIRONMENT=local` e `SITE_URL` em loopback (`localhost`, `127.0.0.1`, `[::1]`). Nessas condições, `/app` abre diretamente o estúdio em memória e `/login` e `/register` redirecionam para `/app`.
+- Em `preview`, `staging` e `production` (ou sempre que `SAINTS_DEMO_MODE` não for `"1"`, ou com `SAINTS_DEMO_MODE=0`), o modo demonstração é bloqueado (*fail-closed* em `src/config/environment.ts`, `src/config/site.ts`, `src/lib/auth.ts` e `src/proxy.ts`). Nesses ambientes, `/app` exige sessão autenticada no Supabase e validação multi-tenant de organização no servidor, redirecionando acessos não autenticados para `/login`.
 
 ## Verificação automatizada da prévia
 
@@ -52,9 +57,9 @@ Na mesma data, as oito tabelas do esquema público hospedado tinham RLS habilita
 
 Na compilação local de produção, a landing abriu com 412, 810 e 1440 px sem rolagem horizontal, erros de execução ou violações de CSP. O nonce mudou ao recarregar a página. Em Chromium com cache frio, os recursos além do HTML somaram aproximadamente 226 kB no perfil de celular e 238 kB nos perfis de tablet e desktop. São medidas de laboratório em loopback. O piloto com pessoas em aparelhos físicos continua pendente.
 
-1. Execute `pnpm build` e `pnpm start --port 3000`.
-2. Em outro terminal, execute `pnpm smoke:preview http://127.0.0.1:3000`. Para uma prévia hospedada, forneça sua origem HTTPS.
-3. O teste verifica `/healthz`, a página inicial, os redirecionamentos de `/login` e `/demo`, a resposta de `/app`, o bloqueio de rastreamento e o sitemap sem URLs na prévia. A rota de saúde indica disponibilidade do servidor. A validação do provedor e do banco ocorre nas etapas de conta e dados. A suíte de navegador habilita a demonstração apenas em loopback com `SAINTS_INTERNAL_DEMO=1` e `SITE_ENVIRONMENT=local`.
+1. Execute `pnpm build` e inicie o servidor em loopback com `SAINTS_DEMO_MODE=1` e `SITE_ENVIRONMENT=local` (`pnpm preview:local` ou `pnpm start --port 3000`).
+2. Em outro terminal, execute `pnpm smoke:preview http://127.0.0.1:3000`. Para uma prévia hospedada, forneça sua origem HTTPS (com `SAINTS_DEMO_MODE` ausente/`0` para validar autenticação real).
+3. O teste verifica `/healthz`, a página inicial, os redirecionamentos de `/login` (para `/app` em `SAINTS_DEMO_MODE=1`) e `/demo` (para `/`), a resposta de `/app`, o bloqueio de rastreamento e o sitemap sem URLs na prévia. A rota de saúde indica disponibilidade do servidor. A validação do provedor e do banco ocorre nas etapas de conta e dados. A suíte pública de navegador habilita a demonstração apenas em loopback com `SAINTS_DEMO_MODE=1` e `SITE_ENVIRONMENT=local` (mantendo também a checagem de `SAINTS_INTERNAL_DEMO=1` em `env:check local`).
 
 ## Verificação com um projeto Supabase de homologação
 
@@ -70,7 +75,48 @@ No Kanban, o catálogo confirmou `amount_confirmed_cents`, a regra que vincula a
 4. Use duas contas fictícias para verificar cadastro, entrega dos links, perfil, recuperação, logout e acesso ao próprio workspace. Confirme o registro de feedback, o ciclo de gravação e exclusão de um modelo de CRM e a rejeição de acesso cruzado.
 5. Registre o ambiente, o horário, os resultados e as limitações. Revise as minutas jurídicas, o controlador e os canais oficiais antes de publicar.
 
-`pnpm test:auth` inicia um servidor de teste separado em 3183. O provedor simulado usa 3182 e a saída do Next fica em `.next-auth`, o que permite manter `pnpm dev` aberto em 3000. A suíte verifica a troca PKCE, os cabeçalhos do callback, a renovação da sessão, a revogação e o retorno ao formulário quando o link de recuperação expirou. `pnpm test:db` aplica as migrations em PostgreSQL embarcado e verifica as permissões. O projeto hospedado e a entrega de e-mail aguardam um ambiente Saints acessível.
+`pnpm test:auth` inicia um servidor de teste separado em 3183 com `SAINTS_DEMO_MODE=0` e `SAINTS_AUTH_TEST=1`. O provedor simulado usa 3182 e a saída do Next fica em `.next-auth`, o que permite manter `pnpm dev` aberto em 3000. A suíte verifica a troca PKCE, os cabeçalhos do callback, a renovação da sessão, a revogação e o retorno ao formulário quando o link de recuperação expirou. `pnpm test:db` aplica as migrations em PostgreSQL embarcado (`PGlite` com `btree_gist`) e verifica as permissões. O projeto hospedado e a entrega de e-mail aguardam um ambiente Saints acessível.
+
+Para a ativação controlada da Saints IA, cota de mídia (`20` fotos / `5` vídeos), erro limpo `503` e trilha `organization_ai_tool_audits` em homologação, siga o roteiro específico em [Ativação controlada da Saints IA em staging](ai/AI_STAGING_ACTIVATION.md).
+
+### Migrations pendentes para staging e estado da Sprint 2
+
+Na conferência anterior do **Saints — Homologação** (14 de dezembro de 2026, linha de base com 19 entradas até `20261214193000_commercial_deal_totals.sql`), permaneceram pendentes no remoto todas as migrations locais posteriores e as anteriores ainda não aplicadas. Nenhuma migration remota ou deploy foi executado na Sprint 2; a aplicação em staging aguarda autorização explícita do fundador.
+
+#### Pré-requisitos SQL obrigatórios antes das migrations do estúdio
+
+1. Consultar `supabase_migrations.schema_migrations` no projeto remoto de homologação antes de qualquer aplicação para confirmar quais migrations anteriores já constam no histórico:
+   - `20261212210000_connection_monitor.sql`
+   - `20261213160000_ai_simulator_adoption.sql`
+   - `20261216150000_capture_pages.sql` (**pré-requisito SQL obrigatório** antes de `20261218195500_studio_access.sql`, pois `studio_access.sql` cria a política restritiva de RLS `studio_capture_settings` sobre `public.capture_pages`)
+   - `20261216160000_google_reviews_engine.sql`
+2. Não executar aplicação remota nem deploy sem autorização específica do fundador.
+
+#### Ordem exata das 8 migrations pendentes do estúdio/IA para staging
+
+Após garantir os pré-requisitos acima (em especial `20261216150000_capture_pages.sql`), aplicar exatamente nesta ordem cronológica:
+
+1. `20261218195500_studio_access.sql` (`studio_access`)
+2. `20261218201000_customer_assets.sql` (`customer_assets`)
+3. `20261218202500_organization_catalog.sql` (`organization_catalog`)
+4. `20261218204000_commercial_quote_decisions.sql` (`commercial_quote_decisions`)
+5. `20261219130000_resource_reservations.sql` (`resource_reservations`)
+6. `20261219163000_studio_operations_returns.sql` (`studio_operations_returns`)
+7. `20261219180000_pilot_metrics.sql` (`pilot_metrics`)
+8. `20261219193000_saints_ai_operations.sql` (`saints_ai_operations`)
+
+> **Observação sobre migration intermediária de padrão:** `20261219190000_automotive_workspace_default.sql` fica cronologicamente entre `#7` (`20261219180000_pilot_metrics.sql`) e `#8` (`20261219193000_saints_ai_operations.sql`) e define `'estetica_automotiva'` como valor padrão de `organizations.segment` para novas organizações.
+
+#### Verificação pré-aplicação e pós-aplicação
+
+- **Pré-aplicação:** validar localmente todas as migrations com `pnpm test:db` em `PGlite` embarcado, conferir `supabase_migrations.schema_migrations` no projeto remoto e confirmar que `20261216150000_capture_pages.sql` consta antes de aplicar `20261218195500_studio_access.sql`.
+- **Pós-aplicação (após autorização):** reconsultar `supabase_migrations.schema_migrations` confirmando a presença ordenada das versões aplicadas, verificar `public.capture_pages`, `organizations.segment`, RLS e RPCs com duas contas fictícias isoladas e confirmar `SAINTS_DEMO_MODE` desativado (`0`/ausente) no ambiente hospedado.
+
+#### Resumo objetivo da Sprint 2
+
+- **Modularização de `src/server/open-studio/`:** o antigo `src/server/open-studio/runtime.ts` (1.786 linhas) foi decomposto em 7 módulos de domínio + fachada, todos estritamente abaixo de 350 linhas e sem importações circulares (`store.ts` 269, `catalog.ts` 236, `contacts.ts` 189, `quotes.ts` 260, `agenda.ts` 268, `today.ts` 317, `assistant.ts` 151 e `runtime.ts` 151 linhas), preservando integralmente os 6 exports públicos (`OPEN_STUDIO_USER_ID`, `OPEN_STUDIO_ORG_ID`, `resetOpenStudioStore`, `openStudioFetch`, `openStudioIdentity`, `openStudioPublicClient`).
+- **Isolamento de `SAINTS_DEMO_MODE=1` e autenticação real:** o acesso livre em memória foi isolado por checagens *fail-closed* restritas a ambiente local/loopback (`src/config/environment.ts`, `src/config/site.ts`, `src/lib/auth.ts`, `src/proxy.ts`), restaurando sessão Supabase, isolamento multi-tenant e fluxos de conta quando `SAINTS_DEMO_MODE` está ausente ou igual a `"0"`.
+- **Estado das migrations:** todas as migrations locais foram validadas em `PGlite` embarcado (`pnpm test:db`); o projeto remoto de staging permanece pendente aguardando autorização explícita do fundador para aplicação.
 
 ## Catálogo de assinaturas Stripe
 

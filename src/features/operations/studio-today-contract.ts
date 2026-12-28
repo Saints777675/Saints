@@ -47,9 +47,48 @@ export const returnsFilterStatuses = ["all", "open", ...maintenanceReturnStatuse
 export const returnsFilterStatusSchema = z.enum(returnsFilterStatuses);
 export type ReturnsFilterStatus = z.infer<typeof returnsFilterStatusSchema>;
 
+export const ATTENDANCE_PHOTO_ALLOWED_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+] as const;
+export type AttendancePhotoMimeType = (typeof ATTENDANCE_PHOTO_ALLOWED_MIME_TYPES)[number];
+
+export const ATTENDANCE_PHOTO_MAX_BYTES = 5_242_880;
+export const ATTENDANCE_PHOTO_MAX_PER_PHASE = 6;
+export const ATTENDANCE_PHOTO_SIGNED_TTL_SECONDS = 300;
+
+export const attendancePhotoPhases = ["entrada", "entrega"] as const;
+export const attendancePhotoPhaseSchema = z.enum(attendancePhotoPhases);
+export type AttendancePhotoPhase = z.infer<typeof attendancePhotoPhaseSchema>;
+
+export const attendancePhotoPhaseLabels: Record<AttendancePhotoPhase, string> = {
+  entrada: "Entrada",
+  entrega: "Entrega",
+};
+
 const expectedRevision = z.int().positive().max(2147483646);
 const skipReasonField = z.string().trim().max(400, "Use até 400 caracteres na justificativa.");
 const returnNotesField = z.string().trim().max(800, "Use até 800 caracteres nas observações.");
+const damageNotesField = z
+  .string()
+  .trim()
+  .max(1200, "Use até 1.200 caracteres nas notas de avarias.");
+
+export const updateAttendanceChecklistSchema = z
+  .strictObject({
+    expected_revision: expectedRevision,
+    pre_existing_damage_notes: damageNotesField.optional(),
+    promo_consent: z.boolean().optional(),
+  })
+  .refine(
+    value => value.pre_existing_damage_notes !== undefined || value.promo_consent !== undefined,
+    {
+      message: "Informe ao menos uma alteração no checklist.",
+    },
+  );
+export type UpdateAttendanceChecklistInput = z.input<typeof updateAttendanceChecklistSchema>;
+export type UpdateAttendanceChecklistCommand = z.output<typeof updateAttendanceChecklistSchema>;
 
 export const todayQuerySchema = z.strictObject({
   date: z.iso.date("Informe uma data válida.").optional(),
@@ -124,6 +163,18 @@ export const updateReturnSchema = z.discriminatedUnion("action", [
 export type UpdateReturnInput = z.input<typeof updateReturnSchema>;
 export type UpdateReturnCommand = z.output<typeof updateReturnSchema>;
 
+export type StudioAttendancePhoto = {
+  id: string;
+  attendance_id: string;
+  phase: AttendancePhotoPhase;
+  file_name: string;
+  mime_type: AttendancePhotoMimeType;
+  size_bytes: number;
+  url: string;
+  url_expires_at: string | null;
+  created_at: string;
+};
+
 export type StudioServiceAttendance = {
   id: string;
   organization_id: string;
@@ -147,6 +198,10 @@ export type StudioServiceAttendance = {
   delivered_at: string | null;
   next_maintenance_on: string | null;
   skip_maintenance_reason: string;
+  pre_existing_damage_notes: string;
+  promo_consent: boolean;
+  promo_consent_at: string | null;
+  photos: StudioAttendancePhoto[];
   revision: number;
   created_at: string;
   updated_at: string;
@@ -195,6 +250,7 @@ export type StudioMaintenanceReturn = {
   vehicle_plate: string;
   service_id: string;
   service_name: string;
+  last_service_at?: string | null;
   due_on: string;
   status: MaintenanceReturnStatus;
   contacted_at: string | null;
@@ -257,6 +313,94 @@ export type UpdateReturnResult = {
   id: string;
   maintenance_return: StudioMaintenanceReturn;
 };
+
+export type UpdateAttendanceChecklistResult = {
+  id: string;
+  attendance: StudioServiceAttendance;
+};
+
+export type UploadAttendancePhotoResult = {
+  id: string;
+  photo: StudioAttendancePhoto;
+  attendance: StudioServiceAttendance;
+};
+
+export type DeleteAttendancePhotoResult = {
+  id: string;
+  deleted_photo_id: string;
+  attendance: StudioServiceAttendance;
+};
+
+export function attendancePhotoExtension(mimeType: AttendancePhotoMimeType): "jpg" | "png" | "webp" {
+  switch (mimeType) {
+    case "image/jpeg":
+      return "jpg";
+    case "image/png":
+      return "png";
+    case "image/webp":
+      return "webp";
+  }
+}
+
+export function detectAttendancePhotoMimeType(bytes: Uint8Array): AttendancePhotoMimeType | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
+export function sanitizeAttendancePhotoFileName(
+  rawName: string | null | undefined,
+  mimeType: AttendancePhotoMimeType,
+): string {
+  const defaultExt = attendancePhotoExtension(mimeType);
+  const baseName = (rawName ?? "")
+    .split(/[\\/]/)
+    .pop()
+    ?.replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim() ?? "";
+
+  if (!baseName) return `foto.${defaultExt}`;
+
+  const dotIdx = baseName.lastIndexOf(".");
+  const hasExt = dotIdx > 0 && dotIdx < baseName.length - 1;
+  const rawExt = hasExt ? baseName.slice(dotIdx) : "";
+  const validExt = /^\.[a-zA-Z0-9]{1,8}$/.test(rawExt) ? rawExt.toLowerCase() : `.${defaultExt}`;
+  const rawStem = hasExt ? baseName.slice(0, dotIdx) : baseName;
+  const cleanStem = rawStem.replace(/^\.+$/, "").trim();
+  if (!cleanStem) return `foto${validExt}`;
+
+  const maxStemLen = Math.max(1, 180 - validExt.length);
+  const truncatedStem = cleanStem.slice(0, maxStemLen).trim() || "foto";
+  return `${truncatedStem}${validExt}`;
+}
 
 function addDaysYmd(dateYmd: string, days: number): string {
   const parsed = new Date(`${dateYmd}T00:00:00Z`);
@@ -342,6 +486,89 @@ export function defaultReturnWhatsAppMessage(params: {
   const formattedDate = formatYmdPtBr(params.dueOn);
   const duePart = formattedDate ? `, prevista para ${formattedDate}` : "";
   return `Olá, ${client}! Tudo bem? Passando para lembrar da manutenção recomendada do seu ${vehicle}${platePart}${servicePart}${duePart}. Podemos agendar o melhor horário para você no estúdio?`;
+}
+
+export function suggestReturnMaintenanceTip(serviceName: string | null | undefined): string {
+  const normalized = normalizeText(serviceName ?? "");
+  if (/\bppf\b|pelicula/.test(normalized)) {
+    return "Inspeção das bordas do PPF e lavagem neutra para preservar a película.";
+  }
+  if (/polimento|correcao/.test(normalized)) {
+    return "Lavagem técnica com descontaminação leve e renovação de selante para manter o brilho.";
+  }
+  if (/vitrific|\bceram|\bcoating/.test(normalized)) {
+    return "Revisão da hidrorepelência e lavagem com shampoo neutro para prolongar a proteção cerâmica.";
+  }
+  if (/lavagem|selante|higieniz|enceramento|\bcera\b|limpeza/.test(normalized)) {
+    return "Nova lavagem técnica detalhada e higienização preventiva para manter o acabamento.";
+  }
+  return "Revisão preventiva da pintura e acabamento interno no estúdio.";
+}
+
+function formatDatePtBrFromIsoOrYmd(
+  value: string | null | undefined,
+  timeZone = DEFAULT_TIME_ZONE,
+): string {
+  const trimmed = value?.trim();
+  if (!trimmed) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return formatYmdPtBr(trimmed);
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("pt-BR", {
+      timeZone,
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }).format(parsed);
+  } catch {
+    return new Intl.DateTimeFormat("pt-BR", {
+      timeZone: DEFAULT_TIME_ZONE,
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }).format(parsed);
+  }
+}
+
+export function buildSmartReturnWhatsAppDraft(params: {
+  clientName: string;
+  vehicleBrand?: string | null;
+  vehicleModel: string;
+  plate?: string | null;
+  lastServiceName?: string | null;
+  lastServiceAt?: string | null;
+  dueOn?: string | null;
+  timeZone?: string;
+}): string {
+  const client = params.clientName.trim() || "cliente";
+  const vehicle =
+    [params.vehicleBrand?.trim(), params.vehicleModel.trim()].filter(Boolean).join(" ") ||
+    "veículo";
+  const plate = params.plate?.trim() ? params.plate.trim().toUpperCase() : "";
+  const vehiclePart = plate ? `${vehicle} (${plate})` : vehicle;
+
+  const serviceName = params.lastServiceName?.trim() ?? "";
+  const lastServiceDate = formatDatePtBrFromIsoOrYmd(
+    params.lastServiceAt,
+    params.timeZone ?? DEFAULT_TIME_ZONE,
+  );
+  const dueDate = formatYmdPtBr(params.dueOn);
+
+  let serviceClause = "";
+  if (serviceName && lastServiceDate) {
+    serviceClause = ` após o serviço de ${serviceName} realizado em ${lastServiceDate}`;
+  } else if (serviceName) {
+    serviceClause = ` referente ao serviço de ${serviceName}`;
+  } else if (lastServiceDate) {
+    serviceClause = ` após o atendimento de ${lastServiceDate}`;
+  }
+
+  const dueClause = dueDate ? `, com manutenção prevista para ${dueDate}` : "";
+  const cycleDays = suggestNextMaintenanceDays(serviceName);
+  const tip = suggestReturnMaintenanceTip(serviceName);
+
+  return `Olá, ${client}! Tudo bem? Passando para lembrar da manutenção recomendada do seu ${vehiclePart}${serviceClause}${dueClause}. Sugestão (ciclo de ${cycleDays} dias): ${tip} Podemos agendar o melhor horário para você no estúdio?`;
 }
 
 export type ReturnDueInfo = {

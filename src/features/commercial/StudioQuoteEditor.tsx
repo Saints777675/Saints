@@ -3,22 +3,40 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field } from "@/components/ui/controls";
-import type { StudioService } from "@/features/workspace/catalog-contract";
+import {
+  resolveServicePriceCents,
+  vehicleSizeLabels,
+  vehicleSizes,
+  type StudioService,
+  type VehicleSize,
+} from "@/features/workspace/catalog-contract";
 import type { VehicleAsset } from "./customer-assets";
 import { dealAmountInput, formatDealAmount, maximumDealCents, parseDealAmount } from "./deal-money";
 import { saveStudioQuote, studioQuoteUrl, type StudioQuoteRow } from "./studio-quote-contract";
 
 type Customer = {id:string;name:string;phone:string};
-type DraftLine = {key:number;service:string;description:string;quantity:string;price:string};
-const emptyLine = (key:number):DraftLine => ({key,service:"",description:"",quantity:"1",price:""});
+type DraftLine = {
+  key:number;
+  service:string;
+  description:string;
+  quantity:string;
+  price:string;
+  autoPrice:string|null;
+  autoDescription:string|null;
+};
+const emptyLine = (key:number):DraftLine => ({
+  key,service:"",description:"",quantity:"1",price:"",autoPrice:null,autoDescription:null,
+});
 
 export function StudioQuoteEditor({organization,services,record}:{organization:string;services:StudioService[];record?:StudioQuoteRow}) {
   const router=useRouter();
   const path=`/api/v1/organizations/${organization}/commercial`;
   const request=useRef("");
   const nextRow=useRef(record?.quote_details.lines.length??1);
+  const [vehicleSize,setVehicleSize]=useState<""|VehicleSize>("");
   const [lines,setLines]=useState<DraftLine[]>(()=>record?.quote_details.lines.map((line,key)=>({
     key,service:line.service,description:line.description,quantity:String(line.quantity),price:dealAmountInput(line.unit_cents),
+    autoPrice:null,autoDescription:null,
   }))??[emptyLine(0)]);
   const [customers,setCustomers]=useState<Customer[]>([]);
   const [term,setTerm]=useState("");
@@ -95,6 +113,45 @@ export function StudioQuoteEditor({organization,services,record}:{organization:s
     setLines(previous=>previous.map(line=>line.key===key?{...line,...values}:line));
   }
 
+  function handleVehicleSizeChange(nextValue: string) {
+    const nextSize = (vehicleSizes.includes(nextValue as VehicleSize) ? nextValue : "") as "" | VehicleSize;
+    setVehicleSize(nextSize);
+    setLines(previous => previous.map(line => {
+      if (!line.service) return line;
+      const match = services.find(service => service.id === line.service);
+      if (!match) return line;
+      const untouchedPrice = line.price.trim() === "" || (line.autoPrice !== null && line.price === line.autoPrice);
+      if (!untouchedPrice) return line;
+      const nextPrice = dealAmountInput(resolveServicePriceCents(match, nextSize || null));
+      return { ...line, price: nextPrice, autoPrice: nextPrice };
+    }));
+  }
+
+  function handleServiceChange(line: DraftLine, nextServiceId: string) {
+    const match = services.find(service => service.id === nextServiceId);
+    if (!match) {
+      const canResetDescription = line.autoDescription !== null && line.description === line.autoDescription;
+      updateLine(line.key, {
+        service: nextServiceId,
+        price: "",
+        autoPrice: null,
+        ...(canResetDescription ? { description: "", autoDescription: null } : {}),
+      });
+      return;
+    }
+    const nextPrice = dealAmountInput(resolveServicePriceCents(match, vehicleSize || null));
+    const packageDesc = match.is_package ? match.package_items.trim() : "";
+    const canFillDescription = !line.description.trim() || (line.autoDescription !== null && line.description === line.autoDescription);
+    updateLine(line.key, {
+      service: nextServiceId,
+      price: nextPrice,
+      autoPrice: nextPrice,
+      ...(canFillDescription
+        ? { description: packageDesc, autoDescription: packageDesc || null }
+        : { autoDescription: null }),
+    });
+  }
+
   return <section className="quote-sheet" aria-label={record?"Editar rascunho":"Novo orçamento"}>
     {record?<p className="quote-secondary">{record.client_name} · {record.quote_details.vehicle.brand} {record.quote_details.vehicle.model} · {record.quote_details.vehicle.plate}</p>:
       <form className="sa-form quote-customer-search" onSubmit={event=>{event.preventDefault();void findCustomers(term.trim(),1);}}>
@@ -120,23 +177,31 @@ export function StudioQuoteEditor({organization,services,record}:{organization:s
         <Field name="title" label="Título do orçamento" help="Visível no workspace." maxLength={120} defaultValue={record?.title} required/>
         <Field name="validity" type="date" label="Validade" help="Último dia para o cliente decidir." max="9999-12-30" defaultValue={record?.expires_on} required/>
       </div>
+      <label>Porte do veículo (opcional)
+        <select value={vehicleSize} onChange={event => handleVehicleSizeChange(event.target.value)}>
+          <option value="">Preço base padrão</option>
+          {vehicleSizes.map(size => <option key={size} value={size}>{vehicleSizeLabels[size]}</option>)}
+        </select>
+      </label>
       <h2>Itens do orçamento</h2>
       {!services.length&&<p role="status">Cadastre um serviço ativo em Configurações para adicionar itens.</p>}
-      {lines.map((line,index)=><fieldset key={line.key} className="quote-line-fields">
+      {lines.map((line,index)=>{
+        const selectedService=services.find(service=>service.id===line.service);
+        return <fieldset key={line.key} className="quote-line-fields">
         <legend>Item {index+1}</legend>
-        <label>Serviço<select value={line.service} required onChange={event=>{
-          const match=services.find(service=>service.id===event.target.value);
-          updateLine(line.key,{service:event.target.value,price:dealAmountInput(match?.base_price_cents??null)});
-        }}><option value="">Selecione um serviço ativo</option>{line.service&&!services.some(service=>service.id===line.service)&&
+        <label>Serviço<select value={line.service} required onChange={event=>handleServiceChange(line,event.target.value)}>
+          <option value="">Selecione um serviço ativo</option>{line.service&&!services.some(service=>service.id===line.service)&&
             <option disabled value={line.service}>Serviço desativado. Selecione outro.</option>}
           {services.map(service=><option key={service.id} value={service.id}>{service.name}</option>)}</select></label>
+        {selectedService?.is_package&&<small className="quote-secondary">Pacote / Combo do catálogo selecionado.</small>}
         <label>Descrição<textarea value={line.description} maxLength={400} rows={2} onChange={event=>updateLine(line.key,{description:event.target.value})}/></label>
         <div className="quote-fields">
           <Field label="Quantidade" help="" type="number" min={1} max={999} required value={line.quantity} onChange={event=>updateLine(line.key,{quantity:event.target.value})}/>
           <Field label="Valor unitário em reais" help="Ex.: 250,00." inputMode="decimal" maxLength={13} required value={line.price} onChange={event=>updateLine(line.key,{price:event.target.value})}/>
         </div>
         {lines.length>1&&<Button variant="secondary" aria-label={`Remover item ${index+1}`} onClick={()=>setLines(lines.filter(row=>row.key!==line.key))}>Remover item</Button>}
-      </fieldset>)}
+      </fieldset>;
+      })}
       <Button variant="secondary" disabled={lines.length>=20||!services.length} onClick={()=>setLines([...lines,emptyLine(nextRow.current++)])}>Adicionar item</Button>
       <p className="quote-preview-total">Total estimado <strong>{formatDealAmount(total)}</strong></p>
       {error&&<p ref={alert} tabIndex={-1} role="alert" className="quote-error">{error}</p>}

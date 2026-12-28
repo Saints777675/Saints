@@ -40,6 +40,7 @@ import {
   type AiProposal,
   type AiProposalDecisionResult,
   type AiQuickAction,
+  type AiReadDataCardAction,
   type AiScreen,
   type AiToolAuditRecord,
   type AiWhatsAppDraft,
@@ -133,6 +134,20 @@ function defaultQuickActions(segment: AiWorkspaceSegment): AiQuickAction[] {
         description: "Boxes ocupados e horários",
         category: "read",
         prompt: "Conferir agenda de hoje",
+      },
+      {
+        id: "studio-weekly-slots",
+        label: "Onde tenho janela livre esta semana?",
+        description: "Analisar boxes ativos e horários abertos da semana",
+        category: "read",
+        prompt: "Onde tenho janela livre esta semana?",
+      },
+      {
+        id: "studio-stale-quotes",
+        label: "Orçamentos sem resposta há +3 dias",
+        description: "Listar orçamentos enviados parados com rascunho de WhatsApp",
+        category: "read",
+        prompt: "Orçamentos sem resposta há +3 dias",
       },
       {
         id: "read-quotes",
@@ -574,6 +589,50 @@ export function OperationalAssistantPanel({
     void submitPrompt(prompt);
   }
 
+  async function runCardAction(action: AiReadDataCardAction, cardTitle: string) {
+    if (sending) return;
+    setSending(true);
+    setError("");
+    setStatusMessage("Preparando rascunho de WhatsApp…");
+    try {
+      const response = await fetch(`/api/v1/organizations/${organizationId}/assistant`, {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "tool",
+          tool: action.tool,
+          params: action.params,
+          screen: resolvedScreen,
+        }),
+      });
+      if (!response.ok) {
+        throw new Error(await parseApiError(response));
+      }
+      const payload = (await response.json()) as { data: AiAssistantTurnResponse };
+      const turn: ConversationEntry = {
+        id: crypto.randomUUID(),
+        prompt: `Preparar WhatsApp — ${cardTitle}`,
+        response: payload.data,
+      };
+      setTurns(previous => [turn, ...previous]);
+      if (payload.data.whatsappDraft) {
+        setActiveDraft(payload.data.whatsappDraft);
+      }
+      setStatusMessage(
+        payload.data.whatsappDraft
+          ? "Rascunho de WhatsApp pronto para revisão."
+          : payload.data.answer,
+      );
+      void loadBootstrap();
+    } catch (reason) {
+      setStatusMessage("");
+      setError((reason as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
+
   async function decideProposal(proposalId: string, decision: "confirm" | "cancel") {
     if (decidingId) return;
     setDecidingId(proposalId);
@@ -982,16 +1041,31 @@ export function OperationalAssistantPanel({
                               ))}
                             </ul>
                           )}
-                          {card.href && (
-                            <Link
-                              prefetch={false}
-                              href={workspacePath(card.href, organizationId)}
-                              className="saints-ai-link"
-                              onClick={onNavigate}
-                            >
-                              Abrir detalhes
-                              <ArrowUpRight size={14} aria-hidden="true" />
-                            </Link>
+                          {(card.href || (card.action && canPrepareWhatsApp)) && (
+                            <div className="sa-actions">
+                              {card.href && (
+                                <Link
+                                  prefetch={false}
+                                  href={workspacePath(card.href, organizationId)}
+                                  className="saints-ai-link"
+                                  onClick={onNavigate}
+                                >
+                                  Abrir detalhes
+                                  <ArrowUpRight size={14} aria-hidden="true" />
+                                </Link>
+                              )}
+                              {card.action && canPrepareWhatsApp && (
+                                <Button
+                                  variant="secondary"
+                                  disabled={sending}
+                                  aria-label={`Preparar WhatsApp — ${card.title}`}
+                                  onClick={() => void runCardAction(card.action!, card.title)}
+                                >
+                                  <MessageSquare size={14} aria-hidden="true" />
+                                  Preparar WhatsApp
+                                </Button>
+                              )}
+                            </div>
                           )}
                         </div>
                       ))}

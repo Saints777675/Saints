@@ -40,6 +40,9 @@ const studioQuoteRequests = new Map();
 const resourceReservations = new Map();
 const resourceReservationEvents = new Map();
 const serviceAttendances = new Map();
+const serviceAttendancePhotos = new Map();
+const attendancePhotoBlobs = new Map();
+const signedPhotoTokens = new Map();
 const maintenanceReturns = new Map();
 const pilotBaselines = new Map();
 const aiToolAudits = new Map();
@@ -87,6 +90,39 @@ function hasSlotOverlap(org, resourceId, startsAt, endsAt, excludeId = null) {
 }
 const quoteStatus = quote=>quote.quote_decision??(Date.parse(quote.quote_expires_at)<=Date.now()?"expired":quote.quote_sent_at?"sent":"draft");
 const quoteHash = token=>createHash("sha256").update(token).digest("hex");
+const receiptStatusOrder = { confirmed: 0, pending_confirmation: 1, completed: 2 };
+function approvedQuoteReceipt(org, quoteId) {
+  const receipt = {};
+  const pixKey = businessProfiles.get(org)?.pix_key?.trim();
+  if (pixKey) receipt.pix_key = pixKey;
+  const match = [...resourceReservations.values()]
+    .filter(
+      item =>
+        item.organization_id === org &&
+        item.quote_document_id === quoteId &&
+        item.kind === "reservation" &&
+        Object.hasOwn(receiptStatusOrder, item.status),
+    )
+    .sort(
+      (a, b) =>
+        receiptStatusOrder[a.status] - receiptStatusOrder[b.status] ||
+        Date.parse(b.starts_at) - Date.parse(a.starts_at) ||
+        String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")),
+    )[0];
+  if (match) {
+    const box = organizationCatalogs.organization_schedulable_resources.get(match.resource_id);
+    if (box && box.organization_id === org) {
+      receipt.reservation = {
+        box_name: box.name,
+        starts_at: match.starts_at,
+        ends_at: match.ends_at,
+        status: match.status,
+        time_zone: "America/Sao_Paulo",
+      };
+    }
+  }
+  return receipt;
+}
 const dashboardLeads = new Map();
 const dashboardFailures = new Set();
 const kanbanOrganizations = new Set();
@@ -155,6 +191,37 @@ async function read(request) {
   return JSON.parse(data || "{}");
 }
 
+async function readBinary(request) {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
+const PHOTO_BUCKET = "studio-attendance-photos";
+const ALLOWED_PHOTO_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const PHOTO_PATH_PATTERN = /^[0-9a-f-]+\/[0-9a-f-]+\/(entrada|entrega)\/[0-9a-f-]+\.(jpg|png|webp)$/;
+
+function decodeStoragePath(raw) {
+  try {
+    const decoded = raw.split("/").map(segment => decodeURIComponent(segment)).join("/");
+    if (!decoded || decoded.includes("..")) return null;
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+function issueSignedPhotoToken(storagePath, expiresInSeconds) {
+  const token = randomBytes(18).toString("hex");
+  const expiresAt = Date.now() + Math.max(1, Number(expiresInSeconds || 300)) * 1000;
+  signedPhotoTokens.set(token, { storagePath, expiresAt });
+  return {
+    token,
+    expiresAt,
+    signedURL: `/object/sign/${PHOTO_BUCKET}/${storagePath}?token=${token}&exp=${expiresAt}`,
+  };
+}
+
 function deliver(account, type, challenge) {
   const hash = randomUUID();
   tokens.set(hash, { account, type });
@@ -183,6 +250,58 @@ const server = createServer(async (request, response) => {
     if (!proposal) return send(response, 404);
     proposal.expires_at = new Date(Date.now() - 1000).toISOString();
     return send(response, 204);
+  }
+  if (pathname === "/test/seed-ai-media-quota" && method === "POST") {
+    const { email, org: explicitOrg, images = 0, videos = 0, daysAgo = 1 } = await read(request);
+    const accountId = email ? accounts.get(email)?.user.id : undefined;
+    const org = explicitOrg ?? workspaces.get(accountId)?.organizationId;
+    const spaceOwner = [...workspaces.values()].find(item => item.organizationId === org);
+    const actorId = accountId ?? spaceOwner?.owner_id;
+    if (!org || !actorId) return send(response, 404);
+    const createdAt = new Date(Date.now() - Number(daysAgo) * 86_400_000).toISOString();
+    const imgCount = Math.max(0, Number(images) || 0);
+    const vidCount = Math.max(0, Number(videos) || 0);
+    for (let i = 0; i < imgCount; i++) {
+      const id = randomUUID();
+      aiMediaAssets.set(id, {
+        id,
+        organization_id: org,
+        actor_id: actorId,
+        kind: "image",
+        prompt: `Seed quota image ${i + 1}`,
+        title: `Seed quota image ${i + 1}`,
+        aspect_ratio: "1:1",
+        provider_mode: "simulated",
+        provider_label: "Modo demonstração Saints",
+        mime_type: "image/svg+xml",
+        data_uri: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+        poster_uri: null,
+        notice: "Seed de cota",
+        saved_to_library: false,
+        created_at: createdAt,
+      });
+    }
+    for (let i = 0; i < vidCount; i++) {
+      const id = randomUUID();
+      aiMediaAssets.set(id, {
+        id,
+        organization_id: org,
+        actor_id: actorId,
+        kind: "video",
+        prompt: `Seed quota video ${i + 1}`,
+        title: `Seed quota video ${i + 1}`,
+        aspect_ratio: "9:16",
+        provider_mode: "simulated",
+        provider_label: "Modo demonstração Saints",
+        mime_type: "image/svg+xml",
+        data_uri: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+        poster_uri: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+        notice: "Seed de cota",
+        saved_to_library: false,
+        created_at: createdAt,
+      });
+    }
+    return send(response, 200, { org, imagesSeeded: imgCount, videosSeeded: vidCount });
   }
   if (pathname === "/test/seed-ai-ops" && method === "POST") {
     const {
@@ -228,7 +347,12 @@ const server = createServer(async (request, response) => {
       };
       const makeService = (name, duration_value, duration_unit, base_price_cents) => {
         const id = randomUUID();
-        servicesMap.set(id, { id, organization_id: org, name, duration_value, duration_unit, base_price_cents, active: true, revision: 1 });
+        servicesMap.set(id, {
+          id, organization_id: org, name, duration_value, duration_unit, base_price_cents,
+          is_package: false, package_items: "",
+          price_hatch_cents: null, price_sedan_cents: null, price_suv_cents: null, price_picape_cents: null,
+          active: true, revision: 1,
+        });
         return id;
       };
 
@@ -294,6 +418,21 @@ const server = createServer(async (request, response) => {
         snapshot: { title: "Polimento técnico BMW M3", client_name: "Rafael Mendes", amount_cents: 145000, expires_on: expiresOn },
       });
 
+      const fourDaysAgoIso = new Date(Date.now() - 4 * 86_400_000).toISOString();
+      const staleQuote = randomUUID();
+      savedDocuments.set(staleQuote, {
+        id: staleQuote, organization_id: org, kind: "quote", title: "Lavagem técnica Porsche 911",
+        contact_id: marina, created_at: fourDaysAgoIso, current_version: 1, version: 1, approved_version: null,
+        quote_asset_id: porsche, quote_expires_at: expiresAt, quote_sent_at: fourDaysAgoIso,
+        quote_decision: null, quote_decided_at: null,
+        quote_details: {
+          studio: space.name,
+          vehicle: { brand: "Porsche", model: "911 Carrera", plate: "ABC1D23" },
+          lines: [{ service: lavagem, name: "Lavagem técnica", description: "Lavagem técnica detalhada.", quantity: 1, unit_cents: 35000 }],
+        },
+        snapshot: { title: "Lavagem técnica Porsche 911", client_name: "Marina Costa", amount_cents: 35000, expires_on: expiresOn },
+      });
+
       const resId = randomUUID();
       resourceReservations.set(resId, {
         id: resId, organization_id: org, resource_id: box1, kind: "reservation", status: "confirmed",
@@ -324,7 +463,7 @@ const server = createServer(async (request, response) => {
       result.studioA = {
         org, boxes: { box1, box2, box3 }, services: { lavagem, polimento, vitrificacao },
         contacts: { marina, rafael }, assets: { porsche, bmw },
-        quotes: { approved: approvedQuote, sent: sentQuote },
+        quotes: { approved: approvedQuote, sent: sentQuote, stale: staleQuote },
         reservationId: resId, returnId,
       };
     }
@@ -342,13 +481,36 @@ const server = createServer(async (request, response) => {
         id: boxB, organization_id: orgB, name: "Box Privado B", description: "Somente Estúdio B", display_order: 1, active: true, revision: 1,
       });
       organizationCatalogs.organization_service_catalog.set(serviceB, {
-        id: serviceB, organization_id: orgB, name: "Serviço Exclusivo B", duration_value: 3, duration_unit: "hours", base_price_cents: 99000, active: true, revision: 1,
+        id: serviceB, organization_id: orgB, name: "Serviço Exclusivo B", duration_value: 3, duration_unit: "hours", base_price_cents: 99000,
+        is_package: false, package_items: "",
+        price_hatch_cents: null, price_sedan_cents: null, price_suv_cents: null, price_picape_cents: null,
+        active: true, revision: 1,
       });
       studioContacts.set(contactB, {
         id: contactB, organization_id: orgB, name: "Segredo Estúdio B", email: "segredo-b@example.org",
         phone: "27988887777", customer_at: nowIso, archived_at: null, notes: "", company_id: null, favorite: false,
       });
-      result.studioB = { org: orgB, boxB, serviceB, contactB };
+      const assetB = randomUUID();
+      customerAssets.set(assetB, {
+        id: assetB, organization_id: orgB, contact_id: contactB, kind: "vehicle",
+        brand: "Audi", model: "RS6", color: "Preto", year: 2024, notes: "", identifier: "BBB9B99",
+        last_service_name: null, last_service_at: null, next_maintenance_on: null,
+      });
+      const quoteB = randomUUID();
+      const expiresB = "2027-01-31";
+      savedDocuments.set(quoteB, {
+        id: quoteB, organization_id: orgB, kind: "quote", title: "Orçamento Secreto Estúdio B",
+        contact_id: contactB, created_at: nowIso, current_version: 1, version: 1, approved_version: null,
+        quote_asset_id: assetB, quote_expires_at: new Date(Date.parse(expiresB) + 86_400_000).toISOString(), quote_sent_at: nowIso,
+        quote_decision: null, quote_decided_at: null,
+        quote_details: {
+          studio: spaceB.name,
+          vehicle: { brand: "Audi", model: "RS6", plate: "BBB9B99" },
+          lines: [{ service: serviceB, name: "Serviço Exclusivo B", description: "", quantity: 1, unit_cents: 99000 }],
+        },
+        snapshot: { title: "Orçamento Secreto Estúdio B", client_name: "Segredo Estúdio B", amount_cents: 99000, expires_on: expiresB },
+      });
+      result.studioB = { org: orgB, boxB, serviceB, contactB, quoteB };
     }
 
     if (generalEmail) {
@@ -590,7 +752,12 @@ const server = createServer(async (request, response) => {
     };
     const makeService = (name, duration_value, duration_unit, base_price_cents) => {
       const id = randomUUID();
-      servicesMap.set(id, { id, organization_id: org, name, duration_value, duration_unit, base_price_cents, active: true, revision: 1 });
+      servicesMap.set(id, {
+        id, organization_id: org, name, duration_value, duration_unit, base_price_cents,
+        is_package: false, package_items: "",
+        price_hatch_cents: null, price_sedan_cents: null, price_suv_cents: null, price_picape_cents: null,
+        active: true, revision: 1,
+      });
       return id;
     };
 
@@ -739,7 +906,12 @@ const server = createServer(async (request, response) => {
     };
     const makeService = (name, duration_value, duration_unit, base_price_cents) => {
       const id = randomUUID();
-      servicesMap.set(id, { id, organization_id: org, name, duration_value, duration_unit, base_price_cents, active: true, revision: 1 });
+      servicesMap.set(id, {
+        id, organization_id: org, name, duration_value, duration_unit, base_price_cents,
+        is_package: false, package_items: "",
+        price_hatch_cents: null, price_sedan_cents: null, price_suv_cents: null, price_picape_cents: null,
+        active: true, revision: 1,
+      });
       return id;
     };
 
@@ -843,6 +1015,9 @@ const server = createServer(async (request, response) => {
       delivered_at: yesterdayIso,
       next_maintenance_on: dueIn7Days,
       skip_maintenance_reason: "",
+      pre_existing_damage_notes: "",
+      promo_consent: false,
+      promo_consent_at: null,
       revision: 4,
       created_by: userId,
       created_at: `${yesterdayDate}T09:05:00-03:00`,
@@ -1029,6 +1204,7 @@ const server = createServer(async (request, response) => {
       const link=typeof secret==="string"&&studioQuoteLinks.get(quoteHash(secret));
       const quote=link&&savedDocuments.get(link.id);
       const decide=pathname.endsWith("decide_studio_quote_link");
+      if (decide && !["approved","declined"].includes(decision)) return send(response,400,{code:"23514"});
       if (!quote||quote.current_version!==link.version) return send(response,200,decide?{error:"not_found"}:null);
       const status=quoteStatus(quote);
       if (decide) {
@@ -1037,11 +1213,35 @@ const server = createServer(async (request, response) => {
         quote.quote_decision=decision;
         quote.quote_decided_at=new Date().toISOString();
         quote.approved_version=decision==="approved"?quote.current_version:null;
-        return send(response,200,{status:decision});
+        return send(response,200,{
+          status:decision,
+          ...(decision==="approved"?approvedQuoteReceipt(quote.organization_id,quote.id):{}),
+        });
       }
       const {studio,vehicle,lines}=quote.quote_details;
-      return send(response,200,{studio,vehicle,lines:lines.map(({service:_,...line})=>line),
-        status,total_cents:quote.snapshot.amount_cents,expires_on:quote.snapshot.expires_on});
+      return send(response,200,{
+        studio,vehicle,lines:lines.map(({service:_,...line})=>line),
+        status,total_cents:quote.snapshot.amount_cents,expires_on:quote.snapshot.expires_on,
+        ...(status==="approved"?approvedQuoteReceipt(quote.organization_id,quote.id):{}),
+      });
+    }
+    if (pathname.startsWith(`/storage/v1/object/sign/${PHOTO_BUCKET}/`) && method === "GET") {
+      const storagePath = decodeStoragePath(pathname.slice(`/storage/v1/object/sign/${PHOTO_BUCKET}/`.length));
+      const sigToken = searchParams.get("token") ?? "";
+      const entry = sigToken ? signedPhotoTokens.get(sigToken) : undefined;
+      if (!entry || entry.storagePath !== storagePath || entry.expiresAt <= Date.now()) {
+        return send(response, 403, { statusCode: "403", error: "Forbidden", message: "Invalid or expired token" });
+      }
+      const blob = storagePath ? attendancePhotoBlobs.get(storagePath) : undefined;
+      if (!blob) {
+        return send(response, 404, { statusCode: "404", error: "not_found", message: "Object not found" });
+      }
+      response.writeHead(200, {
+        "Content-Type": blob.mimeType,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      return response.end(blob.bytes);
     }
     if (!account) return send(response, 401, { code: "session_not_found", msg: "Session not found" });
 
@@ -1214,6 +1414,15 @@ const server = createServer(async (request, response) => {
       quote.quote_sent_at??=new Date().toISOString();
       return send(response,200,{token:secret,phone});
     }
+    if (pathname === "/rest/v1/rpc/read_studio_quote_receipt" && method === "POST") {
+      const { p_org, p_document_id } = await read(request);
+      if (!canRead(p_org) || !studios.has(p_org)) return send(response, 403, { code: "42501" });
+      const quote = typeof p_document_id === "string" ? savedDocuments.get(p_document_id) : null;
+      if (!quote || quote.organization_id !== p_org || !quote.quote_asset_id || quoteStatus(quote) !== "approved") {
+        return send(response, 200, null);
+      }
+      return send(response, 200, approvedQuoteReceipt(p_org, quote.id));
+    }
     const catalog = organizationCatalogs[pathname.slice("/rest/v1/".length)];
     if (pathname.startsWith("/rest/v1/") && catalog instanceof Map) {
       if (method==="GET") {
@@ -1239,7 +1448,33 @@ const server = createServer(async (request, response) => {
         row.id!==id && row.organization_id===org && row.name.toLowerCase()===input.name.toLowerCase())) {
         return send(response,409,{code:"23505"});
       }
-      catalog.set(id,{active:true,revision:1,...previous,...input,id});
+      const isServiceCatalog = pathname === "/rest/v1/organization_service_catalog";
+      if (isServiceCatalog) {
+        const validIntCents = value => Number.isInteger(value) && value >= 0 && value <= 999999999;
+        if ((method === "POST" || Object.hasOwn(input, "base_price_cents")) && !validIntCents(input.base_price_cents)) {
+          return send(response, 400, { code: "23514" });
+        }
+        for (const field of ["price_hatch_cents", "price_sedan_cents", "price_suv_cents", "price_picape_cents"]) {
+          if (Object.hasOwn(input, field) && input[field] !== null && !validIntCents(input[field])) {
+            return send(response, 400, { code: "23514" });
+          }
+        }
+        if (Object.hasOwn(input, "is_package") && typeof input.is_package !== "boolean") {
+          return send(response, 400, { code: "23514" });
+        }
+        if (Object.hasOwn(input, "package_items") && (typeof input.package_items !== "string" || input.package_items.length > 400)) {
+          return send(response, 400, { code: "23514" });
+        }
+      }
+      const serviceDefaults = isServiceCatalog ? {
+        is_package: false,
+        package_items: "",
+        price_hatch_cents: null,
+        price_sedan_cents: null,
+        price_suv_cents: null,
+        price_picape_cents: null,
+      } : {};
+      catalog.set(id,{active:true,revision:1,...serviceDefaults,...previous,...input,id});
       return method==="POST"?send(response,201,{id}):send(response,200,[{id}]);
     }
     if (pathname==="/rest/v1/rpc/create_commercial_contact" && method==="POST") {
@@ -1282,6 +1517,9 @@ const server = createServer(async (request, response) => {
     if (pathname==="/rest/v1/organization_resource_reservations" && method==="GET") {
       const idFilter = searchParams.get("id");
       const resourceFilter = searchParams.get("resource_id");
+      const quoteDocumentIdFilter = searchParams.get("quote_document_id");
+      const kindFilter = searchParams.get("kind");
+      const statusFilter = searchParams.get("status");
       const startsLt = searchParams.get("starts_at")?.startsWith("lt.") ? Date.parse(searchParams.get("starts_at").slice(3)) : null;
       const endsGt = searchParams.get("ends_at")?.startsWith("gt.") ? Date.parse(searchParams.get("ends_at").slice(3)) : null;
       const rows = canReadOrg && studios.has(scopedOrg)
@@ -1290,6 +1528,9 @@ const server = createServer(async (request, response) => {
               item.organization_id === scopedOrg &&
               matchesFilter(idFilter, item.id) &&
               matchesFilter(resourceFilter, item.resource_id) &&
+              matchesFilter(quoteDocumentIdFilter, item.quote_document_id) &&
+              matchesFilter(kindFilter, item.kind) &&
+              matchesFilter(statusFilter, item.status) &&
               (startsLt === null || Date.parse(item.starts_at) < startsLt) &&
               (endsGt === null || Date.parse(item.ends_at) > endsGt),
             )
@@ -1371,12 +1612,193 @@ const server = createServer(async (request, response) => {
         delivered_at: null,
         next_maintenance_on: null,
         skip_maintenance_reason: "",
+        pre_existing_damage_notes: "",
+        promo_consent: false,
+        promo_consent_at: null,
         revision: 1,
         created_by: account.user.id,
         created_at: stamp,
         updated_at: stamp,
       });
       return send(response, 200, id);
+    }
+    if (pathname==="/rest/v1/organization_service_attendance_photos" && method==="GET") {
+      const idFilter = searchParams.get("id");
+      const attFilter = searchParams.get("attendance_id");
+      const phaseFilter = searchParams.get("phase");
+      const rows = canReadOrg && studios.has(scopedOrg)
+        ? [...serviceAttendancePhotos.values()]
+            .filter(item =>
+              item.organization_id === scopedOrg &&
+              matchesFilter(idFilter, item.id) &&
+              matchesFilter(attFilter, item.attendance_id) &&
+              matchesFilter(phaseFilter, item.phase),
+            )
+            .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+        : [];
+      return sendRows(response, method, searchParams, rows);
+    }
+    if (pathname==="/rest/v1/rpc/update_attendance_checklist" && method==="POST") {
+      const { org, attendance, expected_revision, damage_notes = null, consent = null } = await read(request);
+      if (!canWriteStudio(org)) return send(response, 403, { code: "42501" });
+      const hasNotes = damage_notes !== null && damage_notes !== undefined;
+      const hasConsent = consent !== null && consent !== undefined;
+      if (!attendance || !Number.isInteger(expected_revision) || expected_revision < 1 || (!hasNotes && !hasConsent)) {
+        return send(response, 400, { code: "23514" });
+      }
+      const current = serviceAttendances.get(attendance);
+      if (!current || current.organization_id !== org) return send(response, 404, { code: "P0002" });
+      if (current.revision !== expected_revision) return send(response, 409, { code: "40001" });
+      const nextNotes = hasNotes ? String(damage_notes).trim() : current.pre_existing_damage_notes;
+      if (nextNotes.length > 1200) return send(response, 400, { code: "23514" });
+      const stamp = new Date().toISOString();
+      const nextConsent = hasConsent ? Boolean(consent) : current.promo_consent;
+      const nextConsentAt = !hasConsent
+        ? current.promo_consent_at
+        : nextConsent
+          ? (current.promo_consent_at ?? stamp)
+          : null;
+      const nextRevision = current.revision + 1;
+      serviceAttendances.set(current.id, {
+        ...current,
+        pre_existing_damage_notes: nextNotes,
+        promo_consent: nextConsent,
+        promo_consent_at: nextConsentAt,
+        revision: nextRevision,
+        updated_at: stamp,
+      });
+      return send(response, 200, {
+        id: current.id,
+        revision: nextRevision,
+        pre_existing_damage_notes: nextNotes,
+        promo_consent: nextConsent,
+        promo_consent_at: nextConsentAt,
+      });
+    }
+    if (pathname==="/rest/v1/rpc/add_service_attendance_photo" && method==="POST") {
+      const { org, attendance, phase, storage_path, file_name, mime_type, size_bytes } = await read(request);
+      if (!canWriteStudio(org)) return send(response, 403, { code: "42501" });
+      const cleanName = String(file_name ?? "").trim();
+      if (
+        !attendance ||
+        !["entrada", "entrega"].includes(phase) ||
+        !ALLOWED_PHOTO_MIMES.has(mime_type) ||
+        !Number.isInteger(size_bytes) ||
+        size_bytes < 1 ||
+        size_bytes > 5_242_880 ||
+        !cleanName ||
+        cleanName.length > 180 ||
+        !String(storage_path ?? "").startsWith(`${org}/${attendance}/${phase}/`) ||
+        !PHOTO_PATH_PATTERN.test(String(storage_path ?? ""))
+      ) {
+        return send(response, 400, { code: "23514" });
+      }
+      const current = serviceAttendances.get(attendance);
+      if (!current || current.organization_id !== org) return send(response, 404, { code: "P0002" });
+      const count = [...serviceAttendancePhotos.values()].filter(
+        item => item.organization_id === org && item.attendance_id === attendance && item.phase === phase,
+      ).length;
+      if (count >= 6) return send(response, 422, { code: "P0422" });
+      const id = randomUUID();
+      const stamp = new Date().toISOString();
+      serviceAttendancePhotos.set(id, {
+        id,
+        organization_id: org,
+        attendance_id: attendance,
+        phase,
+        storage_path,
+        file_name: cleanName,
+        mime_type,
+        size_bytes,
+        created_by: account.user.id,
+        created_at: stamp,
+      });
+      return send(response, 200, id);
+    }
+    if (pathname==="/rest/v1/rpc/delete_service_attendance_photo" && method==="POST") {
+      const { org, attendance, photo_id } = await read(request);
+      if (!canWriteStudio(org)) return send(response, 403, { code: "42501" });
+      if (!attendance || !photo_id) return send(response, 400, { code: "23514" });
+      const current = serviceAttendances.get(attendance);
+      if (!current || current.organization_id !== org) return send(response, 404, { code: "P0002" });
+      const photo = serviceAttendancePhotos.get(photo_id);
+      if (!photo || photo.organization_id !== org || photo.attendance_id !== attendance) {
+        return send(response, 404, { code: "P0002" });
+      }
+      serviceAttendancePhotos.delete(photo_id);
+      return send(response, 200, photo.storage_path);
+    }
+    if (pathname.startsWith(`/storage/v1/object/${PHOTO_BUCKET}/`) && (method==="POST" || method==="PUT")) {
+      const storagePath = decodeStoragePath(pathname.slice(`/storage/v1/object/${PHOTO_BUCKET}/`.length));
+      if (!storagePath || !PHOTO_PATH_PATTERN.test(storagePath)) {
+        return send(response, 400, { statusCode: "400", error: "InvalidKey", message: "Invalid storage path" });
+      }
+      const org = storagePath.split("/")[0];
+      if (!canWriteStudio(org)) {
+        return send(response, 403, { statusCode: "403", error: "Unauthorized", message: "Forbidden" });
+      }
+      const upsert = request.headers["x-upsert"] === "true";
+      if (method === "POST" && !upsert && attendancePhotoBlobs.has(storagePath)) {
+        return send(response, 409, { statusCode: "409", error: "Duplicate", message: "The resource already exists" });
+      }
+      const bytes = await readBinary(request);
+      const mimeType = String(request.headers["content-type"] ?? "").split(";")[0].trim() || "application/octet-stream";
+      if (!ALLOWED_PHOTO_MIMES.has(mimeType)) {
+        return send(response, 415, { statusCode: "415", error: "InvalidMimeType", message: "Unsupported MIME type" });
+      }
+      if (bytes.byteLength < 1 || bytes.byteLength > 5_242_880) {
+        return send(response, 413, { statusCode: "413", error: "EntityTooLarge", message: "File exceeds limit" });
+      }
+      attendancePhotoBlobs.set(storagePath, { bytes, mimeType });
+      return send(response, 200, { Id: randomUUID(), Key: `${PHOTO_BUCKET}/${storagePath}` });
+    }
+    if (pathname===`/storage/v1/object/${PHOTO_BUCKET}` && method==="DELETE") {
+      const { prefixes } = await read(request);
+      const list = Array.isArray(prefixes) ? prefixes : [];
+      const deleted = [];
+      for (const entry of list) {
+        const target = typeof entry === "string" ? entry : typeof entry?.path === "string" ? entry.path : null;
+        if (!target) continue;
+        const org = target.split("/")[0];
+        if (!canWriteStudio(org)) {
+          return send(response, 403, { statusCode: "403", error: "Unauthorized", message: "Forbidden" });
+        }
+        if (attendancePhotoBlobs.delete(target)) deleted.push({ name: target });
+      }
+      return send(response, 200, deleted);
+    }
+    if (pathname.startsWith(`/storage/v1/object/${PHOTO_BUCKET}/`) && method==="DELETE") {
+      const storagePath = decodeStoragePath(pathname.slice(`/storage/v1/object/${PHOTO_BUCKET}/`.length));
+      if (!storagePath) return send(response, 400, { statusCode: "400", error: "InvalidKey", message: "Invalid storage path" });
+      const org = storagePath.split("/")[0];
+      if (!canWriteStudio(org)) {
+        return send(response, 403, { statusCode: "403", error: "Unauthorized", message: "Forbidden" });
+      }
+      attendancePhotoBlobs.delete(storagePath);
+      return send(response, 200, { message: "Successfully deleted" });
+    }
+    if (pathname===`/storage/v1/object/sign/${PHOTO_BUCKET}` && method==="POST") {
+      const { expiresIn = 300, paths = [] } = await read(request);
+      const results = (Array.isArray(paths) ? paths : []).map(rawPath => {
+        const storagePath = typeof rawPath === "string" ? rawPath : "";
+        const org = storagePath.split("/")[0];
+        if (!storagePath || !canRead(org) || !studios.has(org) || !attendancePhotoBlobs.has(storagePath)) {
+          return { error: "Object not found", path: storagePath, signedURL: null };
+        }
+        const { signedURL } = issueSignedPhotoToken(storagePath, expiresIn);
+        return { error: null, path: storagePath, signedURL };
+      });
+      return send(response, 200, results);
+    }
+    if (pathname.startsWith(`/storage/v1/object/sign/${PHOTO_BUCKET}/`) && method==="POST") {
+      const storagePath = decodeStoragePath(pathname.slice(`/storage/v1/object/sign/${PHOTO_BUCKET}/`.length));
+      const org = storagePath?.split("/")[0];
+      if (!storagePath || !canRead(org) || !studios.has(org) || !attendancePhotoBlobs.has(storagePath)) {
+        return send(response, 404, { statusCode: "404", error: "not_found", message: "Object not found" });
+      }
+      const { expiresIn = 300 } = await read(request);
+      const { signedURL } = issueSignedPhotoToken(storagePath, expiresIn);
+      return send(response, 200, { signedURL });
     }
     if (pathname==="/rest/v1/rpc/advance_service_attendance" && method==="POST") {
       const {

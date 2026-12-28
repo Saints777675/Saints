@@ -9,12 +9,12 @@ import { MotionSurface } from "./MotionSurface";
 import { SiteHeader } from "./SiteHeader";
 import "@/styles/landing.css";
 
-export function MarketingFrame({ children, home = false, automotive = false }: { children: ReactNode; home?: boolean; automotive?: boolean }) {
+export function MarketingFrame({ children, home = false, automotive = false, demoMode = false }: { children: ReactNode; home?: boolean; automotive?: boolean; demoMode?: boolean }) {
   return <div id="inicio" className={home || automotive ? "landing landing-home" : "landing"}>
     <AccessProvider>
       <MotionSurface/>
       <a className="skip" href="#conteudo">Ir para o conteúdo</a>
-      <SiteHeader chromeMark home={home || automotive} automotive={automotive}/>
+      <SiteHeader chromeMark home={home || automotive} automotive={automotive} demoMode={demoMode}/>
       <main id="conteudo">{children}</main>
       <footer className="site-footer">
         <div className="wrap footer-columns">

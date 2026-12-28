@@ -2,11 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "@/lib/validation.mjs";
 import { ApiError } from "@/server/core/api";
-import { readStudioQuotes } from "@/server/modules/crm/studio-quotes";
+import { readApprovedQuoteReceipt, readStudioQuotes } from "@/server/modules/crm/studio-quotes";
 import { readActiveCatalog } from "@/server/modules/organizations/catalog";
 import { readStudioEstablishmentProfile } from "@/server/modules/organizations/studio-profile";
 import { StudioGoogleMapsReviewCard } from "@/features/reviews/StudioGoogleMapsReviewCard";
 import { displayDate } from "@/features/crm/follow-ups";
+import { ApprovedQuoteReceiptPanel } from "./ApprovedQuoteReceiptPanel";
 import { formatDealAmount } from "./deal-money";
 import { StudioQuoteEditor } from "./StudioQuoteEditor";
 import { StudioQuoteShare } from "./StudioQuoteShare";
@@ -59,6 +60,9 @@ export async function StudioQuotes({organization,timeZone,id,options,writable}:{
 
   if (quote) {
     const detail=studioQuoteUrl(organization,{id:quote.id});
+    const approvedReceipt = quote.status === "approved"
+      ? await readApprovedQuoteReceipt(organization, quote.id).catch(() => null)
+      : null;
     return <section className="commercial-page studio-quotes">
       <Link href={listUrl} prefetch={false} className="quote-back">Voltar aos orçamentos</Link>
       <header className="quote-heading"><span>{studioQuoteLabels[quote.status]}</span><h1>{quote.title}</h1></header>
@@ -68,10 +72,17 @@ export async function StudioQuotes({organization,timeZone,id,options,writable}:{
         <h3>Itens do orçamento</h3><QuoteItems lines={quote.quote_details.lines}/>
         <dl className="quote-facts"><div><dt>Total</dt><dd className="quote-total">{formatDealAmount(quote.total_cents)}</dd></div>
           <div><dt>Válido até</dt><dd><time dateTime={quote.expires_on}>{displayDate(quote.expires_on)}</time></dd></div></dl>
-        {writable&&quote.status==="draft"&&<Link href={detail+"&editar=1"} prefetch={false} className="button secondary">Editar rascunho</Link>}
-        {writable&&quote.status==="approved"&&<Link href={`/app/agenda?${new URLSearchParams({organization,novo:"1",quote:quote.id})}`} prefetch={false} className="button primary">Reservar box</Link>}
+        {writable&&quote.status==="draft"&&<Link href={detail+"&editar=1"} prefetch={false} className="button secondary quote-print-hidden">Editar rascunho</Link>}
+        {writable&&quote.status==="approved"&&<Link href={`/app/agenda?${new URLSearchParams({organization,novo:"1",quote:quote.id})}`} prefetch={false} className="button primary quote-print-hidden">Reservar box</Link>}
       </section><QuoteHistory quote={quote} timeZone={timeZone}/></div>
-      {writable&&(quote.status==="draft"||quote.status==="sent")&&<StudioQuoteShare organization={organization} id={quote.id} version={quote.current_version}/>}
+      {quote.status==="approved"&&<ApprovedQuoteReceiptPanel
+        studio={quote.quote_details.studio}
+        pixKey={approvedReceipt?.pix_key}
+        reservation={approvedReceipt?.reservation}
+        decidedAt={quote.quote_decided_at}
+        quoteTitle={quote.title}
+      />}
+      {writable&&(quote.status==="draft"||quote.status==="sent")&&<div className="quote-print-hidden"><StudioQuoteShare organization={organization} id={quote.id} version={quote.current_version}/></div>}
       {studioProfile && <StudioGoogleMapsReviewCard initialProfile={studioProfile} clientName={quote.client_name}/>}
     </section>;
   }

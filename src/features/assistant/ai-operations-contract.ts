@@ -53,6 +53,8 @@ export const aiReadToolNames = [
   "read_returns",
   "read_deals",
   "read_workspace_profile",
+  "diagnose_weekly_open_slots",
+  "diagnose_stale_quotes",
 ] as const;
 export const aiReadToolNameSchema = z.enum(aiReadToolNames);
 export type AiReadToolName = z.infer<typeof aiReadToolNameSchema>;
@@ -106,6 +108,8 @@ export const aiToolLabels: Record<string, string> = {
   read_returns: "Retornos e manutenção",
   read_deals: "Negociações no funil",
   read_workspace_profile: "Perfil da empresa",
+  diagnose_weekly_open_slots: "Janelas livres da semana",
+  diagnose_stale_quotes: "Orçamentos sem resposta (+3 dias)",
   create_contact: "Cadastrar cliente",
   link_vehicle: "Vincular veículo",
   create_studio_quote: "Criar orçamento",
@@ -314,6 +318,17 @@ export type AiWorkspaceBootstrap = {
   };
 };
 
+export type AiReadDataCardAction = {
+  label: string;
+  tool: "prepare_whatsapp_draft";
+  params: {
+    kind: WhatsappDraftKind;
+    quote_id?: string;
+    contact_id?: string;
+    query?: string;
+  };
+};
+
 export type AiReadDataCard = {
   id: string;
   title: string;
@@ -321,6 +336,7 @@ export type AiReadDataCard = {
   badge?: string;
   meta?: string[];
   href?: string;
+  action?: AiReadDataCardAction;
 };
 
 export type AiAssistantTurnResponse = {
@@ -599,6 +615,16 @@ export const aiWhatsAppDraftParamsSchema = z.strictObject({
   return_id: z.uuid().optional(),
   query: z.string().trim().max(120).optional(),
   custom_note: z.string().trim().max(400).optional(),
+});
+
+export const aiDiagnoseWeeklyOpenSlotsParamsSchema = z.strictObject({
+  date: z.iso.date().optional(),
+  include_sunday: z.boolean().default(false),
+  min_slot_minutes: z.int().min(30).max(480).default(60),
+});
+
+export const aiDiagnoseStaleQuotesParamsSchema = z.strictObject({
+  min_days: z.int().min(1).max(90).default(3),
 });
 
 // --- RBAC & formatting helpers ---

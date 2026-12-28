@@ -7,7 +7,7 @@ import { platformDescription } from "@/config/landing";
 
 const kineticWordmark = ["S", "A", "I", "N", "T", "S"] as const;
 
-export function HomeOrbitalHero() {
+export function HomeOrbitalHero({ demoMode = false }: { demoMode?: boolean }) {
   const [first, second] = brand.promise.split(". ");
 
   return (
@@ -140,9 +140,20 @@ export function HomeOrbitalHero() {
         </h1>
         <p>{platformDescription}</p>
         <div className="hero-actions">
-          <Link prefetch={false} href="/app" className="button primary button-sheen home-pill-cta">
-            Entrar <ArrowRight size={16} aria-hidden="true" />
-          </Link>
+          {demoMode ? (
+            <Link prefetch={false} href="/app" className="button primary button-sheen home-pill-cta">
+              Entrar <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          ) : (
+            <>
+              <Link prefetch={false} href="/register" className="button primary button-sheen home-pill-cta">
+                Criar conta <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+              <Link prefetch={false} href="/login" className="button secondary">
+                Entrar
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </section>

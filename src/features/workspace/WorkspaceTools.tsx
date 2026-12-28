@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/controls";
 import { BudgetStart } from "@/features/crm/BudgetStart";
 import { workspaceTimeZone } from "@/features/crm/follow-ups";
 import { connectionStatusMaxAgeMs, type ConnectionStatus } from "./connection-status";
-import { canOpenWorkspaceSettings, commandModules, commands, defaultPreferences, moduleTitle, moduleUrl, opportunityUrl, searchKinds, searchLabels, searchRecordUrl, workspacePath,
+import { automotiveCommands, automotiveSearchKinds, canOpenWorkspaceSettings, commandModules, commands, defaultPreferences, legacySearchKinds, moduleTitle, moduleUrl, opportunityUrl, searchLabels, searchRecordUrl, workspacePath,
   type CommandModule, type NotificationItem, type PreferenceRecord, type SearchItem, type SearchKind, type WorkspaceChoice,
   type WorkspacePreferences } from "./command-catalog";
 
@@ -145,7 +145,8 @@ const ToolbarContext = createContext<ReactNode>(null);
 export function WorkspaceToolbar() { return useContext(ToolbarContext); }
 
 function WorkspaceState({active,choices,children}:{active:WorkspaceOption;choices:WorkspaceOption[];children:ReactNode}) {
-  const essential=Boolean(active.segment) || active.plan!=="pro";
+  const automotive=active.segment==="estetica_automotiva";
+  const essential=!automotive && active.plan!=="pro";
   const [record,setRecord] = useState<PreferenceRecord>({revision:0,preferences:defaultPreferences});
   const [mode,setMode] = useState<Mode|null>(null);
   const [issue,setIssue] = useState("");
@@ -157,13 +158,13 @@ function WorkspaceState({active,choices,children}:{active:WorkspaceOption;choice
   const router = useRouter();
 
   useEffect(()=>{
-    if (essential) return;
+    if (essential || automotive) return;
     const abort = new AbortController();
     request<PreferenceRecord>(active.id,undefined,{signal:abort.signal}).then(value=>{
       if (!abort.signal.aborted) {setRecord(value);setReady(true);}
     }).catch(()=>undefined);
     return ()=>abort.abort();
-  },[active.id,essential]);
+  },[active.id,essential,automotive]);
 
   useEffect(()=>{
     if (dialogOrigin && pathname!==dialogOrigin.path) dialog.current?.close();
@@ -197,6 +198,11 @@ function WorkspaceState({active,choices,children}:{active:WorkspaceOption;choice
 
   const preferences = record.preferences;
   const icons = {command:Search,create:Plus,notifications:Bell,preferences:PanelLeft};
+  const toolbarItems = automotive
+    ? (["command"] as const)
+    : essential
+      ? ([] as const)
+      : (["command","create","notifications","preferences"] as const).filter(item=>item!=="create" || active.role!=="viewer");
   const toolbar = <div className="workspace-tools">
     {choices.length>1 && <label className="workspace-picker"><span className="sr-only">Workspace ativo</span>
       <select value={active.id} disabled={busy} onChange={async event=>{
@@ -206,7 +212,7 @@ function WorkspaceState({active,choices,children}:{active:WorkspaceOption;choice
         catch (error) {setIssue((error as Error).message);setBusy(false);}
       }}>{choices.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
     </label>}
-    {!essential&&(["command","create","notifications","preferences"] as const).filter(item=>item!=="create" || active.role!=="viewer").map(item=>{
+    {toolbarItems.map(item=>{
       const Icon=icons[item];
       const label=item==="command"?"Buscar no espaço":names[item];
       return <Button key={item} variant="secondary" aria-label={label} aria-haspopup="dialog" aria-keyshortcuts={item==="command"?"Control+K Meta+K":undefined}
@@ -228,7 +234,7 @@ function WorkspaceState({active,choices,children}:{active:WorkspaceOption;choice
         <div className="workspace-dialog-heading"><h2 id="workspace-dialog-title">{names[mode]}</h2>
           <Button variant="secondary" aria-label="Fechar painel" className="workspace-tool" onClick={()=>dialog.current?.close()}><X size={17} aria-hidden="true"/></Button></div>
         {mode==="command" && <CommandPalette org={active} preferences={preferences} close={()=>dialog.current?.close()}
-          recordRecent={module=>{if (preferences.recent[0]!==module) void save({recent:[module,...preferences.recent.filter(item=>item!==module)].slice(0,5)});}}/>}
+          recordRecent={module=>{if (!automotive && preferences.recent[0]!==module) void save({recent:[module,...preferences.recent.filter(item=>item!==module)].slice(0,5)});}}/>}
         {mode==="create" && <BudgetStart organization={active.id}/>}
         {mode==="notifications" && <WorkspaceNotifications org={active.id} muted={preferences.muteCommercial} close={()=>dialog.current?.close()}/>}
         {mode==="preferences" && <div className="sa-form workspace-preferences">
@@ -236,7 +242,7 @@ function WorkspaceState({active,choices,children}:{active:WorkspaceOption;choice
           <fieldset disabled={!ready||busy}><legend>Navegação</legend>
             <label className="checkbox"><input type="checkbox" checked={preferences.collapsed} onChange={event=>void save({collapsed:event.target.checked})}/> Recolher a navegação no computador</label>
             <label>Filtro inicial da busca<select value={preferences.searchKind} onChange={event=>void save({searchKind:event.target.value as SearchKind})}>
-              {searchKinds.map(kind=><option key={kind} value={kind}>{searchLabels[kind]}</option>)}
+              {legacySearchKinds.map(kind=><option key={kind} value={kind}>{searchLabels[kind]}</option>)}
             </select></label>
             <div className="workspace-preference-list">{commandModules.filter(module=>module!=="today").map(module=><div key={module}>
               <label className="checkbox"><input type="checkbox" checked={!preferences.hidden.includes(module)} onChange={event=>void save({hidden:flip(preferences.hidden,module,!event.target.checked)})}/> {moduleTitle(module)}</label>
@@ -260,8 +266,10 @@ function flip(items:CommandModule[], item:CommandModule, add:boolean) {
 }
 
 function CommandPalette({org,preferences,close,recordRecent}:{org:WorkspaceChoice;preferences:WorkspacePreferences;close:()=>void;recordRecent:(module:CommandModule)=>void}) {
+  const isAutomotive = org.segment === "estetica_automotiva";
+  const availableKinds = isAutomotive ? automotiveSearchKinds : legacySearchKinds;
   const [input,setInput] = useState("");
-  const [kind,setKind] = useState<SearchKind>(preferences.searchKind);
+  const [kind,setKind] = useState<SearchKind>(isAutomotive ? "all" : preferences.searchKind);
   const [page,setPage] = useState(0);
   const [result,setResult] = useState<{key:string;data?:Page<SearchItem>;error?:string}|null>(null);
   const query = input.trim();
@@ -290,23 +298,41 @@ function CommandPalette({org,preferences,close,recordRecent}:{org:WorkspaceChoic
   }
 
   const normalize = (value:string)=>value.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
-  const found = commands.filter(command=>kind==="all" && (command.permission==="read"||org.role!=="viewer") && normalize(command.description).includes(normalize(query)));
-  const searchLabel = query.length<2 ? "Busque pelo nome de um orçamento, lead, contato ou documento." : "";
+  const kindLabel = (value:SearchKind)=>isAutomotive && value==="customer"?"Clientes":searchLabels[value];
+  const foundLegacy = isAutomotive
+    ? []
+    : commands.filter(command=>kind==="all" && (command.permission==="read"||org.role!=="viewer") && normalize(command.description).includes(normalize(query)));
+  const foundAutomotive = isAutomotive
+    ? automotiveCommands.filter(command=>
+        kind==="all" &&
+        (command.permission==="read"
+          || (command.permission==="settings" && canOpenWorkspaceSettings(org))
+          || (command.permission==="write" && org.role!=="viewer")) &&
+        normalize(command.description).includes(normalize(query)))
+    : [];
+  const searchLabel = query.length<2
+    ? (isAutomotive
+        ? "Busque por cliente, placa (com ou sem hífen), veículo ou orçamento."
+        : "Busque pelo nome de um orçamento, lead, contato ou documento.")
+    : "";
   return <div className="workspace-command" onKeyDown={navigate}>
     <label className="sr-only" htmlFor="workspace-query">Buscar comandos e registros</label>
-    <input id="workspace-query" type="search" className="sa-input" value={input} maxLength={80} placeholder="Buscar no espaço…"
+    <input id="workspace-query" type="search" className="sa-input" value={input} maxLength={80}
+      placeholder={isAutomotive ? "Buscar cliente, placa, veículo ou orçamento…" : "Buscar no espaço…"}
       onChange={event=>{setInput(event.target.value);setPage(0);}} onKeyDown={event=>{
         if (event.key!=="Enter" || event.nativeEvent.isComposing) return;
         event.preventDefault();
         event.currentTarget.closest(".workspace-command")?.querySelector<HTMLElement>("[data-command-option], .workspace-command-create button:not([disabled])")?.click();
       }}/>
     <label className="workspace-picker">Tipo de resultado<select value={kind} onChange={event=>{setKind(event.target.value as SearchKind);setPage(0);}}>
-      {searchKinds.map(value=><option key={value} value={value}>{searchLabels[value]}</option>)}
+      {availableKinds.map(value=><option key={value} value={value}>{kindLabel(value)}</option>)}
     </select></label>
     {searchLabel&&<p>{searchLabel}</p>}
-    {!query && ([['Favoritos',preferences.favorites],['Recentes',preferences.recent]] as const).map(([label,items])=>items.length>0&&<section key={label} aria-label={label}><h3>{label}</h3>
+    {!isAutomotive && !query && ([['Favoritos',preferences.favorites],['Recentes',preferences.recent]] as const).map(([label,items])=>items.length>0&&<section key={label} aria-label={label}><h3>{label}</h3>
       {items.map(module=><Link data-command-option key={module} href={workspacePath(moduleUrl(module),org.id)} prefetch={false} onClick={()=>{recordRecent(module);close();}}>{moduleTitle(module)}</Link>)}</section>)}
-    {found.length>0 && <section aria-label="Comandos"><h3>Comandos</h3>{found.map(command=>command.id==="create-budget"?
+    {foundAutomotive.length>0 && <section aria-label="Comandos"><h3>Comandos</h3>{foundAutomotive.map(command=>
+      <Link data-command-option key={command.id} href={workspacePath(command.href,org.id)} prefetch={false} onClick={close}>{command.description}</Link>)}</section>}
+    {foundLegacy.length>0 && <section aria-label="Comandos"><h3>Comandos</h3>{foundLegacy.map(command=>command.id==="create-budget"?
       <div className="workspace-command-create" key={command.id}><BudgetStart organization={org.id}/></div>:
       <Link data-command-option key={command.id} href={workspacePath(command.href,org.id)} prefetch={false} onClick={()=>{recordRecent(command.id);close();}}>{command.description}</Link>)}</section>}
     {query.length>=2 && <section aria-label="Resultados do workspace" aria-busy={!current}>
@@ -314,7 +340,7 @@ function CommandPalette({org,preferences,close,recordRecent}:{org:WorkspaceChoic
       <p role="status">{current?.error ?? (!current ? "Buscando…" : current.data?.items.length===0 ? "Nenhum registro encontrado." : "")}</p>
       {current?.data?.items.map(item=><Link data-command-option key={`${item.kind}:${item.resource_id}`} prefetch={false}
         href={searchRecordUrl(org.id,item)}
-        onClick={()=>{recordRecent(item.model_id?"crm":"sales");close();}}>{item.title}<small>{searchLabels[item.kind]}</small></Link>)}
+        onClick={()=>{if (!isAutomotive) recordRecent(item.model_id?"crm":"sales");close();}}>{item.title}<small>{kindLabel(item.kind)}</small></Link>)}
       {(page>0||current?.data?.hasMore)&&<div className="sa-actions">
         {page>0&&<Button variant="secondary" onClick={()=>setPage(page-1)}>Página anterior</Button>}
         {current?.data?.hasMore&&<Button variant="secondary" onClick={()=>setPage(page+1)}>Próxima página</Button>}

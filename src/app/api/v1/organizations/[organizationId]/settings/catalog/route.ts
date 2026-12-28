@@ -16,6 +16,6 @@ export async function POST(request:Request,{params}:Context) {
   const {organizationId} = await params;
   return respond(async()=>{
     checkOrigin(request);
-    return writeCatalogSettings(organizationId,await readJson(request,2048));
+    return writeCatalogSettings(organizationId,await readJson(request,4096));
   });
 }

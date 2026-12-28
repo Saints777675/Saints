@@ -16,7 +16,9 @@ import { HomePhoneShowcase } from "@/components/marketing/HomePhoneShowcase";
 import { StudioBentoShowcase } from "@/components/marketing/StudioBentoShowcase";
 import { brand } from "@/config/brand";
 import { automotiveSegment } from "@/config/segments";
-import { canIndex, siteOrigin } from "@/config/site";
+import { canIndex, isDemoMode, siteOrigin } from "@/config/site";
+
+export const dynamic = "force-dynamic";
 
 const title = `${brand.name} para ${automotiveSegment.name}`;
 const description =
@@ -75,7 +77,8 @@ export function generateMetadata(): Metadata {
 }
 
 export default function AutomotivePage() {
-  return <MarketingFrame automotive>
+  const demoMode = isDemoMode();
+  return <MarketingFrame automotive demoMode={demoMode}>
     <section className="landing-hero segment-hero" aria-labelledby="automotive-title">
       <div className="hero-grid" aria-hidden="true"/>
       <div className="hero-copy">
@@ -83,9 +86,20 @@ export default function AutomotivePage() {
         <h1 id="automotive-title">{title}</h1>
         <p>{description}</p>
         <div className="hero-actions">
-          <Link prefetch={false} className="button primary button-sheen" href="/app">
-            Entrar <ArrowRight size={16} aria-hidden="true"/>
-          </Link>
+          {demoMode ? (
+            <Link prefetch={false} className="button primary button-sheen" href="/app">
+              Entrar <ArrowRight size={16} aria-hidden="true"/>
+            </Link>
+          ) : (
+            <>
+              <Link prefetch={false} className="button primary button-sheen" href="/register">
+                Criar conta <ArrowRight size={16} aria-hidden="true"/>
+              </Link>
+              <Link prefetch={false} className="button secondary" href="/login">
+                Entrar
+              </Link>
+            </>
+          )}
           <a className="button secondary" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
             Falar sobre meu estúdio <ArrowUpRight size={16} aria-hidden="true"/>
           </a>
@@ -93,7 +107,7 @@ export default function AutomotivePage() {
       </div>
     </section>
 
-    <HomePhoneShowcase variant="card"/>
+    <HomePhoneShowcase variant="card" demoMode={demoMode}/>
 
     <section className="wrap marketing-block" aria-labelledby="automotive-what-is">
       <div className="section-lead" data-scroll-reveal="">
@@ -143,14 +157,23 @@ export default function AutomotivePage() {
       <p>O <strong>Dono</strong> organiza serviços, preços base, boxes disponíveis, convites e desativação de membros. A <strong>Recepção</strong> usa o mesmo painel para operar Hoje, Agenda, Orçamentos, Clientes e veículos e a Saints IA — sem acesso às configurações restritas do estúdio.</p>
     </section>
 
-    <HomeOrbitalScenes/>
+    <HomeOrbitalScenes demoMode={demoMode}/>
 
     <section className="final-cta" aria-labelledby="studio-start">
       <div>
         <h2 id="studio-start">Comece a organizar seu estúdio</h2>
-        <p>O painel da Saints Estética Automotiva está com acesso totalmente livre. Clique em Entrar e use Hoje, Agenda, Orçamentos, Clientes e Saints IA diretamente.</p>
+        <p>{demoMode
+          ? "O painel da Saints Estética Automotiva está com acesso totalmente livre. Clique em Entrar e use Hoje, Agenda, Orçamentos, Clientes e Saints IA diretamente."
+          : "Crie sua conta para cadastrar seu estúdio ou entre com seu acesso para abrir o painel da Saints Estética Automotiva."}</p>
         <div className="hero-actions">
-          <Link prefetch={false} className="button primary button-sheen" href="/app">Entrar <ArrowRight size={16} aria-hidden="true"/></Link>
+          {demoMode ? (
+            <Link prefetch={false} className="button primary button-sheen" href="/app">Entrar <ArrowRight size={16} aria-hidden="true"/></Link>
+          ) : (
+            <>
+              <Link prefetch={false} className="button primary button-sheen" href="/register">Criar conta <ArrowRight size={16} aria-hidden="true"/></Link>
+              <Link prefetch={false} className="button secondary" href="/login">Entrar</Link>
+            </>
+          )}
           <a className="button secondary" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
             Falar sobre meu estúdio <ArrowUpRight size={16} aria-hidden="true"/>
           </a>

@@ -28,6 +28,6 @@ export function WorkspaceActions({ choices }: { choices: Choice[] }) {
       <FollowUpControls key={selected.request} {...selected}/>
       <Link href={`/app/crm/${selected.model}?organization=${selected.org}&opportunity=${selected.id}#oportunidade-${selected.id}`} prefetch={false}>Abrir orçamento completo</Link>
     </section>}
-    <div className="sa-actions"><Link href="/app/crm">Orçamentos</Link><Link href="/app/settings">Configurações</Link></div>
+    <div className="sa-actions"><Link className="button secondary" href="/app/crm">Orçamentos</Link><Link className="button secondary" href="/app/settings">Configurações</Link></div>
   </>;
 }

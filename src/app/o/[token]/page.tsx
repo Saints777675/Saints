@@ -28,6 +28,12 @@ export default async function PublicQuotePage({params}:{params:Promise<{token:st
       <dl className="quote-facts"><div><dt>Total</dt><dd className="quote-total">{formatDealAmount(quote.total_cents)}</dd></div>
         <div><dt>Válido até</dt><dd><time dateTime={quote.expires_on}>{displayDate(quote.expires_on)}</time></dd></div></dl>
     </section>
-    <QuoteDecisionPanel token={token} initial={quote.status}/>
+    <QuoteDecisionPanel
+      token={token}
+      studio={quote.studio}
+      initial={quote.status}
+      initialPixKey={quote.pix_key}
+      initialReservation={quote.reservation}
+    />
   </main>;
 }

@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/controls";
 import { workspacePath } from "@/features/workspace/command-catalog";
 import {
   buildManualReturnWhatsAppUrl,
+  buildSmartReturnWhatsAppDraft,
   classifyReturnDue,
-  defaultReturnWhatsAppMessage,
   formatTimePtBr,
   formatYmdPtBr,
   maintenanceReturnStatusLabels,
@@ -93,6 +93,19 @@ export function StudioReturnsPanel({
     }
   }
 
+  function createSmartDraft(item: StudioMaintenanceReturn) {
+    return buildSmartReturnWhatsAppDraft({
+      clientName: item.contact_name,
+      vehicleBrand: item.vehicle_brand,
+      vehicleModel: item.vehicle_model,
+      plate: item.vehicle_plate,
+      lastServiceName: item.service_name,
+      lastServiceAt: item.last_service_at ?? null,
+      dueOn: item.due_on,
+      timeZone,
+    });
+  }
+
   function openWhatsAppComposer(item: StudioMaintenanceReturn) {
     setErrorMessage("");
     setStatusMessage("");
@@ -101,16 +114,7 @@ export function StudioReturnsPanel({
       setWhatsAppId(null);
       return;
     }
-    const vehicleLabel = `${item.vehicle_brand} ${item.vehicle_model}`.trim();
-    setDraftMessage(
-      defaultReturnWhatsAppMessage({
-        clientName: item.contact_name,
-        vehicleLabel,
-        plate: item.vehicle_plate,
-        serviceName: item.service_name,
-        dueOn: item.due_on,
-      }),
-    );
+    setDraftMessage(createSmartDraft(item));
     setWhatsAppId(item.id);
   }
 
@@ -386,8 +390,8 @@ export function StudioReturnsPanel({
                       />
                     </label>
                     <p className="returns-composer-note">
-                      Envio manual: revise o texto e abra o WhatsApp para enviar. Nenhuma mensagem
-                      é disparada automaticamente.
+                      Envio manual: nenhuma mensagem é disparada automaticamente. Revise o texto e
+                      abra o WhatsApp para enviar.
                     </p>
                     <div className="sa-actions">
                       {waUrl ? (
@@ -415,6 +419,12 @@ export function StudioReturnsPanel({
                           </Button>
                         </>
                       )}
+                      <Button
+                        variant="secondary"
+                        onClick={() => setDraftMessage(createSmartDraft(item))}
+                      >
+                        Restaurar rascunho
+                      </Button>
                       <Button
                         variant="secondary"
                         onClick={() => setWhatsAppId(null)}

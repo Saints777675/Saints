@@ -71,3 +71,5 @@ Na validação local de 30/11/2026, passaram 44 testes de navegador em Chrome, E
 No percurso manual com dados fictícios, foi possível cadastrar um orçamento, reagendar um retorno, localizar o pedido pela agenda, salvar e reencontrar a proposta. Foram revisados a navegação móvel, o foco e os estados de envio e erro. Uma pergunta fictícia enviada pelo site local recebeu resposta real do provedor. A aplicação não exibiu dados da agenda nesse envio.
 
 O ambiente local conectado usa conversas temporárias. A persistência foi testada com banco e autenticação de teste. A migration aguarda homologação remota, incluindo a execução das políticas em um Supabase autorizado. As verificações em telas pequenas foram feitas por emulação.
+
+Para o checklist completo de ativação controlada em homologação (`staging`), trava de `SITE_ENVIRONMENT` em `gemini-gateway.ts`, cota de mídia, erro limpo `503` e auditoria `organization_ai_tool_audits`, consulte [Ativação controlada da Saints IA em staging](ai/AI_STAGING_ACTIVATION.md).

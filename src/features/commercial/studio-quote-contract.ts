@@ -22,9 +22,24 @@ export type StudioQuoteInput = z.input<typeof saveStudioQuote>;
 export type QuoteLine = z.output<typeof lineInput> & {name:string};
 const visibleLine = lineInput.omit({service:true}).extend({name:z.string().min(1).max(90)});
 const vehicle = z.strictObject({brand:z.string(),model:z.string(),plate:z.string()});
+export const quoteLinkedReservation = z.strictObject({
+  box_name:z.string().min(1).max(90),
+  starts_at:z.string().min(1),
+  ends_at:z.string().min(1),
+  status:z.enum(["pending_confirmation","confirmed","completed"]),
+  time_zone:z.string().min(1).max(64),
+});
+export type QuoteLinkedReservation = z.output<typeof quoteLinkedReservation>;
+export const approvedQuoteReceipt = z.strictObject({
+  pix_key:z.string().min(1).max(77).optional(),
+  reservation:quoteLinkedReservation.optional(),
+});
+export type ApprovedQuoteReceipt = z.output<typeof approvedQuoteReceipt>;
 export const publicStudioQuote = z.strictObject({
   studio:z.string(),vehicle,lines:z.array(visibleLine).min(1).max(20),total_cents:amount,expires_on:z.iso.date(),
   status:studioQuoteStatus.exclude(["draft"]),
+  pix_key:z.string().min(1).max(77).optional(),
+  reservation:quoteLinkedReservation.optional(),
 });
 export type PublicStudioQuote = z.output<typeof publicStudioQuote>;
 export type StudioQuoteRow = {

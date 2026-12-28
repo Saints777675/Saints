@@ -24,6 +24,7 @@ import {
   type StudioTodaySnapshot,
   type StudioTodaySummary,
 } from "./studio-today-contract";
+import { StudioAttendanceChecklist } from "./StudioAttendanceChecklist";
 import { StudioDeliveryBar } from "./StudioDeliveryBar";
 import { StudioReturnsPanel } from "./StudioReturnsPanel";
 import "@/styles/studio-today.css";
@@ -214,6 +215,10 @@ export function StudioTodayWorkspace({ initialSnapshot }: StudioTodayWorkspacePr
         summary: recomputeSummary(previous.boxes, nextReturns, previous.summary.pendingConfirmation),
       };
     });
+  }
+
+  function handleAttendanceUpdate(updated: StudioServiceAttendance) {
+    updateEntryAttendance(updated.reservation_id, updated);
   }
 
   async function handleStartAttendance(entry: StudioTodayEntry) {
@@ -544,6 +549,19 @@ export function StudioTodayWorkspace({ initialSnapshot }: StudioTodayWorkspacePr
                                   {att.next_maintenance_on
                                     ? `Próxima manutenção: ${formatYmdPtBr(att.next_maintenance_on)}`
                                     : `Sem próxima manutenção: ${att.skip_maintenance_reason}`}
+                                </p>
+                              )}
+
+                              {att ? (
+                                <StudioAttendanceChecklist
+                                  organizationId={snapshot.organizationId}
+                                  attendance={att}
+                                  canWrite={snapshot.canWrite}
+                                  onAttendanceChange={handleAttendanceUpdate}
+                                />
+                              ) : (
+                                <p className="today-checklist-hint">
+                                  Registre a chegada para liberar o checklist fotográfico.
                                 </p>
                               )}
 

@@ -3,7 +3,7 @@ import { parseGoogleReviewUrl } from "../reviews/url.mjs";
 
 const singleLine = (value: string) => Array.from(value).every(character => character >= " " && character.charCodeAt(0) !== 127);
 
-const pixKey = z.string().trim().max(77).transform((value, context) => {
+export const pixKey = z.string().trim().max(77).transform((value, context) => {
   if (!value) return "";
   const canonical = value.toLowerCase();
   if (z.email().safeParse(canonical).success || z.guid().safeParse(canonical).success) return canonical;

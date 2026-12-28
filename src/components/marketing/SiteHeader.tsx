@@ -6,7 +6,7 @@ import { ChevronDown, Menu } from "lucide-react";
 import { automotiveSegment } from "@/config/segments";
 import { Signature } from "@/components/layout/Signature";
 
-export function SiteHeader({ chromeMark = false, home = false, automotive = false }: { chromeMark?: boolean; home?: boolean; automotive?: boolean }) {
+export function SiteHeader({ chromeMark = false, home = false, automotive = false, demoMode = false }: { chromeMark?: boolean; home?: boolean; automotive?: boolean; demoMode?: boolean }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const pathname = usePathname();
   const sectionLinks = automotive ? <>
@@ -43,7 +43,14 @@ export function SiteHeader({ chromeMark = false, home = false, automotive = fals
       <Link prefetch={false} href="/" className="site-brand" aria-label="Saints, início"><Signature chromeMark={chromeMark}/></Link>
       <nav aria-label="Navegação principal">{solutions(false)}</nav>
       <div className="header-actions">
-        <Link prefetch={false} className="button primary button-sheen" href="/app">Entrar</Link>
+        {demoMode ? (
+          <Link prefetch={false} className="button primary button-sheen" href="/app">Entrar</Link>
+        ) : (
+          <>
+            <Link prefetch={false} className="login" href="/login">Entrar</Link>
+            <Link prefetch={false} className="button primary button-sheen" href="/register">Criar conta</Link>
+          </>
+        )}
       </div>
       <details className="mobile-menu" ref={menu} onKeyDown={event => {
         if (event.key === "Escape" && menu.current) {
@@ -57,7 +64,14 @@ export function SiteHeader({ chromeMark = false, home = false, automotive = fals
           if (link && menu.current) menu.current.open = false;
         }}>
           {solutions(true)}
-          <Link prefetch={false} href="/app">Entrar</Link>
+          {demoMode ? (
+            <Link prefetch={false} href="/app">Entrar</Link>
+          ) : (
+            <>
+              <Link prefetch={false} href="/login">Entrar</Link>
+              <Link prefetch={false} href="/register">Criar conta</Link>
+            </>
+          )}
         </nav>
       </details>
     </div></header>;
@@ -73,7 +87,14 @@ export function SiteHeader({ chromeMark = false, home = false, automotive = fals
       {sectionLinks}
     </nav>
     <div className="header-actions">
-      <Link prefetch={false} className="button primary button-sheen home-pill-cta" href="/app">Entrar</Link>
+      {demoMode ? (
+        <Link prefetch={false} className="button primary button-sheen home-pill-cta" href="/app">Entrar</Link>
+      ) : (
+        <>
+          <Link prefetch={false} className="login" href="/login">Entrar</Link>
+          <Link prefetch={false} className="button primary button-sheen home-pill-cta" href="/register">Criar conta</Link>
+        </>
+      )}
     </div>
     <details className="mobile-menu" ref={menu} onKeyDown={event => {
       if (event.key === "Escape" && menu.current) {
@@ -88,7 +109,14 @@ export function SiteHeader({ chromeMark = false, home = false, automotive = fals
       }}>
         {solutions(true)}
         {sectionLinks}
-        <Link prefetch={false} href="/app">Entrar</Link>
+        {demoMode ? (
+          <Link prefetch={false} href="/app">Entrar</Link>
+        ) : (
+          <>
+            <Link prefetch={false} href="/login">Entrar</Link>
+            <Link prefetch={false} href="/register">Criar conta</Link>
+          </>
+        )}
       </nav>
     </details>
   </div></header>;

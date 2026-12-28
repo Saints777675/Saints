@@ -9,6 +9,7 @@ import {
   resolveStudioGoogleMapsReviewUrl,
 } from "@/features/reviews/google-maps-link";
 import { parseGoogleReviewUrl } from "@/features/reviews/url.mjs";
+import { pixKey } from "@/features/workspace/business-profile";
 
 export type StudioEstablishmentProfile = {
   organizationId: string;
@@ -18,6 +19,7 @@ export type StudioEstablishmentProfile = {
   fullLocation: string;
   whatsapp: string;
   directReviewUrl: string;
+  pixKey: string;
   mapsUrl: string | null;
   recommendedUrl: string | null;
   canEdit: boolean;
@@ -29,6 +31,11 @@ const studioProfileInput = z.object({
   location: z.string().trim().max(120).optional().default(""),
   whatsapp: z.string().trim().max(40).optional().default(""),
   directReviewUrl: z.string().trim().max(300).optional().default(""),
+  pixKey: pixKey.optional(),
+});
+
+const studioPixKeyInput = z.strictObject({
+  pixKey,
 });
 
 export async function readStudioEstablishmentProfile(org: string): Promise<StudioEstablishmentProfile> {
@@ -36,6 +43,7 @@ export async function readStudioEstablishmentProfile(org: string): Promise<Studi
     organizationAccess(org, "read", true),
     listOrganizations(true).catch(() => []),
   ]);
+  if (access.segment !== "estetica_automotiva") throw new ApiError("forbidden");
   const membership = memberships.find(item => item.id === access.organizationId);
   const { profile } = await readBusinessProfile(access.client, access.organizationId);
   const studioName = profile?.business_name?.trim() || membership?.name || "Seu estúdio";
@@ -43,6 +51,7 @@ export async function readStudioEstablishmentProfile(org: string): Promise<Studi
   const { address, location } = parseStudioLocationLine(fullLocation);
   const whatsapp = profile?.whatsapp_number?.trim() || "";
   const directReviewUrl = profile?.google_review_url?.trim() || "";
+  const savedPixKey = profile?.pix_key?.trim() || "";
   const resolved = resolveStudioGoogleMapsReviewUrl({
     studioName,
     address,
@@ -58,6 +67,7 @@ export async function readStudioEstablishmentProfile(org: string): Promise<Studi
     fullLocation,
     whatsapp,
     directReviewUrl: resolved.directReviewUrl ?? "",
+    pixKey: savedPixKey,
     mapsUrl: resolved.mapsUrl,
     recommendedUrl: resolved.recommendedUrl,
     canEdit: membership?.role === "owner",
@@ -69,6 +79,7 @@ export async function saveStudioEstablishmentProfile(
   raw: unknown,
 ): Promise<StudioEstablishmentProfile> {
   const access = await organizationAccess(org, "settings", true);
+  if (access.segment !== "estetica_automotiva") throw new ApiError("forbidden");
   const input = parse(studioProfileInput, raw);
   const directReviewUrl = input.directReviewUrl
     ? parseGoogleReviewUrl(input.directReviewUrl)
@@ -86,6 +97,7 @@ export async function saveStudioEstablishmentProfile(
     location: fullLocation,
     whatsapp_number: input.whatsapp,
     ...(directReviewUrl !== null ? { google_review_url: directReviewUrl } : {}),
+    ...(input.pixKey !== undefined ? { pix_key: input.pixKey } : {}),
   };
 
   const { data: updated, error: updateError } = await access.client
@@ -97,6 +109,7 @@ export async function saveStudioEstablishmentProfile(
 
   if (updateError) {
     if (updateError.code === "42501") throw new ApiError("forbidden");
+    if (updateError.code === "23514") throw new ApiError("invalid");
     throw new ApiError("unavailable");
   }
 
@@ -112,9 +125,55 @@ export async function saveStudioEstablishmentProfile(
       });
     if (insertError) {
       if (insertError.code === "42501") throw new ApiError("forbidden");
+      if (insertError.code === "23514") throw new ApiError("invalid");
       throw new ApiError("unavailable");
     }
   }
 
   return readStudioEstablishmentProfile(access.organizationId);
+}
+
+export async function saveStudioPixKey(org: string, raw: unknown): Promise<{ pixKey: string }> {
+  const access = await organizationAccess(org, "settings", true);
+  if (access.segment !== "estetica_automotiva") throw new ApiError("forbidden");
+  const input = parse(studioPixKeyInput, raw);
+
+  const { data: updated, error: updateError } = await access.client
+    .from("organization_business_profiles")
+    .update({ pix_key: input.pixKey })
+    .eq("organization_id", access.organizationId)
+    .select("organization_id")
+    .maybeSingle();
+
+  if (updateError) {
+    if (updateError.code === "42501") throw new ApiError("forbidden");
+    if (updateError.code === "23514") throw new ApiError("invalid");
+    throw new ApiError("unavailable");
+  }
+
+  if (!updated) {
+    const memberships = await listOrganizations(true).catch(() => []);
+    const membership = memberships.find(item => item.id === access.organizationId);
+    const rawName = (membership?.name ?? "").trim();
+    const fallbackName = rawName.length >= 2 ? rawName.slice(0, 100) : "Seu estúdio";
+
+    const { error: insertError } = await access.client
+      .from("organization_business_profiles")
+      .insert({
+        organization_id: access.organizationId,
+        business_name: fallbackName,
+        hours: "",
+        services: "",
+        payment: "",
+        pix_key: input.pixKey,
+      });
+    if (insertError) {
+      if (insertError.code === "42501") throw new ApiError("forbidden");
+      if (insertError.code === "23514") throw new ApiError("invalid");
+      if (insertError.code === "23505") throw new ApiError("conflict");
+      throw new ApiError("unavailable");
+    }
+  }
+
+  return { pixKey: input.pixKey };
 }

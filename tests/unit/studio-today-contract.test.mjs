@@ -1,26 +1,37 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  ATTENDANCE_PHOTO_ALLOWED_MIME_TYPES,
+  ATTENDANCE_PHOTO_MAX_BYTES,
+  ATTENDANCE_PHOTO_MAX_PER_PHASE,
   advanceAttendanceBaseSchema,
   advanceAttendanceSchema,
   attendanceNextActionLabels,
   attendanceNextStage,
+  attendancePhotoPhaseLabels,
+  attendancePhotoPhaseSchema,
+  attendancePhotoPhases,
   attendanceStageLabels,
   attendanceStageShortLabels,
   attendanceStages,
   buildManualReturnWhatsAppUrl,
+  buildSmartReturnWhatsAppDraft,
   classifyReturnDue,
   defaultReturnWhatsAppMessage,
+  detectAttendancePhotoMimeType,
   formatShortDayPtBr,
   formatTimePtBr,
   formatYmdPtBr,
   maintenanceReturnStatusLabels,
   returnsQuerySchema,
+  sanitizeAttendancePhotoFileName,
   startAttendanceSchema,
   suggestNextMaintenanceDate,
   suggestNextMaintenanceDays,
+  suggestReturnMaintenanceTip,
   todayQuerySchema,
   todayUrl,
+  updateAttendanceChecklistSchema,
   updateReturnSchema,
 } from "../../src/features/operations/studio-today-contract.ts";
 
@@ -267,5 +278,147 @@ test("esquemas Zod da operação do dia e lista de retorno manual validam regras
   assert.equal(
     invalidGenRes.error.issues[0].message,
     "Marque que o retorno gerou reserva ao vincular um agendamento.",
+  );
+});
+
+test("checklist fotográfico: schemas, magic bytes, sanitização de nomes e constantes", () => {
+  assert.deepEqual(ATTENDANCE_PHOTO_ALLOWED_MIME_TYPES, ["image/jpeg", "image/png", "image/webp"]);
+  assert.equal(ATTENDANCE_PHOTO_MAX_BYTES, 5_242_880);
+  assert.equal(ATTENDANCE_PHOTO_MAX_PER_PHASE, 6);
+  assert.deepEqual(attendancePhotoPhases, ["entrada", "entrega"]);
+  assert.equal(attendancePhotoPhaseLabels.entrada, "Entrada");
+  assert.equal(attendancePhotoPhaseLabels.entrega, "Entrega");
+
+  assert.equal(attendancePhotoPhaseSchema.parse("entrada"), "entrada");
+  assert.equal(attendancePhotoPhaseSchema.parse("entrega"), "entrega");
+  assert.equal(attendancePhotoPhaseSchema.safeParse("saida").success, false);
+
+  const notesOnly = updateAttendanceChecklistSchema.parse({
+    expected_revision: 2,
+    pre_existing_damage_notes: "  Risco leve no para-lama dianteiro esquerdo.  ",
+  });
+  assert.equal(notesOnly.pre_existing_damage_notes, "Risco leve no para-lama dianteiro esquerdo.");
+  assert.equal(notesOnly.promo_consent, undefined);
+
+  const consentOnly = updateAttendanceChecklistSchema.parse({
+    expected_revision: 3,
+    promo_consent: true,
+  });
+  assert.equal(consentOnly.promo_consent, true);
+
+  // Rejeita payload sem alteração, notas > 1200 chars, revisão inválida ou chave extra
+  const emptyPatch = updateAttendanceChecklistSchema.safeParse({ expected_revision: 1 });
+  assert.equal(emptyPatch.success, false);
+  assert.equal(emptyPatch.error.issues[0].message, "Informe ao menos uma alteração no checklist.");
+  assert.equal(
+    updateAttendanceChecklistSchema.safeParse({
+      expected_revision: 1,
+      pre_existing_damage_notes: "a".repeat(1201),
+    }).success,
+    false,
+  );
+  assert.equal(
+    updateAttendanceChecklistSchema.safeParse({
+      expected_revision: 0,
+      promo_consent: false,
+    }).success,
+    false,
+  );
+  assert.equal(
+    updateAttendanceChecklistSchema.safeParse({
+      expected_revision: 1,
+      promo_consent: true,
+      extra: "nao-permitido",
+    }).success,
+    false,
+  );
+
+  // Detecção de magic bytes JPEG / PNG / WebP + rejeição de spoofing
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+  const webp = new Uint8Array([
+    0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+  ]);
+  const spoofedTextAsJpg = new TextEncoder().encode("<html><script>alert(1)</script></html>");
+  const spoofedRiffNonWebp = new Uint8Array([
+    0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x41, 0x56, 0x49, 0x20,
+  ]);
+
+  assert.equal(detectAttendancePhotoMimeType(jpeg), "image/jpeg");
+  assert.equal(detectAttendancePhotoMimeType(png), "image/png");
+  assert.equal(detectAttendancePhotoMimeType(webp), "image/webp");
+  assert.equal(detectAttendancePhotoMimeType(new Uint8Array([])), null);
+  assert.equal(detectAttendancePhotoMimeType(new Uint8Array([0xff, 0xd8])), null);
+  assert.equal(detectAttendancePhotoMimeType(spoofedTextAsJpg), null);
+  assert.equal(detectAttendancePhotoMimeType(spoofedRiffNonWebp), null);
+
+  // Sanitização de nome de arquivo
+  assert.equal(
+    sanitizeAttendancePhotoFileName("C:\\Users\\demo\\fotos\\para-choque\u0000  frente.JPG", "image/jpeg"),
+    "para-choque frente.jpg",
+  );
+  assert.equal(
+    sanitizeAttendancePhotoFileName("../../etc/passwd", "image/png"),
+    "passwd.png",
+  );
+  assert.equal(sanitizeAttendancePhotoFileName("   ", "image/webp"), "foto.webp");
+  assert.equal(sanitizeAttendancePhotoFileName("...", "image/jpeg"), "foto.jpg");
+  const longSanitized = sanitizeAttendancePhotoFileName(`${"x".repeat(220)}.png`, "image/png");
+  assert.equal(longSanitized.length, 180);
+  assert.equal(longSanitized.endsWith(".png"), true);
+});
+
+test("suggestReturnMaintenanceTip e buildSmartReturnWhatsAppDraft formatam rascunho completo e fallbacks limpos", () => {
+  assert.match(suggestReturnMaintenanceTip("PPF Frontal"), /bordas do PPF/i);
+  assert.match(suggestReturnMaintenanceTip("Polimento técnico"), /descontaminação leve/i);
+  assert.match(suggestReturnMaintenanceTip("Vitrificação cerâmica 9H"), /hidrorepelência/i);
+  assert.match(suggestReturnMaintenanceTip("Lavagem detalhada"), /lavagem técnica/i);
+  assert.match(suggestReturnMaintenanceTip(null), /Revisão preventiva/i);
+
+  const fullDraft = buildSmartReturnWhatsAppDraft({
+    clientName: "  Rafael Mendes ",
+    vehicleBrand: "BMW",
+    vehicleModel: "320i M Sport",
+    plate: "abc4d21",
+    lastServiceName: "Vitrificação cerâmica 9H",
+    lastServiceAt: "2026-09-20T15:30:00Z",
+    dueOn: "2026-12-19",
+    timeZone: "America/Sao_Paulo",
+  });
+  assert.equal(
+    fullDraft,
+    "Olá, Rafael Mendes! Tudo bem? Passando para lembrar da manutenção recomendada do seu BMW 320i M Sport (ABC4D21) após o serviço de Vitrificação cerâmica 9H realizado em 20/09/2026, com manutenção prevista para 19/12/2026. Sugestão (ciclo de 90 dias): Revisão da hidrorepelência e lavagem com shampoo neutro para prolongar a proteção cerâmica. Podemos agendar o melhor horário para você no estúdio?",
+  );
+
+  // Fallbacks limpos: sem placa, sem data do último serviço, data inválida não vira "Invalid Date"
+  const noDateNoPlate = buildSmartReturnWhatsAppDraft({
+    clientName: "",
+    vehicleBrand: null,
+    vehicleModel: "",
+    plate: "   ",
+    lastServiceName: "Polimento técnico",
+    lastServiceAt: "data-invalida",
+    dueOn: "invalida",
+  });
+  assert.equal(noDateNoPlate.includes("Invalid Date"), false);
+  assert.equal(noDateNoPlate.includes("()"), false);
+  assert.equal(
+    noDateNoPlate,
+    "Olá, cliente! Tudo bem? Passando para lembrar da manutenção recomendada do seu veículo referente ao serviço de Polimento técnico. Sugestão (ciclo de 120 dias): Lavagem técnica com descontaminação leve e renovação de selante para manter o brilho. Podemos agendar o melhor horário para você no estúdio?",
+  );
+
+  // Sem nome do último serviço mas com data de atendimento
+  const dateWithoutService = buildSmartReturnWhatsAppDraft({
+    clientName: "Marina",
+    vehicleBrand: "Audi",
+    vehicleModel: "Q5",
+    plate: null,
+    lastServiceName: "",
+    lastServiceAt: "2026-11-10",
+    dueOn: null,
+  });
+  assert.equal(
+    dateWithoutService,
+    "Olá, Marina! Tudo bem? Passando para lembrar da manutenção recomendada do seu Audi Q5 após o atendimento de 10/11/2026. Sugestão (ciclo de 90 dias): Revisão preventiva da pintura e acabamento interno no estúdio. Podemos agendar o melhor horário para você no estúdio?",
   );
 });

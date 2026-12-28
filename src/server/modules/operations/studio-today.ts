@@ -1,36 +1,58 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { z } from "@/lib/validation.mjs";
+import { authEnabled, isOpenStudioMode } from "@/lib/auth";
 import { ApiError, parse } from "@/server/core/api";
 import { minuteLimit } from "@/server/core/rate-limit";
 import { listOrganizations, organizationAccess } from "@/server/modules/organizations/access";
 import { readActiveCatalog } from "@/server/modules/organizations/catalog";
+import { OPEN_STUDIO_ORG_ID, getStore as getOpenStudioStore } from "@/server/open-studio/store";
 import { addCalendarDays, workspaceDate, workspaceTimeZone } from "@/features/crm/follow-ups";
 import {
+  ATTENDANCE_PHOTO_ALLOWED_MIME_TYPES,
+  ATTENDANCE_PHOTO_MAX_BYTES,
+  ATTENDANCE_PHOTO_MAX_PER_PHASE,
+  ATTENDANCE_PHOTO_SIGNED_TTL_SECONDS,
   advanceAttendanceBaseSchema,
+  attendancePhotoExtension,
+  attendancePhotoPhaseSchema,
+  detectAttendancePhotoMimeType,
   returnsQuerySchema,
+  sanitizeAttendancePhotoFileName,
   startAttendanceSchema,
   todayQuerySchema,
+  updateAttendanceChecklistSchema,
   updateReturnSchema,
   type AdvanceAttendanceResult,
+  type AttendancePhotoMimeType,
+  type AttendancePhotoPhase,
   type AttendanceStage,
+  type DeleteAttendancePhotoResult,
   type MaintenanceReturnStatus,
   type StartAttendanceResult,
+  type StudioAttendancePhoto,
   type StudioMaintenanceReturn,
   type StudioReturnsSnapshot,
   type StudioServiceAttendance,
   type StudioTodayBox,
   type StudioTodayEntry,
   type StudioTodaySnapshot,
+  type UpdateAttendanceChecklistResult,
   type UpdateReturnResult,
+  type UploadAttendancePhotoResult,
 } from "@/features/operations/studio-today-contract";
 
 const limitRead = minuteLimit(120);
 const limitWrite = minuteLimit(60);
 
+const PHOTO_BUCKET = "studio-attendance-photos";
+
 const reservationColumns =
   "id,organization_id,resource_id,kind,status,starts_at,ends_at,contact_id,asset_id,service_id,service_description,operational_notes,revision";
 const attendanceColumns =
-  "id,organization_id,reservation_id,resource_id,contact_id,asset_id,service_id,service_name,service_description,stage,arrived_at,started_at,ready_at,delivered_at,next_maintenance_on,skip_maintenance_reason,revision,created_at,updated_at";
+  "id,organization_id,reservation_id,resource_id,contact_id,asset_id,service_id,service_name,service_description,stage,arrived_at,started_at,ready_at,delivered_at,next_maintenance_on,skip_maintenance_reason,pre_existing_damage_notes,promo_consent,promo_consent_at,revision,created_at,updated_at";
+const photoColumns =
+  "id,organization_id,attendance_id,phase,storage_path,file_name,mime_type,size_bytes,created_at";
 const returnColumns =
   "id,organization_id,attendance_id,contact_id,asset_id,service_id,service_name,due_on,status,contacted_at,completed_at,generated_reservation,generated_reservation_id,notes,revision,created_at,updated_at";
 
@@ -67,9 +89,24 @@ type RawAttendanceRow = {
   delivered_at: string | null;
   next_maintenance_on: string | null;
   skip_maintenance_reason: string;
+  pre_existing_damage_notes: string;
+  promo_consent: boolean;
+  promo_consent_at: string | null;
   revision: number;
   created_at: string;
   updated_at: string;
+};
+
+type RawPhotoRow = {
+  id: string;
+  organization_id: string;
+  attendance_id: string;
+  phase: AttendancePhotoPhase;
+  storage_path: string;
+  file_name: string;
+  mime_type: AttendancePhotoMimeType;
+  size_bytes: number;
+  created_at: string;
 };
 
 type RawReturnRow = {
@@ -95,13 +132,24 @@ type RawReturnRow = {
 type RawResourceRow = { id: string; name: string; description: string; display_order: number };
 type RawServiceRow = { id: string; name: string };
 type RawContactRow = { id: string; name: string; phone: string };
-type RawAssetRow = { id: string; contact_id: string; brand: string; model: string; identifier: string };
+type RawAssetRow = {
+  id: string;
+  contact_id: string;
+  brand: string;
+  model: string;
+  identifier: string;
+  last_service_at?: string | null;
+};
+type RawAttendanceDeliveryRow = { id: string; delivered_at: string | null };
 
 type DataClient = Awaited<ReturnType<typeof organizationAccess>>["client"];
 
-function verifiedOperations<T>({ data, error }: { data: T; error: { code?: string } | null }): T {
+function verifiedOperations<T>(
+  { data, error }: { data: T; error: { code?: string } | null },
+  p0422Code: "maintenance_date_required" | "photo_limit_reached" = "maintenance_date_required",
+): T {
   if (!error) return data;
-  if (error.code === "P0422") throw new ApiError("maintenance_date_required");
+  if (error.code === "P0422") throw new ApiError(p0422Code);
   if (error.code === "P0409") throw new ApiError("invalid_stage_transition");
   if (error.code === "42501") throw new ApiError("forbidden");
   if (error.code === "P0002" || error.code === "23503") throw new ApiError("not_found");
@@ -167,14 +215,16 @@ async function fetchLookupMaps(
     serviceIds?: string[];
     contactIds?: string[];
     assetIds?: string[];
+    returnAttendanceIds?: string[];
   },
 ) {
   const resourceIds = uniqueIds(ids.resourceIds ?? []);
   const serviceIds = uniqueIds(ids.serviceIds ?? []);
   const contactIds = uniqueIds(ids.contactIds ?? []);
   const assetIds = uniqueIds(ids.assetIds ?? []);
+  const returnAttendanceIds = uniqueIds(ids.returnAttendanceIds ?? []);
 
-  const [resourcesRes, servicesRes, contactsRes, assetsRes] = await Promise.all([
+  const [resourcesRes, servicesRes, contactsRes, assetsRes, returnAttendancesRes] = await Promise.all([
     resourceIds.length
       ? client
           .from("organization_schedulable_resources")
@@ -202,11 +252,19 @@ async function fetchLookupMaps(
     assetIds.length
       ? client
           .from("customer_assets")
-          .select("id,contact_id,brand,model,identifier")
+          .select("id,contact_id,brand,model,identifier,last_service_at")
           .eq("organization_id", organizationId)
           .in("id", assetIds)
           .overrideTypes<RawAssetRow[], { merge: false }>()
       : Promise.resolve({ data: [] as RawAssetRow[], error: null }),
+    returnAttendanceIds.length
+      ? client
+          .from("organization_service_attendances")
+          .select("id,delivered_at")
+          .eq("organization_id", organizationId)
+          .in("id", returnAttendanceIds)
+          .overrideTypes<RawAttendanceDeliveryRow[], { merge: false }>()
+      : Promise.resolve({ data: [] as RawAttendanceDeliveryRow[], error: null }),
   ]);
 
   return {
@@ -214,7 +272,86 @@ async function fetchLookupMaps(
     services: new Map((verifiedOperations(servicesRes) ?? []).map(item => [item.id, item])),
     contacts: new Map((verifiedOperations(contactsRes) ?? []).map(item => [item.id, item])),
     assets: new Map((verifiedOperations(assetsRes) ?? []).map(item => [item.id, item])),
+    attendanceDeliveries: new Map(
+      (verifiedOperations(returnAttendancesRes) ?? []).map(item => [item.id, item.delivered_at]),
+    ),
   };
+}
+
+async function fetchHydratedPhotosByAttendance(
+  client: DataClient,
+  organizationId: string,
+  attendanceIds: string[],
+): Promise<Map<string, StudioAttendancePhoto[]>> {
+  const uniqueAttIds = uniqueIds(attendanceIds);
+  const grouped = new Map<string, StudioAttendancePhoto[]>();
+  if (uniqueAttIds.length === 0) return grouped;
+
+  const photosRes = await client
+    .from("organization_service_attendance_photos")
+    .select(photoColumns)
+    .eq("organization_id", organizationId)
+    .in("attendance_id", uniqueAttIds)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true })
+    .overrideTypes<RawPhotoRow[], { merge: false }>();
+
+  const rawPhotos = verifiedOperations(photosRes) ?? [];
+  if (rawPhotos.length === 0) return grouped;
+
+  const paths = rawPhotos.map(row => row.storage_path);
+  const signedRes = await client.storage
+    .from(PHOTO_BUCKET)
+    .createSignedUrls(paths, ATTENDANCE_PHOTO_SIGNED_TTL_SECONDS);
+
+  const defaultExpiresAt = new Date(
+    Date.now() + ATTENDANCE_PHOTO_SIGNED_TTL_SECONDS * 1000,
+  ).toISOString();
+
+  const signedList = signedRes.error || !Array.isArray(signedRes.data) ? [] : signedRes.data;
+  const signedByPath = new Map<string, string | null>();
+  signedList.forEach((entry, index) => {
+    const key = entry.path ?? paths[index];
+    if (key) signedByPath.set(key, entry.signedUrl ?? null);
+  });
+
+  for (const row of rawPhotos) {
+    const rawSigned = signedByPath.get(row.storage_path) ?? null;
+    let url = "";
+    let urlExpiresAt: string | null = null;
+
+    if (rawSigned) {
+      if (rawSigned.startsWith("http://open-studio.saints.local/")) {
+        const parsed = new URL(rawSigned);
+        const sig = parsed.searchParams.get("token") ?? "";
+        const exp = parsed.searchParams.get("exp") ?? "";
+        url = `/api/v1/organizations/${organizationId}/today/${row.attendance_id}/photos/${row.id}?sig=${encodeURIComponent(sig)}&exp=${encodeURIComponent(exp)}`;
+        const expMs = Number(exp);
+        urlExpiresAt = Number.isFinite(expMs) && expMs > 0 ? new Date(expMs).toISOString() : defaultExpiresAt;
+      } else {
+        url = rawSigned;
+        urlExpiresAt = defaultExpiresAt;
+      }
+    }
+
+    const photo: StudioAttendancePhoto = {
+      id: row.id,
+      attendance_id: row.attendance_id,
+      phase: row.phase,
+      file_name: row.file_name,
+      mime_type: row.mime_type,
+      size_bytes: row.size_bytes,
+      url,
+      url_expires_at: urlExpiresAt,
+      created_at: row.created_at,
+    };
+
+    const list = grouped.get(row.attendance_id) ?? [];
+    list.push(photo);
+    grouped.set(row.attendance_id, list);
+  }
+
+  return grouped;
 }
 
 function hydrateAttendanceRow(
@@ -223,6 +360,7 @@ function hydrateAttendanceRow(
     resources: Map<string, RawResourceRow>;
     contacts: Map<string, RawContactRow>;
     assets: Map<string, RawAssetRow>;
+    photosByAttendance?: Map<string, StudioAttendancePhoto[]>;
   },
 ): StudioServiceAttendance {
   const resource = maps.resources.get(row.resource_id);
@@ -251,6 +389,10 @@ function hydrateAttendanceRow(
     delivered_at: row.delivered_at,
     next_maintenance_on: row.next_maintenance_on,
     skip_maintenance_reason: row.skip_maintenance_reason,
+    pre_existing_damage_notes: row.pre_existing_damage_notes ?? "",
+    promo_consent: Boolean(row.promo_consent),
+    promo_consent_at: row.promo_consent_at ?? null,
+    photos: maps.photosByAttendance?.get(row.id) ?? [],
     revision: row.revision,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -262,10 +404,13 @@ function hydrateReturnRow(
   maps: {
     contacts: Map<string, RawContactRow>;
     assets: Map<string, RawAssetRow>;
+    attendanceDeliveries?: Map<string, string | null>;
   },
 ): StudioMaintenanceReturn {
   const contact = maps.contacts.get(row.contact_id);
   const asset = maps.assets.get(row.asset_id);
+  const lastServiceAt =
+    maps.attendanceDeliveries?.get(row.attendance_id) ?? asset?.last_service_at ?? null;
   return {
     id: row.id,
     organization_id: row.organization_id,
@@ -279,6 +424,7 @@ function hydrateReturnRow(
     vehicle_plate: asset?.identifier ?? "",
     service_id: row.service_id,
     service_name: row.service_name,
+    last_service_at: lastServiceAt,
     due_on: row.due_on,
     status: row.status,
     contacted_at: row.contacted_at,
@@ -324,12 +470,15 @@ async function readHydratedAttendance(
   const row = verifiedOperations(result);
   if (!row) throw new ApiError("not_found");
 
-  const maps = await fetchLookupMaps(client, organizationId, {
-    resourceIds: [row.resource_id],
-    contactIds: [row.contact_id],
-    assetIds: [row.asset_id],
-  });
-  return hydrateAttendanceRow(row, maps);
+  const [maps, photosByAttendance] = await Promise.all([
+    fetchLookupMaps(client, organizationId, {
+      resourceIds: [row.resource_id],
+      contactIds: [row.contact_id],
+      assetIds: [row.asset_id],
+    }),
+    fetchHydratedPhotosByAttendance(client, organizationId, [row.id]),
+  ]);
+  return hydrateAttendanceRow(row, { ...maps, photosByAttendance });
 }
 
 async function readHydratedReturn(
@@ -351,6 +500,7 @@ async function readHydratedReturn(
   const maps = await fetchLookupMaps(client, organizationId, {
     contactIds: [row.contact_id],
     assetIds: [row.asset_id],
+    returnAttendanceIds: [row.attendance_id],
   });
   return hydrateReturnRow(row, maps);
 }
@@ -422,21 +572,29 @@ export async function readStudioTodayBoard(
     row => row.status === "confirmed" || attendanceByReservation.has(row.id),
   );
 
-  const maps = await fetchLookupMaps(client, organizationId, {
-    resourceIds: [
-      ...visibleReservations.map(row => row.resource_id),
-      ...rawAttendances.map(row => row.resource_id),
-    ],
-    serviceIds: visibleReservations.map(row => row.service_id).filter(Boolean) as string[],
-    contactIds: [
-      ...(visibleReservations.map(row => row.contact_id).filter(Boolean) as string[]),
-      ...rawReturns.map(row => row.contact_id),
-    ],
-    assetIds: [
-      ...(visibleReservations.map(row => row.asset_id).filter(Boolean) as string[]),
-      ...rawReturns.map(row => row.asset_id),
-    ],
-  });
+  const [maps, photosByAttendance] = await Promise.all([
+    fetchLookupMaps(client, organizationId, {
+      resourceIds: [
+        ...visibleReservations.map(row => row.resource_id),
+        ...rawAttendances.map(row => row.resource_id),
+      ],
+      serviceIds: visibleReservations.map(row => row.service_id).filter(Boolean) as string[],
+      contactIds: [
+        ...(visibleReservations.map(row => row.contact_id).filter(Boolean) as string[]),
+        ...rawReturns.map(row => row.contact_id),
+      ],
+      assetIds: [
+        ...(visibleReservations.map(row => row.asset_id).filter(Boolean) as string[]),
+        ...rawReturns.map(row => row.asset_id),
+      ],
+      returnAttendanceIds: rawReturns.map(row => row.attendance_id),
+    }),
+    fetchHydratedPhotosByAttendance(
+      client,
+      organizationId,
+      rawAttendances.map(row => row.id),
+    ),
+  ]);
 
   const entriesByBox = new Map<string, StudioTodayEntry[]>();
   const summary = {
@@ -453,7 +611,9 @@ export async function readStudioTodayBoard(
   for (const row of visibleReservations) {
     if (!row.contact_id || !row.asset_id || !row.service_id) continue;
     const rawAtt = attendanceByReservation.get(row.id);
-    const attendance = rawAtt ? hydrateAttendanceRow(rawAtt, maps) : null;
+    const attendance = rawAtt
+      ? hydrateAttendanceRow(rawAtt, { ...maps, photosByAttendance })
+      : null;
     const contact = maps.contacts.get(row.contact_id);
     const asset = maps.assets.get(row.asset_id);
     const service = maps.services.get(row.service_id);
@@ -576,6 +736,7 @@ export async function readStudioMaintenanceReturns(
   const maps = await fetchLookupMaps(client, organizationId, {
     contactIds: filteredRaw.map(row => row.contact_id),
     assetIds: filteredRaw.map(row => row.asset_id),
+    returnAttendanceIds: filteredRaw.map(row => row.attendance_id),
   });
 
   const returns = sortReturns(filteredRaw.map(row => hydrateReturnRow(row, maps)));
@@ -704,5 +865,272 @@ export async function updateMaintenanceReturn(
   return {
     id: outcome.id,
     maintenance_return: maintenanceReturn,
+  };
+}
+
+export async function updateAttendanceChecklist(
+  org: string,
+  rawAttendanceId: string,
+  rawInput: unknown,
+): Promise<UpdateAttendanceChecklistResult> {
+  const attendanceId = parse(z.uuid(), rawAttendanceId);
+  const { client, organizationId, userId } = await studioOperationsAccess(org, "write");
+  limitWrite(userId);
+  const command = parse(updateAttendanceChecklistSchema, rawInput);
+
+  verifiedOperations(
+    await client.rpc("update_attendance_checklist", {
+      org: organizationId,
+      attendance: attendanceId,
+      expected_revision: command.expected_revision,
+      damage_notes:
+        command.pre_existing_damage_notes !== undefined
+          ? command.pre_existing_damage_notes
+          : null,
+      consent: command.promo_consent !== undefined ? command.promo_consent : null,
+    }),
+  );
+
+  const attendance = await readHydratedAttendance(client, organizationId, attendanceId);
+  return { id: attendanceId, attendance };
+}
+
+export async function uploadAttendancePhotoRequest(
+  org: string,
+  rawAttendanceId: string,
+  request: Request,
+): Promise<UploadAttendancePhotoResult> {
+  const attendanceId = parse(z.uuid(), rawAttendanceId);
+  const { client, organizationId, userId } = await studioOperationsAccess(org, "write");
+  limitWrite(userId);
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    throw new ApiError("invalid");
+  }
+
+  const phaseRaw = formData.get("phase");
+  const phase = parse(attendancePhotoPhaseSchema, typeof phaseRaw === "string" ? phaseRaw : undefined);
+
+  const file = formData.get("file");
+  if (!(file instanceof Blob)) {
+    throw new ApiError("invalid");
+  }
+  if (file.size < 1) {
+    throw new ApiError("invalid");
+  }
+  if (file.size > ATTENDANCE_PHOTO_MAX_BYTES) {
+    throw new ApiError("photo_too_large");
+  }
+
+  const declaredMime = (file.type || "").split(";")[0].trim().toLowerCase();
+  if (!ATTENDANCE_PHOTO_ALLOWED_MIME_TYPES.includes(declaredMime as AttendancePhotoMimeType)) {
+    throw new ApiError("invalid_photo_type");
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.byteLength < 1) {
+    throw new ApiError("invalid");
+  }
+  if (bytes.byteLength > ATTENDANCE_PHOTO_MAX_BYTES) {
+    throw new ApiError("photo_too_large");
+  }
+
+  const detectedMime = detectAttendancePhotoMimeType(bytes);
+  if (!detectedMime || detectedMime !== declaredMime) {
+    throw new ApiError("invalid_photo_type");
+  }
+
+  const attCheck = await client
+    .from("organization_service_attendances")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .eq("id", attendanceId)
+    .maybeSingle();
+  if (!verifiedOperations(attCheck)) {
+    throw new ApiError("not_found");
+  }
+
+  const existingPhotosRes = await client
+    .from("organization_service_attendance_photos")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .eq("attendance_id", attendanceId)
+    .eq("phase", phase);
+  const existingPhotos = verifiedOperations(existingPhotosRes) ?? [];
+  if (existingPhotos.length >= ATTENDANCE_PHOTO_MAX_PER_PHASE) {
+    throw new ApiError("photo_limit_reached");
+  }
+
+  const rawFileName = typeof (file as File).name === "string" ? (file as File).name : "";
+  const safeFileName = sanitizeAttendancePhotoFileName(rawFileName, detectedMime);
+  const ext = attendancePhotoExtension(detectedMime);
+  const storagePath = `${organizationId}/${attendanceId}/${phase}/${randomUUID().toLowerCase()}.${ext}`;
+
+  const uploadRes = await client.storage.from(PHOTO_BUCKET).upload(storagePath, bytes, {
+    contentType: detectedMime,
+    upsert: false,
+  });
+  if (uploadRes.error) {
+    const statusCode = Number((uploadRes.error as { statusCode?: unknown }).statusCode ?? 0);
+    if (statusCode === 413) throw new ApiError("photo_too_large");
+    if (statusCode === 415) throw new ApiError("invalid_photo_type");
+    if (statusCode === 403) throw new ApiError("forbidden");
+    throw new ApiError("unavailable");
+  }
+
+  let photoId: string;
+  try {
+    photoId = parse(
+      z.uuid(),
+      verifiedOperations(
+        await client.rpc("add_service_attendance_photo", {
+          org: organizationId,
+          attendance: attendanceId,
+          phase,
+          storage_path: storagePath,
+          file_name: safeFileName,
+          mime_type: detectedMime,
+          size_bytes: bytes.byteLength,
+        }),
+        "photo_limit_reached",
+      ),
+    );
+  } catch (error) {
+    await client.storage.from(PHOTO_BUCKET).remove([storagePath]).catch(() => undefined);
+    throw error;
+  }
+
+  const attendance = await readHydratedAttendance(client, organizationId, attendanceId);
+  const photo = attendance.photos.find(item => item.id === photoId);
+  if (!photo) throw new ApiError("unavailable");
+
+  return { id: photoId, photo, attendance };
+}
+
+export async function readAttendancePhoto(
+  org: string,
+  rawAttendanceId: string,
+  rawPhotoId: string,
+  searchParams: URLSearchParams,
+): Promise<Response> {
+  const organizationId = parse(z.uuid(), org);
+  const attendanceId = parse(z.uuid(), rawAttendanceId);
+  const photoId = parse(z.uuid(), rawPhotoId);
+
+  if (isOpenStudioMode() && !authEnabled()) {
+    if (organizationId !== OPEN_STUDIO_ORG_ID) {
+      throw new ApiError("not_found");
+    }
+    const sig = searchParams.get("sig")?.trim() ?? "";
+    const expRaw = searchParams.get("exp")?.trim() ?? "";
+    if (!sig || !expRaw) {
+      throw new ApiError("forbidden");
+    }
+    const store = getOpenStudioStore();
+    const entry = store.signedPhotoTokens.get(sig);
+    if (
+      !entry ||
+      entry.orgId !== organizationId ||
+      entry.attendanceId !== attendanceId ||
+      entry.photoId !== photoId ||
+      String(entry.expiresAt) !== expRaw ||
+      entry.expiresAt <= Date.now()
+    ) {
+      throw new ApiError("forbidden");
+    }
+    const photo = store.attendancePhotos.get(photoId);
+    const blob = store.attendancePhotoBlobs.get(entry.storagePath);
+    if (
+      !photo ||
+      photo.organization_id !== organizationId ||
+      photo.attendance_id !== attendanceId ||
+      !blob
+    ) {
+      throw new ApiError("not_found");
+    }
+    return new Response(new Uint8Array(blob.bytes), {
+      status: 200,
+      headers: {
+        "Content-Type": photo.mime_type,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
+  const { client, organizationId: verifiedOrgId, userId } = await studioOperationsAccess(
+    organizationId,
+    "read",
+  );
+  limitRead(userId);
+
+  const photoRes = await client
+    .from("organization_service_attendance_photos")
+    .select("id,storage_path,mime_type")
+    .eq("organization_id", verifiedOrgId)
+    .eq("attendance_id", attendanceId)
+    .eq("id", photoId)
+    .maybeSingle()
+    .overrideTypes<
+      { id: string; storage_path: string; mime_type: AttendancePhotoMimeType } | null,
+      { merge: false }
+    >();
+
+  const row = verifiedOperations(photoRes);
+  if (!row) throw new ApiError("not_found");
+
+  const signedRes = await client.storage
+    .from(PHOTO_BUCKET)
+    .createSignedUrl(row.storage_path, ATTENDANCE_PHOTO_SIGNED_TTL_SECONDS);
+  if (signedRes.error || !signedRes.data?.signedUrl) {
+    throw new ApiError("unavailable");
+  }
+
+  const upstream = await fetch(signedRes.data.signedUrl, { cache: "no-store" });
+  if (!upstream.ok) {
+    throw new ApiError("unavailable");
+  }
+
+  const bytes = new Uint8Array(await upstream.arrayBuffer());
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      "Content-Type": row.mime_type,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+export async function deleteAttendancePhoto(
+  org: string,
+  rawAttendanceId: string,
+  rawPhotoId: string,
+): Promise<DeleteAttendancePhotoResult> {
+  const attendanceId = parse(z.uuid(), rawAttendanceId);
+  const photoId = parse(z.uuid(), rawPhotoId);
+  const { client, organizationId, userId } = await studioOperationsAccess(org, "write");
+  limitWrite(userId);
+
+  const storagePath = verifiedOperations(
+    await client.rpc("delete_service_attendance_photo", {
+      org: organizationId,
+      attendance: attendanceId,
+      photo_id: photoId,
+    }),
+  );
+
+  if (typeof storagePath === "string" && storagePath) {
+    await client.storage.from(PHOTO_BUCKET).remove([storagePath]).catch(() => undefined);
+  }
+
+  const attendance = await readHydratedAttendance(client, organizationId, attendanceId);
+  return {
+    id: attendanceId,
+    deleted_photo_id: photoId,
+    attendance,
   };
 }

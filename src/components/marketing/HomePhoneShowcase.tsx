@@ -175,7 +175,7 @@ function PhoneDottedGlobe({ uid, approved }: { uid: string; approved: boolean })
   );
 }
 
-export function HomePhoneShowcase({ variant = "card" }: { variant?: "card" | "peek" }) {
+export function HomePhoneShowcase({ variant = "card", demoMode = false }: { variant?: "card" | "peek"; demoMode?: boolean }) {
   const [approved, setApproved] = useState(false);
   const [userInteracted, setUserInteracted] = useState(false);
   const [elapsed, setElapsed] = useState(5);
@@ -260,13 +260,23 @@ export function HomePhoneShowcase({ variant = "card" }: { variant?: "card" | "pe
             hora gravadas, pronto para reservar o box.
           </p>
           <div className="home-phone-cta-row">
-            <Link prefetch={false} href="/app" className="button primary button-sheen home-pill-cta">
+            <Link prefetch={false} href={demoMode ? "/app" : "/login"} className="button primary button-sheen home-pill-cta">
               Entrar <ArrowRight size={16} aria-hidden="true" />
             </Link>
             <span className="home-phone-note">
-              Painel livre da Estética Automotiva
-              <br />
-              Pronto para usar
+              {demoMode ? (
+                <>
+                  Painel livre da Estética Automotiva
+                  <br />
+                  Pronto para usar
+                </>
+              ) : (
+                <>
+                  Acesso ao painel da Estética Automotiva
+                  <br />
+                  Com login por estúdio
+                </>
+              )}
             </span>
           </div>
         </div>

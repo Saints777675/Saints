@@ -120,5 +120,115 @@ test("orçamentos versionados isolam estúdios, calculam totais e aceitam uma de
     await db.query("update saints_private.commercial_quote_links set rate_count=60,rate_since=clock_timestamp() where token_hash=decode($1,'hex')",[hash]);
     await db.exec("set role anon");
     await assert.rejects(read(token),{code:"P0429"});
+
+    // Comprovante pós-aprovação: Pix isolado por estúdio, reserva vinculada (sem notas internas/canceladas) e read_studio_quote_receipt
+    const receipt = (org,docId) => first("select read_studio_quote_receipt($1,$2) as receipt",[org,docId]);
+    await identity(owner);
+    await db.query(
+      `insert into organization_business_profiles(organization_id,business_name,hours,services,payment,pix_key)
+       values($1,'Aurora fictícia','08h-18h','Polimento','Pix','  pix-estudio-a@example.org  ')`,
+      [a],
+    );
+    const boxA = await first("insert into organization_schedulable_resources(organization_id,name,display_order) values($1,'Box A1',1) returning id",[a]);
+    const {id:quoteA} = await save(a,{title:"Orçamento comprovante A"});
+    const {link:{token:tokenA}} = await issue(a,quoteA,1);
+    const {id:declinedA} = await save(a,{title:"Orçamento recusado A"});
+    const {link:{token:declinedTokenA}} = await issue(a,declinedA,1);
+
+    await identity(outsider);
+    await db.query(
+      `insert into organization_business_profiles(organization_id,business_name,hours,services,payment,pix_key)
+       values($1,'Linha fictícia','08h-18h','Polimento','Pix','pix-estudio-b@example.org')`,
+      [b],
+    );
+    const boxB = await first("insert into organization_schedulable_resources(organization_id,name,display_order) values($1,'Box B1',1) returning id",[b]);
+    const {id:quoteB} = await save(b,{
+      contact:studioB.contact,asset:studioB.asset,title:"Orçamento comprovante B",
+      lines:[{service:studioB.service,description:"Polimento B",quantity:1,unit_cents:50000}],
+    });
+    const {link:{token:tokenB}} = await issue(b,quoteB,1);
+
+    // Antes da aprovação: read_studio_quote_link mantém estritamente 6 chaves e read_studio_quote_receipt retorna null
+    await identity(owner);
+    assert.equal((await receipt(a,quoteA)).receipt,null);
+    await identity(desk);
+    assert.equal((await receipt(a,quoteA)).receipt,null);
+
+    await db.exec("reset role; set role anon");
+    const preApprove = (await read(tokenA)).quote;
+    assert.deepEqual(Object.keys(preApprove).sort(),["expires_on","lines","status","studio","total_cents","vehicle"]);
+    assert.equal(preApprove.status,"sent");
+    assert.equal((await read(expiredToken)).quote.pix_key,undefined);
+    assert.equal((await read(expiredToken)).quote.reservation,undefined);
+
+    const declinedResult = (await decide(declinedTokenA,"declined")).result;
+    assert.deepEqual(declinedResult,{status:"declined"});
+    const readDeclined = (await read(declinedTokenA)).quote;
+    assert.deepEqual(Object.keys(readDeclined).sort(),["expires_on","lines","status","studio","total_cents","vehicle"]);
+
+    // Aprovação determinística do orçamento A retorna Pix do estúdio A
+    const approvedResultA = (await decide(tokenA,"approved")).result;
+    assert.deepEqual(approvedResultA,{status:"approved",pix_key:"pix-estudio-a@example.org"});
+    const approvedPublicBeforeRes = (await read(tokenA)).quote;
+    assert.equal(approvedPublicBeforeRes.status,"approved");
+    assert.equal(approvedPublicBeforeRes.pix_key,"pix-estudio-a@example.org");
+    assert.equal(approvedPublicBeforeRes.reservation,undefined);
+
+    // Reserva cancelada/reagendada não é exposta; reserva confirmada é exposta sem operational_notes
+    await identity(owner);
+    const cancelledResId = (await first(
+      `select create_resource_reservation($1,$2,'reservation',$3,$4,$5,$6,$7,$8,'Polimento completo','Nota secreta cancelada','','pending_confirmation') as id`,
+      [a,boxA.id,"2027-01-10T09:00:00-03:00","2027-01-10T11:00:00-03:00",studioA.contact,studioA.asset,studioA.service,quoteA],
+    )).id;
+    await first("select transition_resource_reservation($1,$2,'cancel',1)",[a,cancelledResId]);
+
+    await db.exec("reset role; set role anon");
+    assert.equal((await read(tokenA)).quote.reservation,undefined);
+
+    await identity(owner);
+    await first(
+      `select create_resource_reservation($1,$2,'reservation',$3,$4,$5,$6,$7,$8,'Polimento técnico','Segredo interno do box','','confirmed') as id`,
+      [a,boxA.id,"2027-01-12T09:00:00-03:00","2027-01-12T15:00:00-03:00",studioA.contact,studioA.asset,studioA.service,quoteA],
+    );
+
+    await identity(outsider);
+    const decidedB = (await decide(tokenB,"approved")).result;
+    assert.equal(decidedB.pix_key,"pix-estudio-b@example.org");
+    await first(
+      `select create_resource_reservation($1,$2,'reservation',$3,$4,$5,$6,$7,$8,'Polimento B','Nota B','','confirmed') as id`,
+      [b,boxB.id,"2027-01-13T10:00:00-03:00","2027-01-13T14:00:00-03:00",studioB.contact,studioB.asset,studioB.service,quoteB],
+    );
+
+    await db.exec("reset role; set role anon");
+    const approvedPublicA = (await read(tokenA)).quote;
+    assert.equal(approvedPublicA.pix_key,"pix-estudio-a@example.org");
+    assert.deepEqual(Object.keys(approvedPublicA.reservation).sort(),["box_name","ends_at","starts_at","status","time_zone"]);
+    assert.equal(approvedPublicA.reservation.box_name,"Box A1");
+    assert.equal(approvedPublicA.reservation.status,"confirmed");
+    assert.equal(approvedPublicA.reservation.time_zone,"America/Sao_Paulo");
+    assert.equal("operational_notes" in approvedPublicA.reservation,false);
+    const approvedPublicB = (await read(tokenB)).quote;
+    assert.equal(approvedPublicB.pix_key,"pix-estudio-b@example.org");
+    assert.equal(approvedPublicB.reservation.box_name,"Box B1");
+
+    // read_studio_quote_receipt funciona para owner e member (Recepção) apesar da RLS restritiva de studio_profile_settings
+    await identity(desk);
+    assert.equal((await db.query("select pix_key from organization_business_profiles where organization_id=$1",[a])).rows.length,0);
+    const deskReceipt = (await receipt(a,quoteA)).receipt;
+    assert.equal(deskReceipt.pix_key,"pix-estudio-a@example.org");
+    assert.equal(deskReceipt.reservation.box_name,"Box A1");
+    assert.equal(deskReceipt.reservation.status,"confirmed");
+    assert.equal(deskReceipt.reservation.time_zone,"America/Sao_Paulo");
+
+    await identity(owner);
+    const ownerReceipt = (await receipt(a,quoteA)).receipt;
+    assert.deepEqual(ownerReceipt,deskReceipt);
+    assert.equal((await receipt(a,quoteB)).receipt,null);
+
+    // Isolamento estrito contra outsider e anon
+    await identity(outsider);
+    await assert.rejects(receipt(a,quoteA),{code:"42501"});
+    await db.exec("reset role; set role anon");
+    await assert.rejects(receipt(a,quoteA),{code:"42501"});
   } finally {await db.close();}
 });
