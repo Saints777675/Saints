@@ -222,6 +222,10 @@ export function handleAgendaRpc(rpcName: string, body: AnyRow, store: OpenStudio
       if (!nextStarts || !nextEnds || Date.parse(nextEnds) <= Date.parse(nextStarts)) {
         return jsonResponse(400, { code: "23514" });
       }
+      const targetBox = store.boxes.get(targetResource);
+      if (!targetBox || !targetBox.active) {
+        return jsonResponse(404, { code: "P0002" });
+      }
       if (hasSlotOverlap(store, OPEN_STUDIO_ORG_ID, targetResource, nextStarts, nextEnds, current.id)) {
         return jsonResponse(409, { code: "23P01", message: "exclusion_violation" });
       }

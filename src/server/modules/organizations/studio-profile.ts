@@ -126,6 +126,7 @@ export async function saveStudioEstablishmentProfile(
     if (insertError) {
       if (insertError.code === "42501") throw new ApiError("forbidden");
       if (insertError.code === "23514") throw new ApiError("invalid");
+      if (insertError.code === "23505") throw new ApiError("conflict");
       throw new ApiError("unavailable");
     }
   }
