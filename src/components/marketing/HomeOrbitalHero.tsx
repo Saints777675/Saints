@@ -74,35 +74,6 @@ export function HomeOrbitalHero({ demoMode = false }: { demoMode?: boolean }) {
         </svg>
 
         <div className="home-orbital-sphere">
-          <svg
-            viewBox="0 0 400 400"
-            fill="none"
-            focusable="false"
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}
-          >
-            <defs>
-              <linearGradient id="home-orbital-hero-sphere-rim" x1="64" y1="20" x2="336" y2="380" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.82" />
-                <stop offset="38%" stopColor="#DCE1EB" stopOpacity="0.34" />
-                <stop offset="72%" stopColor="rgba(143, 150, 164, 0.14)" />
-                <stop offset="100%" stopColor="#DCE1EB" stopOpacity="0.46" />
-              </linearGradient>
-              <radialGradient id="home-orbital-hero-sphere-sheen" cx="50%" cy="16%" r="64%">
-                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.2" />
-                <stop offset="48%" stopColor="#DCE1EB" stopOpacity="0.06" />
-                <stop offset="100%" stopColor="rgba(143, 150, 164, 0)" />
-              </radialGradient>
-            </defs>
-            <circle cx="200" cy="200" r="196" fill="url(#home-orbital-hero-sphere-sheen)" stroke="url(#home-orbital-hero-sphere-rim)" strokeWidth="1.25" />
-            <path
-              d="M 48 124 A 172 172 0 0 1 352 124"
-              stroke="#FFFFFF"
-              strokeOpacity="0.42"
-              strokeWidth="1"
-              strokeLinecap="round"
-            />
-          </svg>
-          <span className="home-orbital-sweep" />
           <picture>
             <source
               media="(max-width: 560px), (max-width: 820px) and (max-resolution: 1.5dppx)"

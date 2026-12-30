@@ -34,33 +34,33 @@ const problems = [
 
 const modules = [
   [
-    "Hoje · Operação diária por box",
-    "Mostra o resumo do dia e os veículos alocados em cada box com descrição detalhada do serviço, linha do tempo com horários de chegada, execução, pronto e entrega, e barra de entrega exigindo próxima data de manutenção ou justificativa explícita.",
+    "Hoje",
+    "Resumo do pátio por box, com etapas da chegada até a entrega e próxima manutenção.",
     Gauge,
   ],
   [
-    "Agenda por box · Dia e Semana completa",
-    "Alterna entre visão Dia (horários por box) e Semana completa (todos os dias da semana com filtro por box e opção de domingo). Permite agendar pelo botão ou clicando na grade, bloquear horários, remarcar, registrar falta e impedir sobreposição.",
+    "Agenda por box",
+    "Visão Dia e Semana com bloqueios, remarcação e proteção contra horários sobrepostos.",
     CalendarDays,
   ],
   [
-    "Orçamentos e aprovação pelo celular",
-    "Cria rascunhos vinculados ao cliente e veículo com itens do catálogo, validade configurável, filtros por status (Rascunho, Enviado, Aprovado, Recusado e Expirado), histórico completo e link público individual sem login.",
+    "Orçamentos",
+    "Monte orçamentos por veículo e envie o link para aprovação pelo celular, sem login.",
     ClipboardList,
   ],
   [
-    "Clientes, veículos e lista de retorno",
-    "Centraliza todos os contatos com múltiplos veículos vinculados por placa, mostra último serviço e próxima manutenção em cada carro e traz a lista manual de retorno com mensagem editável para abrir no WhatsApp e registrar se gerou nova reserva.",
+    "Clientes e retornos",
+    "Histórico por placa, última manutenção e lista de retorno com rascunho no WhatsApp.",
     Users,
   ],
   [
-    "Saints IA operacional",
-    "Disponível no menu e em um painel rápido sobre qualquer tela do estúdio. Ajuda no uso da plataforma, confere dados reais, prepara mensagens editáveis no WhatsApp, cria prévias de fotos e vídeos e propõe edições de preço ou agenda sempre com confirmação humana.",
+    "Saints IA",
+    "Consulta dados, prepara mensagens e sugere ações sempre com confirmação humana.",
     Bot,
   ],
   [
-    "Configurações do estúdio (Dono e Recepção)",
-    "Área exclusiva do dono para cadastrar serviços com duração (horas ou dias) e preço base, definir boxes disponíveis e ordem na agenda, convidar e desativar membros da equipe com isolamento completo por estúdio.",
+    "Configurações",
+    "Cadastre serviços, preços base, boxes e membros da equipe do estúdio.",
     Settings,
   ],
 ] as const;
@@ -82,7 +82,6 @@ export default function AutomotivePage() {
     <section className="landing-hero segment-hero" aria-labelledby="automotive-title">
       <div className="hero-grid" aria-hidden="true"/>
       <div className="hero-copy">
-        <span className="overline">{automotiveSegment.badge}</span>
         <h1 id="automotive-title">{title}</h1>
         <p>{description}</p>
         <div className="hero-actions">
@@ -107,8 +106,6 @@ export default function AutomotivePage() {
       </div>
     </section>
 
-    <HomePhoneShowcase variant="card" demoMode={demoMode}/>
-
     <section className="wrap marketing-block" aria-labelledby="automotive-what-is">
       <div className="section-lead" data-scroll-reveal="">
         <div>
@@ -119,6 +116,8 @@ export default function AutomotivePage() {
       </div>
       <StudioBentoShowcase/>
     </section>
+
+    <HomePhoneShowcase variant="card" demoMode={demoMode}/>
 
     <section className="wrap marketing-block" aria-labelledby="automotive-problems">
       <div className="section-lead">
@@ -137,10 +136,9 @@ export default function AutomotivePage() {
     <section id="recursos-do-estudio" className="wrap marketing-block" aria-labelledby="automotive-features">
       <div className="section-lead">
         <div>
-          <span className="overline">Funcionalidades detalhadas</span>
           <h2 id="automotive-features">Tudo o que você encontra no painel</h2>
         </div>
-        <p>Todos os módulos trabalham conectados entre si, preservando histórico e isolamento de dados por estúdio.</p>
+        <p>Módulos conectados para acompanhar toda a rotina do estúdio.</p>
       </div>
       <div className="feature-list">
         {modules.map(([name, detail, Icon]) => <article key={name}>
@@ -149,12 +147,6 @@ export default function AutomotivePage() {
           <p>{detail}</p>
         </article>)}
       </div>
-    </section>
-
-    <section className="wrap marketing-block" aria-labelledby="studio-team">
-      <span className="overline">Permissões claras</span>
-      <h2 id="studio-team">Cada pessoa tem acesso ao que precisa</h2>
-      <p>O <strong>Dono</strong> organiza serviços, preços base, boxes disponíveis, convites e desativação de membros. A <strong>Recepção</strong> usa o mesmo painel para operar Hoje, Agenda, Orçamentos, Clientes e veículos e a Saints IA — sem acesso às configurações restritas do estúdio.</p>
     </section>
 
     <HomeOrbitalScenes demoMode={demoMode}/>

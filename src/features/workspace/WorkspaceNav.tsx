@@ -33,14 +33,14 @@ function Menu({ label, close }: { label: string; close?: () => void }) {
 export function WorkspaceNav() {
   const mobile = useRef<HTMLDetailsElement>(null);
   return <>
-    <details className="workspace-menu" open><summary>Menu do estúdio</summary><Menu label="Workspace"/></details>
+    <details className="workspace-menu" open><summary aria-label="Menu do estúdio" title="Menu do estúdio"><span className="sr-only">Menu do estúdio</span></summary><Menu label="Workspace"/></details>
     <details className="workspace-mobile-menu" ref={mobile} onKeyDown={event => {
       if (event.key === "Escape" && mobile.current?.open) {
         mobile.current.open = false;
         mobile.current.querySelector("summary")?.focus();
       }
     }}>
-      <summary>Menu do estúdio</summary>
+      <summary aria-label="Menu do estúdio" title="Menu do estúdio"><span className="sr-only">Menu do estúdio</span></summary>
       <Menu label="Workspace móvel" close={() => { if (mobile.current) mobile.current.open = false; }}/>
     </details>
   </>;

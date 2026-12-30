@@ -212,7 +212,7 @@ function WorkspaceState({active,choices,children}:{active:WorkspaceOption;choice
         catch (error) {setIssue((error as Error).message);setBusy(false);}
       }}>{choices.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
     </label>}
-    {toolbarItems.map(item=>{
+    {toolbarItems.filter(item => item !== "command").map(item=>{
       const Icon=icons[item];
       const label=item==="command"?"Buscar no espaço":names[item];
       return <Button key={item} variant="secondary" aria-label={label} aria-haspopup="dialog" aria-keyshortcuts={item==="command"?"Control+K Meta+K":undefined}

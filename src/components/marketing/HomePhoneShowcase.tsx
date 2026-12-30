@@ -249,7 +249,6 @@ export function HomePhoneShowcase({ variant = "card", demoMode = false }: { vari
         <PerspectiveGrid className="home-perspective-grid" uid="card" approved={approved} />
 
         <div className="home-phone-copy">
-          <p className="studio-demo-label">Demonstração interativa · dados fictícios</p>
           <h2 id="home-phone-heading" className="home-phone-headline">
             <span>Rápido.</span>
             <span>Organizado.</span>
@@ -263,21 +262,6 @@ export function HomePhoneShowcase({ variant = "card", demoMode = false }: { vari
             <Link prefetch={false} href={demoMode ? "/app" : "/login"} className="button primary button-sheen home-pill-cta">
               Entrar <ArrowRight size={16} aria-hidden="true" />
             </Link>
-            <span className="home-phone-note">
-              {demoMode ? (
-                <>
-                  Painel livre da Estética Automotiva
-                  <br />
-                  Pronto para usar
-                </>
-              ) : (
-                <>
-                  Acesso ao painel da Estética Automotiva
-                  <br />
-                  Com login por estúdio
-                </>
-              )}
-            </span>
           </div>
         </div>
 

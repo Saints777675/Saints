@@ -2,12 +2,15 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  Bot,
   CalendarDays,
   Car,
+  ClipboardList,
   Gauge,
   MapPin,
   MessageCircle,
   Plus,
+  Users,
 } from "lucide-react";
 import { automotiveStudioHighlights, questions } from "@/config/landing";
 import { HomePhoneShowcase } from "./HomePhoneShowcase";
@@ -16,32 +19,27 @@ const howItWorksSteps = [
   {
     icon: Car,
     title: "Clientes e veículos",
-    detail:
-      "Vincule vários carros por cliente com busca rápida por nome, telefone ou placa.",
+    detail: "Cadastro por placa com histórico completo.",
   },
   {
     icon: MessageCircle,
     title: "Orçamento no WhatsApp",
-    detail:
-      "Envie um link individual para o cliente aprovar no celular sem precisar criar conta.",
+    detail: "Aprovação no celular, sem criar conta.",
   },
   {
     icon: CalendarDays,
     title: "Agenda por box",
-    detail:
-      "Reserve horários por box em visão Dia ou Semana, inclusive em serviços de vários dias.",
+    detail: "Dia e Semana sem choques de horário.",
   },
   {
     icon: Gauge,
     title: "Hoje no pátio",
-    detail:
-      "Avance cada veículo por chegada, execução, pronto e entrega com horários gravados.",
+    detail: "Chegada, execução, pronto e entrega.",
   },
   {
     icon: MapPin,
     title: "Retorno e avaliação",
-    detail:
-      "Programe a próxima manutenção na entrega e compartilhe o link do Google Maps.",
+    detail: "Próxima manutenção e link do Google Maps.",
   },
 ] as const;
 
@@ -237,16 +235,10 @@ export function HomeOrbitalScenes({ demoMode = false }: { demoMode?: boolean }) 
         className="wrap marketing-block home-scene-eclipse"
         aria-labelledby="how-it-works-title"
       >
-        <div className="home-eclipse-orb" aria-hidden="true">
-          <EclipseOrbSvg />
-        </div>
-
         <div className="home-scene-header" data-scroll-reveal="">
           <span className="home-scene-kicker">Fluxo completo</span>
           <h2 id="how-it-works-title">Como funciona na estética automotiva</h2>
-          <p>
-            Do cadastro da placa e envio no WhatsApp até o box reservado, a entrega registrada e o retorno de manutenção.
-          </p>
+          <p>Do orçamento à entrega com controle real por box.</p>
         </div>
 
         <ol className="home-stagger-cards">
@@ -266,103 +258,6 @@ export function HomeOrbitalScenes({ demoMode = false }: { demoMode?: boolean }) 
             </li>
           ))}
         </ol>
-      </section>
-
-      <section
-        id="no-seu-negocio"
-        tabIndex={-1}
-        className="wrap marketing-block home-scene-globe"
-        aria-labelledby="studio-business-title"
-      >
-        <div className="home-halftone-stage">
-          <div
-            className="home-globe-callout home-globe-callout--left"
-            data-scroll-reveal=""
-          >
-            <div className="home-callout-copy">
-              <strong>4 etapas</strong>
-              <span>da chegada à entrega no Hoje</span>
-            </div>
-            <span className="home-callout-line" aria-hidden="true">
-              <span className="home-callout-pin" />
-            </span>
-          </div>
-
-          <div className="home-halftone-globe" aria-hidden="true">
-            <HalftoneGlobeSvg />
-          </div>
-
-          <div
-            className="home-globe-callout home-globe-callout--right"
-            data-scroll-reveal=""
-          >
-            <span className="home-callout-line" aria-hidden="true">
-              <span className="home-callout-pin" />
-            </span>
-            <div className="home-callout-copy">
-              <strong>0 choques</strong>
-              <span>proteção de horário por box</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="home-globe-caption" data-scroll-reveal="">
-          <span className="home-scene-kicker">Rotina do estúdio</span>
-          <h2 id="studio-business-title">
-            A Saints no seu negócio de estética automotiva.
-          </h2>
-          <p>
-            Cada etapa foi desenhada para os serviços técnicos, tempos de box e recorrência de manutenção do seu estúdio.
-          </p>
-        </div>
-
-        <div className="accordion accordion--studio home-routines-accordion">
-          {automotiveStudioHighlights.map(([name, description]) => (
-            <details key={name} name="rotinas-estetica" data-scroll-reveal="">
-              <summary>
-                <span>{name}</span>
-                <span className="faq-icon" aria-hidden="true">
-                  <Plus size={15} />
-                </span>
-              </summary>
-              <p>{description}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      <section
-        id="duvidas"
-        className="wrap marketing-block split-block home-faq-scene"
-        aria-labelledby="faq-title"
-      >
-        <div data-scroll-reveal="">
-          <h2 id="faq-title">
-            Perguntas
-            <br />
-            frequentes.
-          </h2>
-          <p className="faq-lead">
-            Respostas diretas sobre a operação do seu estúdio na Saints.
-          </p>
-        </div>
-        <div className="accordion accordion--luminous">
-          {questions.map(([q, a], index) => (
-            <details
-              key={q}
-              open={index === 0 ? true : undefined}
-              data-scroll-reveal=""
-            >
-              <summary>
-                <span>{q}</span>
-                <span className="faq-icon" aria-hidden="true">
-                  <Plus size={15} />
-                </span>
-              </summary>
-              <p>{a}</p>
-            </details>
-          ))}
-        </div>
       </section>
 
       <section
@@ -412,6 +307,40 @@ export function HomeOrbitalScenes({ demoMode = false }: { demoMode?: boolean }) 
           </div>
         </div>
         <HomePhoneShowcase variant="peek" />
+      </section>
+
+      <section
+        id="duvidas"
+        className="wrap marketing-block split-block home-faq-scene"
+        aria-labelledby="faq-title"
+      >
+        <div data-scroll-reveal="">
+          <h2 id="faq-title">
+            Perguntas
+            <br />
+            frequentes.
+          </h2>
+          <p className="faq-lead">
+            Respostas diretas sobre a operação do seu estúdio na Saints.
+          </p>
+        </div>
+        <div className="accordion accordion--luminous">
+          {questions.map(([q, a], index) => (
+            <details
+              key={q}
+              open={index === 0 ? true : undefined}
+              data-scroll-reveal=""
+            >
+              <summary>
+                <span>{q}</span>
+                <span className="faq-icon" aria-hidden="true">
+                  <Plus size={15} />
+                </span>
+              </summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
       </section>
     </>
   );

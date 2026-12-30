@@ -29,12 +29,6 @@ export function MarketingFrame({ children, home = false, automotive = false, dem
           </div>
           <div><h2>Políticas</h2>{policyLinks.map(({ href, title }) => <Link prefetch={false} key={href} href={href}>{title}</Link>)}<CookieControls/></div>
         </div>
-        <div className="wrap footer-monument" aria-hidden="true" data-spotlight="">
-          <span className="footer-wordmark">
-            <span className="footer-wordmark-solid">SAINT</span>
-            <span className="footer-wordmark-outline">S</span>
-          </span>
-        </div>
       </footer>
       <CookieControls banner/>
     </AccessProvider>

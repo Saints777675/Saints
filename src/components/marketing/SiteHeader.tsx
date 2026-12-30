@@ -11,7 +11,6 @@ export function SiteHeader({ chromeMark = false, home = false, automotive = fals
   const pathname = usePathname();
   const sectionLinks = automotive ? <>
     <a href="#como-funciona">Como funciona</a>
-    <a href="#no-seu-negocio">No seu estúdio</a>
     <a href="#duvidas">Dúvidas</a>
   </> : null;
   const solutions = (mobile: boolean) => <details className="solutions-nav" onKeyDown={event => {
@@ -80,7 +79,6 @@ export function SiteHeader({ chromeMark = false, home = false, automotive = fals
   return <header className="site-header site-header--floating"><div className="site-bar home-nav-pill">
     <Link prefetch={false} href="/" className="site-brand home-pill-brand" aria-label="Saints, início">
       <Signature chromeMark={chromeMark} symbolOnly/>
-      <span className="home-brand-wordmark">SAINTS</span>
     </Link>
     <nav aria-label="Navegação principal" className="home-pill-links">
       {solutions(false)}

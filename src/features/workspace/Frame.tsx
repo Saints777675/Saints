@@ -16,13 +16,12 @@ export function WorkspaceFrame({ children, name, displayName, openAccess = false
   return <div className="workspace">
     <a className="skip" href="#workspace-content">Ir para o conteúdo</a>
     <aside>
-      <Link prefetch={false} href="/" aria-label="Saints, início"><Signature chromeMark /></Link>
+      <Link prefetch={false} href="/" aria-label="Saints, início"><Signature chromeMark symbolOnly /></Link>
       <WorkspaceNav />
     </aside>
     <div className="workspace-body">
       <header>
         <div className="workspace-heading workspace-heading-private">
-          <span>{openAccess ? "Estética Automotiva · Demonstração" : "Seu estúdio"}</span>
           <WorkspaceTitle fallback={name} />
           <WorkspaceBreadcrumbs />
         </div>

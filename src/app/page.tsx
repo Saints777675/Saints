@@ -1,5 +1,6 @@
 import { HomeOrbitalHero } from "@/components/marketing/HomeOrbitalHero";
 import { HomeStudioPreview } from "@/components/marketing/HomeStudioPreview";
+import { HomeVersionsIntro } from "@/components/marketing/HomeVersionsIntro";
 import { MarketingFrame } from "@/components/marketing/MarketingFrame";
 import { brand } from "@/config/brand";
 import { platformDescription } from "@/config/landing";
@@ -26,6 +27,7 @@ export default function Home() {
   return (
     <MarketingFrame home demoMode={demoMode}>
       <HomeOrbitalHero demoMode={demoMode} />
+      <HomeVersionsIntro />
       <HomeStudioPreview demoMode={demoMode} />
     </MarketingFrame>
   );
