@@ -41,7 +41,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
             <SaintsStudioAccess />
             {memberships.length > 0 && <ul>{memberships.map(item => <li key={item.id}>{item.name} · <code>{item.id}</code></li>)}</ul>}
           </>
-        : <p>Seu estúdio aparece aqui quando a equipe Saints ativar o acesso ou você aceitar o convite de um estúdio.</p>}
+        : <p role="alert">Não foi possível abrir seu estúdio neste ambiente. Verifique a configuração do banco e tente novamente.</p>}
       {!openAccess && <SignOutForm />}
     </PublicFrame>;
   }

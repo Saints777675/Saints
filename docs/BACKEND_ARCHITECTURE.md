@@ -54,6 +54,8 @@ O contrato comercial reutiliza `PUT /api/v1/organizations/{org}/commercial` para
 
 ## Acesso ao workspace de Estética Automotiva
 
+O cadastro sem confirmação cria a sessão e provisiona `personal_workspaces` para o próprio usuário autenticado, usando a política RLS existente. O trigger `workspace_organization_sync` cria organização e vínculo `owner`; o padrão de `organizations.segment` definido por `20261219190000_automotive_workspace_default.sql` identifica o novo estúdio. O login provisiona o espaço apenas se a conta ainda não o tiver. A migration `20261231120000_automotive_self_serve.sql` atribui o segmento aos espaços anteriores que possuem vínculo de Dono correspondente, sem criar vínculos novos. As 30 migrations posteriores a `20261128153000_crm_pilot_workflow.sql` foram aplicadas ao projeto Supabase Saints com autorização do fundador.
+
 `organizations.segment` define a navegação do estúdio independentemente de `plan`. Dono e Recepção são a apresentação de `owner` e `member` no vínculo atribuído à organização. A remoção do vínculo ativo revoga as operações protegidas pela RLS na próxima requisição. O histórico fica em `saints_private.organization_access_events`.
 
 O Next.js usa a sessão Supabase da conta nas rotas `/api/v1/organizations/{org}/settings/team`, `/api/v1/organizations/invitations/accept` e `/api/v1/organizations/{org}/studio-access`. As RPCs verificam os papéis no PostgreSQL e mantêm as alterações e eventos na mesma transação. A equipe Saints usa uma lista de operadores mantida no banco. A consulta de suporte devolve os metadados do estúdio após registrar motivo, ator e horário. [Relatório da Etapa 03](stages/ESTETICA_03_REPORT.md)

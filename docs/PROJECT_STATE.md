@@ -1,6 +1,12 @@
 # Estado do projeto
 
-## Estado atual (estúdio aberto em memória)
+## Estado atual · acesso automotivo autenticado
+
+Na prévia local com Supabase Saints, o cadastro por e-mail e senha inicia a sessão sem confirmação e provisiona automaticamente o workspace automotivo. O login abre o estúdio da conta. O fundador autorizou a aplicação das 30 migrations pendentes no projeto hospedado; o histórico remoto está alinhado às 36 migrations locais. A conta atual abriu **Hoje**, Agenda, Orçamentos, Clientes e veículos, Saints IA e Configurações na prévia. [Relatório do acesso imediato](stages/AUTH_SELF_SERVE_REPORT.md)
+
+O modo aberto em memória descrito abaixo permanece como registro da fase anterior e da configuração de demonstração; não descreve o fluxo autenticado usado na prévia atual.
+
+## Estado anterior (estúdio aberto em memória)
 
 A página inicial (`/`) apresenta o hero orbital (`HomeOrbitalHero`) com a proposta geral de gestão com IA da Saints e botão **Entrar** apontando direto para `/app`, sem login ou cadastro. O menu **Soluções** leva à página de **Estética Automotiva** (`/estetica-automotiva`), que reúne a demonstração interativa no celular, o bento dos módulos, os três benefícios resumidos, as funcionalidades do painel, o fluxo de cinco etapas, rotinas e dúvidas frequentes.
 

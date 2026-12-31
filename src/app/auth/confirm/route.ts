@@ -9,9 +9,10 @@ export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
   const recovery = type === "recovery" || req.nextUrl.searchParams.get("flow") === "recovery";
   const oauth = req.nextUrl.searchParams.get("flow") === "oauth";
-  let target = recovery ? "/forgot-password?invalid=1" : oauth ? "/login?invalid=1" : "/verify-email?invalid=1";
+  let target = recovery ? "/forgot-password?invalid=1" : oauth ? "/login?invalid=1" : "/login";
   if (authEnabled()) {
     const client = await authClient();
+    // Links de cadastro emitidos antes da mudança continuam válidos até expirar.
     if (hash && (type === "recovery" || type === "signup" || type === "email")) {
       const { error } = await client.auth.verifyOtp({ token_hash: hash, type });
       if (!error) target = type === "recovery" ? "/reset-password" : "/onboarding";

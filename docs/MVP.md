@@ -1,5 +1,15 @@
 # Saints · MVP demonstrativo
 
+## Acesso direto ao estúdio · 31 de dezembro de 2026
+
+O cadastro provisiona automaticamente o espaço automotivo e abre `/app` no próprio estúdio. O fluxo foi validado no provedor local simulado e em PostgreSQL embarcado; [o relatório de acesso imediato](stages/AUTH_SELF_SERVE_REPORT.md) registra arquivos, comandos e limites. O fundador autorizou a aplicação das 30 migrations pendentes no Supabase hospedado. O histórico remoto agora corresponde às 36 migrations locais. A conta atual, já autenticada, abriu o painel **Hoje** e as demais abas automotivas após atualizar a prévia; operações de gravação reais não foram exercitadas.
+
+## Cadastro e capacidade de autenticação · 31 de dezembro de 2026
+
+O projeto Supabase hospedado foi zerado por solicitação do fundador: 7 usuários excluídos; a conferência posterior mostrou 0 usuários, sessões, espaços, organizações, vínculos e registros comerciais nas tabelas existentes. O projeto continua no plano Free. Em **Authentication > Rate Limits**, os limites por IP foram alterados de 150 para 300 requisições de login/renovação e de 30 para 60 requisições de cadastro a cada 5 minutos; a página recarregada confirmou os valores. Essas taxas não representam a quantidade máxima de usuários cadastrados.
+
+`pnpm test:auth registration-capacity.spec.ts` passou no provedor local simulado, cobrindo cadastro imediato com nome, e-mail e senha, consulta externa de senhas indisponível, saída, aviso para e-mail já cadastrado e nova entrada. Os dados do estúdio são solicitados no onboarding. A verificação no Supabase hospedado após a exclusão ficou restrita às contagens e aos limites, para conservar o projeto sem contas de teste. A indisponibilidade da consulta externa reduz temporariamente a proteção contra senhas vazadas; a validação de tamanho e as regras do Supabase continuam ativas. A tipagem geral permanece bloqueada por três erros TS2367 preexistentes em `WorkspaceTools.tsx`.
+
 ## Revisão do workspace em 21 de dezembro de 2026
 
 Um build local iniciado com `SITE_ENVIRONMENT=production`, `SITE_INDEXING_ENABLED=true` e uma origem HTTPS fictícia devolvia `Disallow: /`. Com as rotas de indexação avaliadas por requisição, o mesmo build anunciou a origem HTTPS e listou a página de Estética Automotiva no sitemap. Iniciado por `pnpm preview:local`, devolveu `Disallow: /` e um sitemap vazio. `pnpm smoke:preview` passou nas sete rotas em loopback.

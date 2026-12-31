@@ -1,5 +1,9 @@
 # Decisões arquiteturais
 
+## Cadastro automotivo sem ativação manual · 31 de dezembro de 2026
+
+O fundador dispensou a liberação da equipe Saints para cada estúdio novo. O cadastro autenticado cria o workspace e o vínculo de Dono pelas regras existentes do banco; o segmento automotivo vem do padrão de `organizations.segment`. Espaços anteriores com Dono são associados ao segmento por migration específica. Falhas de provisionamento levam ao formulário de configuração; a interface não promete acesso aprovado pela equipe. O fundador autorizou a aplicação das 30 migrations pendentes no projeto Supabase Saints e o histórico remoto foi alinhado aos arquivos locais.
+
 ## Posicionamento atual · Estúdio aberto em memória
 
 Na fase atual, a página inicial (`/`) usa o hero orbital (`HomeOrbitalHero`) com apenas o botão **Entrar**, levando diretamente ao painel `/app` de **Estética Automotiva** em modo aberto com gravações em memória (sem links de `/login` ou `/register` e sem termos de piloto ou oferta empresarial). O menu **Soluções** direciona para `/estetica-automotiva`, com conteúdo resumido nos commits `730cef4`–`c2946bf`.

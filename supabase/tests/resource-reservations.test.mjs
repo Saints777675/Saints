@@ -312,7 +312,7 @@ test("reservas por box aplicam exclusão GiST, validação de orçamento aprovad
     );
     assert.equal((await first("select status from organization_resource_reservations where id=$1", [standaloneId])).status, "confirmed");
 
-    // Reschedule to free slot 14:00-16:00 on Box 2 SUCCEEDS, marks old row 'rescheduled' and frees 09:00-11:00
+    // Reschedule to free slot 14:00-16:00 on Box 2 SUCCEEDS, cancels the old row and frees 09:00-11:00
     const rescheduled = (
       await transitionRes(orgA, standaloneId, "reschedule", 3, {
         resource_id: studioA.box2,
@@ -323,7 +323,7 @@ test("reservas por box aplicam exclusão GiST, validação de orçamento aprovad
     ).result;
     assert.equal(rescheduled.previous_id, standaloneId);
     assert.equal(rescheduled.status, "pending_confirmation");
-    assert.equal((await first("select status from organization_resource_reservations where id=$1", [standaloneId])).status, "rescheduled");
+    assert.equal((await first("select status from organization_resource_reservations where id=$1", [standaloneId])).status, "cancelled");
 
     // Old slot 09:00-11:00 on Box 2 is now FREE!
     const { id: rebookedOldSlotId } = await createRes(orgA, {

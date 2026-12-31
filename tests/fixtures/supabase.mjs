@@ -145,6 +145,7 @@ const validGoogleReviewUrl = target => typeof target === "string" && target.leng
   || /^https:\/\/search\.google\.com\/local\/writereview\?placeid=[A-Za-z0-9_-]{10,120}$/.test(target)
 );
 let signupAutoConfirm = false;
+let automotiveDefault = process.env.SAINTS_FIXTURE_AUTOMOTIVE_DEFAULT === "1";
 const key = randomBytes(32);
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
@@ -573,6 +574,10 @@ const server = createServer(async (request, response) => {
   if (pathname === "/test/latest-email") return send(response, 200, emails.get(searchParams.get("address")) ?? null);
   if (pathname === "/test/signup-auto-confirm" && method === "POST") {
     signupAutoConfirm = (await read(request)).enabled === true;
+    return send(response, 204);
+  }
+  if (pathname === "/test/automotive-default" && method === "POST") {
+    automotiveDefault = (await read(request)).enabled === true;
     return send(response, 204);
   }
   if (pathname === "/test/connection-monitor" && method === "POST") {
@@ -2772,7 +2777,7 @@ const server = createServer(async (request, response) => {
         const record = await read(request);
         const organizationId = supportFixture ? await supportFixture.createWorkspace(id, record) : randomUUID();
         workspaces.set(id, { ...record, owner_id: id, organizationId });
-        if (process.env.SAINTS_FIXTURE_AUTOMOTIVE_DEFAULT === "1") studios.add(organizationId);
+        if (automotiveDefault) studios.add(organizationId);
         return send(response, 201);
       }
     }

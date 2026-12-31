@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { Button, Checkbox, Field } from "@/components/ui/controls";
-import { submitAccount, saveWorkspace, resendVerification } from "./actions";
+import { submitAccount, saveWorkspace } from "./actions";
 import { newPasswordLength } from "./password-policy";
 
 type SocialProvider = { id: string; label: string };
@@ -29,15 +29,6 @@ export function AccountForm({ mode, enabled, providers }: { mode: string; enable
   return <>
     <form action={action} className="sa-form">
       {registration && <Field name="name" label="Seu nome completo" help="" required maxLength={100} />}
-      {registration && (
-        <fieldset className="sa-studio-fieldset">
-          <legend>Dados da sua estética automotiva</legend>
-          <Field name="studio_name" label="Nome da estética automotiva" help="Nome exibido nos orçamentos e no link do Google Maps." required maxLength={100} />
-          <Field name="studio_location" label="Localização (cidade / bairro / UF)" help="Ex.: Laranjeiras, Serra - ES" required maxLength={120} />
-          <Field name="studio_address" label="Endereço completo" help="Ex.: Av. Central, 1240 — usado para gerar o link do Google Maps para avaliações." required maxLength={200} />
-          <Field name="studio_whatsapp" label="WhatsApp do estúdio" help="Ex.: (27) 99999-0000" type="tel" required maxLength={40} />
-        </fieldset>
-      )}
       {!reset && <Field name="email" label="E-mail" help="" type="email" autoComplete="email" required />}
       {mode !== "forgot-password" && <PasswordField name="password" help={registration || reset ? "De 6 a 12 caracteres. Senhas expostas em vazamentos são recusadas." : ""} autoComplete={mode === "login" ? "current-password" : "new-password"} reveal={!reset} />}
       {(registration || reset) && <PasswordField name="confirm" autoComplete="new-password" reveal={registration} />}
@@ -48,15 +39,6 @@ export function AccountForm({ mode, enabled, providers }: { mode: string; enable
     </form>
     {providers.length > 0 && <SocialSignIn providers={providers} remember={remember} />}
   </>;
-}
-
-export function VerificationResendForm({ enabled }: { enabled: boolean }) {
-  const [message, action, pending] = useActionState(resendVerification, "");
-  return <form action={action} className="sa-form">
-    <Field name="email" label="E-mail cadastrado" help="Enviaremos um novo link de confirmação." type="email" autoComplete="email" required />
-    <p role="status">{message}</p>
-    <Button type="submit" disabled={!enabled || pending}>{pending ? "Enviando…" : "Reenviar confirmação"}</Button>
-  </form>;
 }
 
 function SocialSignIn({ providers, remember }: { providers: readonly SocialProvider[]; remember: boolean }) {

@@ -1,7 +1,7 @@
-import { AccountPage } from "@/features/account/AccountPage";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default function Page(props: { searchParams: Promise<{ invalid?: string }> }) {
-  return <AccountPage mode="verify-email" searchParams={props.searchParams} />;
+export default function Page() {
+  redirect("/login");
 }

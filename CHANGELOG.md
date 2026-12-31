@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-12-31 · Cadastro com acesso imediato
+
+- Novos cadastros provisionam automaticamente o workspace automotivo e abrem `/app` com a organização selecionada. O login também provisiona o espaço quando uma conta antiga ainda não o possui. A tela de espera por ativação da equipe foi retirada. A migration `20261231120000_automotive_self_serve.sql` associa espaços anteriores com Dono ao segmento. Com autorização do fundador, as 30 migrations pendentes foram aplicadas ao Supabase Saints; as 36 versões remotas correspondem às locais.
+- Corrige a barra de ferramentas do workspace para exibir a busca, restabelecendo a tipagem e o build. Atualiza a expectativa do teste de remarcação para o estado `cancelled` já usado pela Agenda.
+- Novas contas entram no onboarding na mesma sessão, sem envio obrigatório de e-mail. Removidos a tela de espera e o reenvio de confirmação. A rota antiga leva ao login e os links já emitidos continuam válidos até expirar.
+- O cadastro pede nome, e-mail e senha; a configuração do estúdio ocorre no onboarding. A checagem externa de senhas faz uma segunda tentativa e não interrompe o cadastro se o serviço estiver indisponível; senhas identificadas como vazadas continuam bloqueadas. O formulário informa quando o e-mail já pertence a uma conta e indica a entrada com a senha existente.
+- A pedido do fundador, foram excluídas as 7 contas do projeto Supabase Saints e seus dados vinculados. As contagens verificadas depois foram zero para usuários, sessões, espaços, organizações e registros comerciais existentes nesse ambiente. Os limites por IP foram ampliados para 300 requisições de login/renovação e 60 de cadastro por 5 minutos.
+
 ## 2026-12-28 · Sprint 6 · Diagnósticos comerciais da Saints IA e ativação controlada em staging
 
 - Adiciona os dois diagnósticos comerciais na Central operacional da Saints IA (`src/features/assistant/ai-diagnostics.ts`, `src/features/assistant/ai-operations-contract.ts`, `src/server/modules/assistant/operations.ts`, `src/features/assistant/OperationalAssistantPanel.tsx` e `src/styles/saints-ai-ops.css`):

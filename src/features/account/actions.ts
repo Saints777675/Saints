@@ -5,6 +5,7 @@ import { authClient, authEnabled, requireUser, setSessionPersistence } from "@/l
 import { siteOrigin } from "@/config/site";
 import { leakedPasswordError } from "@/server/modules/account/password-breach";
 import { postLoginWorkspace } from "@/server/modules/organizations/experience";
+import { ensureAutomotiveWorkspace } from "@/server/modules/organizations/bootstrap";
 import { listOrganizations } from "@/server/modules/organizations/access";
 import { formatStudioLocationLine } from "@/features/reviews/google-maps-link";
 import { newPasswordLength, newPasswordRange } from "./password-policy";
@@ -24,8 +25,12 @@ export async function submitAccount(mode: string, _state: string, form: FormData
     if (!pass || pass.length > 128) return "Confira suas credenciais.";
     await setSessionPersistence(form.has("remember"));
     const client = await authClient();
-    const { error } = await client.auth.signInWithPassword({ email: address, password: pass });
-    if (error) return "Não foi possível entrar. Confira suas credenciais e a confirmação de e-mail.";
+    const { error, data } = await client.auth.signInWithPassword({ email: address, password: pass });
+    if (error) return "Não foi possível entrar. Confira seu e-mail e sua senha.";
+    if (data.user) {
+      const name = typeof data.user.user_metadata?.full_name === "string" ? data.user.user_metadata.full_name : "Meu perfil";
+      if (!await ensureAutomotiveWorkspace(client, data.user.id, name)) redirect("/onboarding");
+    }
     redirect(await postLoginWorkspace());
   }
   if (mode === "forgot-password") {
@@ -45,15 +50,7 @@ export async function submitAccount(mode: string, _state: string, form: FormData
     redirect("/app");
   }
   if (mode !== "register") return "Operação indisponível.";
-  const studioName = value("studio_name").trim();
-  const studioLocation = value("studio_location").trim();
-  const studioAddress = value("studio_address").trim();
-  const studioWhatsapp = value("studio_whatsapp").trim();
   if (!short.safeParse(value("name")).success || !form.has("terms")) return "Confira o nome e o aceite dos termos.";
-  if (!short.safeParse(studioName).success || studioLocation.length < 2 || studioAddress.length < 3 || studioWhatsapp.replace(/\D/g, "").length < 10) {
-    return "Informe o nome da estética automotiva, a localização, o endereço completo e o WhatsApp do estúdio.";
-  }
-  if (!site) return "O endereço de confirmação precisa ser configurado.";
   const warning = await leakedPasswordError(pass);
   if (warning) return warning;
   await setSessionPersistence(form.has("remember"));
@@ -62,37 +59,19 @@ export async function submitAccount(mode: string, _state: string, form: FormData
     email: address,
     password: pass,
     options: {
-      emailRedirectTo: site + "/auth/confirm",
       data: {
         full_name: value("name").trim(),
-        company: studioName,
-        studio_name: studioName,
-        studio_location: studioLocation.slice(0, 120),
-        studio_address: studioAddress.slice(0, 200),
-        studio_whatsapp: studioWhatsapp.slice(0, 40),
         terms_version: "minuta-1",
       },
     },
   });
+  if (error?.code === "user_already_exists" || (error?.status === 422 && /user_already_exists|user already registered/i.test(error.message))) {
+    return "Este e-mail já tem uma conta na Saints. Use Entrar com a senha dessa conta.";
+  }
   if (error) return "Não foi possível concluir o cadastro. Confira os dados e tente mais tarde.";
-  redirect(data.session ? "/onboarding" : "/verify-email");
-}
-
-export async function resendVerification(_state: string, form: FormData): Promise<string> {
-  if (!authEnabled()) return "O acesso a contas está indisponível neste ambiente.";
-  const address = String(form.get("email") ?? "").trim();
-  if (!email.safeParse(address).success) return "Informe um endereço de e-mail válido.";
-  const site = siteOrigin();
-  if (!site) return "O endereço de confirmação ainda não está configurado.";
-  const client = await authClient();
-  const { error } = await client.auth.resend({
-    type: "signup",
-    email: address,
-    options: { emailRedirectTo: site + "/auth/confirm" },
-  });
-  if (error?.status === 429) return "Aguarde alguns minutos antes de pedir outro e-mail.";
-  if (error) return "Não foi possível reenviar agora. Confira o endereço e tente novamente.";
-  return "Se o cadastro existir, enviamos um novo link de confirmação. Confira também o spam.";
+  if (!data.session) return "Não foi possível iniciar a sessão. Tente entrar com seu e-mail e sua senha.";
+  if (!data.user || !await ensureAutomotiveWorkspace(client, data.user.id, value("name"))) redirect("/onboarding");
+  redirect(await postLoginWorkspace());
 }
 
 export async function signOut() {
