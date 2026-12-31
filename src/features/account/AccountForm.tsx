@@ -32,7 +32,7 @@ export function AccountForm({ mode, enabled, providers }: { mode: string; enable
       {!reset && <Field name="email" label="E-mail" help="" type="email" autoComplete="email" required />}
       {mode !== "forgot-password" && <PasswordField name="password" help={registration || reset ? "De 6 a 12 caracteres. Senhas expostas em vazamentos são recusadas." : ""} autoComplete={mode === "login" ? "current-password" : "new-password"} reveal={!reset} />}
       {(registration || reset) && <PasswordField name="confirm" autoComplete="new-password" reveal={registration} />}
-      {registration && <Checkbox name="terms" required>Aceito os <a href="/terms" target="_blank" rel="noreferrer">Termos de Uso</a>.</Checkbox>}
+      {registration && <Checkbox name="terms" required>Aceito os <a href="/terms" target="_blank" rel="noopener noreferrer">Termos de Uso</a>.</Checkbox>}
       {(registration || mode === "login") && <Checkbox name="remember" checked={remember} onChange={event => setRemember(event.target.checked)}>Manter conectado neste navegador</Checkbox>}
       <p role="status">{message || (!enabled && "Contas indisponíveis neste ambiente.")}</p>
       <Button type="submit" disabled={!enabled || pending}>{pending ? "Aguarde…" : registration ? "Criar conta" : reset ? "Alterar senha" : mode === "login" ? "Entrar" : "Solicitar recuperação"}</Button>

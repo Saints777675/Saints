@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "@/lib/validation.mjs";
 import { authConfiguration, openStudioAccessEnabled } from "@/config/environment";
@@ -19,8 +20,14 @@ import {
 } from "@/features/commercial/studio-quote-contract";
 
 const pageSize = 25;
-const limitPublicRead = minuteLimit(900);
-const limitPublicDecision = minuteLimit(180);
+const limitPublicReadByToken = minuteLimit(60);
+const limitPublicReadAggregate = minuteLimit(1800);
+const limitPublicDecisionByToken = minuteLimit(20);
+const limitPublicDecisionAggregate = minuteLimit(360);
+
+function tokenRateKey(token: string) {
+  return createHash("sha256").update(token).digest("hex").slice(0, 24);
+}
 
 export async function readStudioQuotes(org:string, options:{id?:string;status?:StudioQuoteStatus;page:number}) {
   const {client,organizationId,segment} = await organizationAccess(org,"read",true);
@@ -56,7 +63,8 @@ function publicFailure(error:{code:string}) {
 
 export async function readPublicStudioQuote(token:string) {
   if (!quoteToken.safeParse(token).success) return null;
-  limitPublicRead("public-quotes");
+  limitPublicReadByToken(tokenRateKey(token));
+  limitPublicReadAggregate("public-quotes");
   const {data,error} = await publicClient().rpc("read_studio_quote_link",{token});
   if (error) throw publicFailure(error);
   return data==null?null:parse(publicStudioQuote,data);
@@ -71,8 +79,9 @@ const publicResult = z.union([
   z.object({error:z.enum(["not_found","quote_decided","quote_expired"])}),
 ]);
 export async function decidePublicStudioQuote(rawToken:string,body:unknown) {
-  limitPublicDecision("public-quotes");
   const token = parse(quoteToken,rawToken);
+  limitPublicDecisionByToken(tokenRateKey(token));
+  limitPublicDecisionAggregate("public-quotes");
   const {decision} = parse(publicQuoteDecision,body);
   const {data,error} = await publicClient().rpc("decide_studio_quote_link",{token,decision});
   if (error) throw publicFailure(error);

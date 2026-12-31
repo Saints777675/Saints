@@ -439,7 +439,7 @@ export function AgendaDetailPanel({
         {!isBlock && reservation.contact_phone && (
           <p className="agenda-detail-sub">
             {whatsappHref ? (
-              <a className="agenda-whatsapp-link" href={whatsappHref} target="_blank" rel="noreferrer">
+              <a className="agenda-whatsapp-link" href={whatsappHref} target="_blank" rel="noopener noreferrer">
                 WhatsApp: {reservation.contact_phone}
               </a>
             ) : (

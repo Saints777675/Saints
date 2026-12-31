@@ -47,6 +47,7 @@ export async function submitAccount(mode: string, _state: string, form: FormData
     if (warning) return warning;
     const { error } = await client.auth.updateUser({ password: pass });
     if (error) return "Solicite um novo link de recuperação ou escolha outra senha.";
+    await client.auth.signOut({ scope: "others" }).catch(() => undefined);
     redirect("/app");
   }
   if (mode !== "register") return "Operação indisponível.";

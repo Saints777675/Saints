@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "@/lib/validation.mjs";
+import { authConfiguration } from "@/config/environment";
 import { authEnabled, isOpenStudioMode } from "@/lib/auth";
 import { ApiError, parse } from "@/server/core/api";
 import { minuteLimit } from "@/server/core/rate-limit";
@@ -1089,7 +1090,22 @@ export async function readAttendancePhoto(
     throw new ApiError("unavailable");
   }
 
-  const upstream = await fetch(signedRes.data.signedUrl, { cache: "no-store" });
+  let signedUrl: URL;
+  try {
+    signedUrl = new URL(signedRes.data.signedUrl);
+  } catch {
+    throw new ApiError("unavailable");
+  }
+  const expectedProviderOrigin = authConfiguration()?.provider;
+  if (!expectedProviderOrigin || signedUrl.origin !== expectedProviderOrigin) {
+    throw new ApiError("unavailable");
+  }
+
+  const upstream = await fetch(signedUrl.href, {
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
   if (!upstream.ok) {
     throw new ApiError("unavailable");
   }
