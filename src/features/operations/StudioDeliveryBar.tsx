@@ -122,7 +122,7 @@ function DeliveryForm({ organizationId, entry, todayDate, onDelivered }: Deliver
         </div>
         <Button type="submit" variant="primary" disabled={submitting}>
           <CheckCircle2 size={16} aria-hidden="true" />
-          {submitting ? "Concluindo entrega…" : "Concluir entrega e salvar retorno manual"}
+          {submitting ? "Concluindo entrega…" : "Concluir entrega e salvar lembrete"}
         </Button>
       </div>
 

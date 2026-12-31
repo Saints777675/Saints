@@ -38,7 +38,7 @@ export async function CommercialPage({organization,view="leads",record,deal,cont
       ])
     : [undefined, null];
   const [title,description]=studioContacts
-    ? ["Clientes e veículos","Vincule vários veículos por cliente e acompanhe a lista manual de retornos de manutenção."]
+    ? ["Clientes e veículos","Cadastre veículos por cliente e acompanhe os lembretes de manutenção."]
     : active.segment && view==="opportunities" && !openOnly
     ? ["Orçamentos","Acompanhe cada pedido de orçamento e a próxima conversa com o cliente."]
     : openOnly?["Orçamentos em aberto","Consulte os orçamentos abertos e organize o próximo retorno."]:essential&&view==="opportunities"
@@ -55,7 +55,7 @@ export async function CommercialPage({organization,view="leads",record,deal,cont
       {Object.entries(commercialLabels).map(([key,[label]])=><Link key={key} className="button secondary" aria-current={view===key?"page":undefined} prefetch={false} href={commercialUrl(active.id,key as CommercialView)}>{label}</Link>)}
     </nav>}
     <CommercialWorkspace key={`${active.id}/${view}/${record??""}/${deal??""}/${contact??""}/${String(offer)}/${openOnly}`} organization={active.id} role={active.role} essential={essential} view={view} record={record} deal={deal} contact={contact} offer={offer} openOnly={openOnly} studioContacts={studioContacts} initialReturns={initialReturns}/>
-    {studioProfile && <StudioGoogleMapsReviewCard initialProfile={studioProfile}/>}
+    {studioContacts && studioProfile && <StudioGoogleMapsReviewCard initialProfile={studioProfile}/>}
     {!essential&&view==="opportunities"&&!record&&active.role!=="viewer"&&<CommercialCrmBuilder organizationId={active.id}/>}
   </section>;
 }

@@ -4,8 +4,6 @@ import { z } from "@/lib/validation.mjs";
 import { ApiError } from "@/server/core/api";
 import { readApprovedQuoteReceipt, readStudioQuotes } from "@/server/modules/crm/studio-quotes";
 import { readActiveCatalog } from "@/server/modules/organizations/catalog";
-import { readStudioEstablishmentProfile } from "@/server/modules/organizations/studio-profile";
-import { StudioGoogleMapsReviewCard } from "@/features/reviews/StudioGoogleMapsReviewCard";
 import { displayDate } from "@/features/crm/follow-ups";
 import { ApprovedQuoteReceiptPanel } from "./ApprovedQuoteReceiptPanel";
 import { formatDealAmount } from "./deal-money";
@@ -36,13 +34,10 @@ export async function StudioQuotes({organization,timeZone,id,options,writable}:{
 }) {
   const status = studioQuoteStatus.safeParse(options.status).data;
   const page = z.coerce.number().int().min(1).max(500).safeParse(options.page).data??1;
-  const [listing, studioProfile] = await Promise.all([
-    readStudioQuotes(organization,{id,status,page}).catch(error=>{
+  const listing = await readStudioQuotes(organization,{id,status,page}).catch(error=>{
       if (error instanceof ApiError && (error.code==="not_found"||error.code==="invalid")) notFound();
       return null;
-    }),
-    readStudioEstablishmentProfile(organization).catch(()=>null),
-  ]);
+    });
   if (!listing) return <section className="commercial-page"><h1>Orçamentos</h1><p role="alert">Os orçamentos estão indisponíveis neste ambiente.</p></section>;
   const quote = id?listing.rows[0]:undefined;
   const edit = writable&&quote?.status==="draft"&&options.editar==="1";
@@ -83,7 +78,6 @@ export async function StudioQuotes({organization,timeZone,id,options,writable}:{
         quoteTitle={quote.title}
       />}
       {writable&&(quote.status==="draft"||quote.status==="sent")&&<div className="quote-print-hidden"><StudioQuoteShare organization={organization} id={quote.id} version={quote.current_version}/></div>}
-      {studioProfile && <StudioGoogleMapsReviewCard initialProfile={studioProfile} clientName={quote.client_name}/>}
     </section>;
   }
 
@@ -107,6 +101,5 @@ export async function StudioQuotes({organization,timeZone,id,options,writable}:{
         {listing.more&&page<500&&<Link className="button secondary" prefetch={false} href={studioQuoteUrl(organization,{status,page:page+1})}>Próxima</Link>}
       </nav>}
     </section>
-    {studioProfile && <StudioGoogleMapsReviewCard initialProfile={studioProfile}/>}
   </section>;
 }

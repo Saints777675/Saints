@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AccountForm } from "./AccountForm";
+import { AccountForm, VerificationResendForm } from "./AccountForm";
 import { PublicFrame } from "@/components/layout/PublicFrame";
 import { isDemoMode } from "@/config/site";
 import { authEnabled, loadIdentity, requireUser } from "@/lib/auth";
@@ -34,6 +34,7 @@ export async function AccountPage({ mode, searchParams }: { mode: keyof typeof t
       <>
         <p>{invalid ? "O link expirou ou já foi utilizado. Abra o e-mail mais recente ou entre se já confirmou o endereço." : "Abra o link no e-mail para confirmar sua conta. A Saints vai abrir a tela onde você dá um nome ao seu espaço."}</p>
         <p>Se a mensagem não chegou, confira o spam. Se você digitou o endereço errado, volte ao cadastro para corrigir.</p>
+        <VerificationResendForm enabled={enabled} />
       </> :
       <AccountForm mode={mode} enabled={enabled} providers={providers} />}
     <div className="sa-links">

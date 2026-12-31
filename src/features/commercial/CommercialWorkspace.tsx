@@ -31,7 +31,6 @@ export type CommercialData = {
   services?:StudioService[];
 };
 type Props = {organization:string; essential:boolean; role:"owner"|"admin"|"member"|"viewer"; view:CommercialView; record?:string; deal?:string; contact?:string; offer?:boolean;openOnly?:boolean;studioContacts?:boolean;initialReturns?:StudioReturnsSnapshot|null};
-const activityLabels:Record<string,string>={lead_created:"Lead criado",lead_status:"Status alterado",lead_follow_up:"Retorno atualizado",deal_created:"Negociação criada",stage_changed:"Etapa alterada",deal_archived:"Negociação arquivada",deal_restored:"Negociação restaurada",customer_created:"Cliente cadastrado",contact_updated:"Contato atualizado",note:"Anotação",response:"Resposta registrada",proposal_approved:"Proposta aprovada",proposal_version:"Nova versão de documento",complete:"Retorno concluído",reschedule:"Retorno reagendado",won:"Negociação ganha",lost:"Negociação perdida",reopen:"Negociação reaberta"};
 const initialSettings:ViewSettings = {layout:"board", group:"stage", columns:[...dealColumns],sort:"recent"};
 const filterable = new Set<CommercialView>(["leads","opportunities","contacts","proposals","documents"]);
 
@@ -49,18 +48,7 @@ async function json<T>(url:string,options:RequestInit) {
   return payload.data;
 }
 
-function History({organization,values,members}:{organization:string;values:Activity[];members:CommercialData["members"]}) {
-  return <section className="sa-card" aria-label="Histórico comercial"><h2>Histórico comercial</h2>
-    {values.length?<ul className="commercial-rows">{values.map(entry=>{
-      const link=entry.opportunity_id?commercialUrl(organization,"opportunities",{id:entry.opportunity_id}):entry.lead_id?commercialUrl(organization,"leads",{id:entry.lead_id}):entry.contact_id?commercialUrl(organization,"contacts",{id:entry.contact_id}):null;
-      return <li key={entry.id}><strong>{activityLabels[entry.kind]??entry.kind}</strong><span>{displayDate(entry.created_at.slice(0,10))} · {members.find(member=>member.id===entry.actor_id)?.label??"Workspace"}</span>{entry.detail&&<p>{entry.detail}</p>}{link&&<Link className="button secondary" href={link} prefetch={false}>Abrir registro</Link>}</li>;
-    })}</ul>:<p>O histórico aparece aqui quando houver atividade.</p>}
-  </section>;
-}
-
-function Related({organization,view,id,data,writable,dispatch,studio}:{organization:string;view:"leads"|"opportunities"|"contacts";id:string;data:CommercialData;writable:boolean;dispatch:(command:CommercialCommand)=>Promise<unknown>;studio:boolean}) {
-  const [pending,setPending]=useState(false);
-  const [message,setMessage]=useState("");
+function Related({organization,view,id,data,writable,studio}:{organization:string;view:"leads"|"opportunities"|"contacts";id:string;data:CommercialData;writable:boolean;studio:boolean}) {
   const deal = view === "opportunities" ? data.rows[0] as Negotiation : undefined;
   return <>
     {Boolean(data.relatedDeals.length||data.relatedDocuments.length||data.relatedContacts.length)&&<section className="sa-card" aria-label="Registros relacionados"><h2>Registros relacionados</h2>
@@ -68,20 +56,6 @@ function Related({organization,view,id,data,writable,dispatch,studio}:{organizat
       {data.relatedDocuments.map(item=><li key={item.id}><Link href={commercialUrl(organization,studio?"proposals":"documents",{id:item.id})} prefetch={false}>{item.title}</Link></li>)}
       {data.relatedContacts.filter(person=>person.id!==id).map(person=><li key={person.id}><Link href={commercialUrl(organization,"contacts",{id:person.id})} prefetch={false}>{person.name}</Link><span>Contato da mesma empresa</span></li>)}</ul>
     </section>}
-    <History organization={organization} members={data.members} values={data.entries}/>
-    {writable&&<details className="sa-card"><summary>Registrar nota ou resposta</summary><form className="sa-form" onSubmit={async event=>{
-      event.preventDefault();if(pending)return;
-      const form=event.currentTarget, values=new FormData(form);
-      setPending(true);setMessage("");
-      try {
-        await dispatch({action:"activity",id,resource:view==="leads"?"lead":view==="contacts"?"contact":"deal",kind:values.get("kind")==="response"?"response":"note",note:String(values.get("note")??"")});
-        form.reset();setMessage("Atividade registrada.");
-      } catch {setMessage("A atividade não foi registrada. Confira a mensagem acima.");}
-      finally {setPending(false);}
-    }}>
-      <label>Tipo<select name="kind"><option value="note">Anotação</option><option value="response">Resposta recebida</option></select></label><label>Registro<textarea name="note" maxLength={500} required/></label>
-      <Button type="submit" disabled={pending}>Salvar atividade</Button><span role="status">{message}</span>
-    </form></details>}
     {!studio&&<CommercialAssistantTools organizationId={organization} canWrite={writable} leadId={view==="leads"?id:undefined} contactId={view==="contacts"?id:undefined} crmId={deal?.crm_id} opportunityId={deal?.id}/>}
   </>;
 }
@@ -179,9 +153,8 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
       {view==="opportunities"&&<Deals essential={essential} organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} settings={settings} onSettings={next=>{setSettings(next);setPage(1);}}/>}
       {view==="contacts"&&<Contacts organization={organization} record={record} data={data} dispatch={dispatch} writable={writable} canDeleteHistory={role==="owner"||role==="admin"} studio={studioContacts} vehiclePage={page} onVehiclePage={setPage}/>}
       {(view==="documents"||view==="proposals")&&<Documents organization={organization} data={data} record={record} defaultDeal={deal} defaultContact={contact} dispatch={dispatch} refresh={refresh} writable={writable}/>}
-      {view==="activities"&&<History organization={organization} values={data.rows as Activity[]} members={data.members}/>}
       {view==="follow-ups"&&<Returns organization={organization} data={data}/>}
-      {record&&(view==="leads"||view==="opportunities"||view==="contacts")&&<Related organization={organization} view={view} id={record} data={data} writable={writable} dispatch={dispatch} studio={studioContacts}/>}
+      {record&&(view==="leads"||view==="opportunities"||view==="contacts")&&<Related organization={organization} view={view} id={record} data={data} writable={writable} studio={studioContacts}/>}
       {!record&&(page>1||data.more)&&<nav className="sa-actions" aria-label="Paginação comercial"><Button variant="secondary" disabled={page===1||loading} onClick={()=>setPage(page-1)}>Anterior</Button><span>Página {page}</span><Button variant="secondary" disabled={!data.more||loading} onClick={()=>setPage(page+1)}>Próxima</Button></nav>}
     </>}
   </div>;
@@ -208,9 +181,9 @@ export function CommercialWorkspace({organization,role,view,record,deal,contact,
       }
     />
   ) : (
-    <section className="returns-panel" aria-label="Lista de retorno manual">
-      <h2>Lista de retorno manual</h2>
-      <p role="status">A lista de retorno manual está indisponível neste ambiente.</p>
+    <section className="returns-panel" aria-label="Lembretes">
+      <h2>Lembretes</h2>
+      <p role="status">Os lembretes estão indisponíveis neste ambiente.</p>
     </section>
   );
 

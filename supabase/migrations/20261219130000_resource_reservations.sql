@@ -8,6 +8,7 @@ create table public.organization_resource_reservations (
   status text not null check (status in (
     'pending_confirmation',
     'confirmed',
+    'in_progress',
     'rescheduled',
     'no_show',
     'cancelled',
@@ -39,7 +40,7 @@ create table public.organization_resource_reservations (
       and service_id is not null
       and btrim(service_description) <> ''
       and block_reason = ''
-      and status in ('pending_confirmation', 'confirmed', 'rescheduled', 'no_show', 'cancelled', 'completed')
+      and status in ('pending_confirmation', 'confirmed', 'in_progress', 'rescheduled', 'no_show', 'cancelled', 'completed')
     )
     or (
       kind = 'block'
@@ -69,7 +70,7 @@ create table public.organization_resource_reservations (
       organization_id with =,
       resource_id with =,
       slot_range with &&
-    ) where (status in ('pending_confirmation', 'confirmed', 'blocked'))
+    ) where (status in ('pending_confirmation', 'confirmed', 'in_progress', 'blocked'))
 );
 
 create index organization_resource_reservations_window
@@ -87,6 +88,7 @@ create table public.organization_resource_reservation_events (
   action text not null check (action in (
     'created',
     'confirmed',
+    'started',
     'rescheduled',
     'no_show',
     'cancelled',
@@ -97,6 +99,7 @@ create table public.organization_resource_reservation_events (
   previous_status text check (previous_status in (
     'pending_confirmation',
     'confirmed',
+    'in_progress',
     'rescheduled',
     'no_show',
     'cancelled',
@@ -106,6 +109,7 @@ create table public.organization_resource_reservation_events (
   next_status text not null check (next_status in (
     'pending_confirmation',
     'confirmed',
+    'in_progress',
     'rescheduled',
     'no_show',
     'cancelled',
@@ -340,7 +344,7 @@ begin
     raise sqlstate '23514';
   end if;
 
-  if p_action not in ('confirm', 'reschedule', 'no_show', 'cancel', 'complete', 'update_details') then
+  if p_action not in ('confirm', 'start', 'reschedule', 'no_show', 'cancel', 'complete', 'update_details') then
     raise sqlstate '23514';
   end if;
 
@@ -356,7 +360,8 @@ begin
     raise sqlstate '40001';
   end if;
 
-  if current_row.status not in ('pending_confirmation', 'confirmed', 'blocked') then
+  if current_row.status not in ('pending_confirmation', 'confirmed', 'in_progress', 'blocked')
+     and not (p_action = 'cancel' and current_row.status = 'no_show') then
     raise sqlstate '40001';
   end if;
 
@@ -374,7 +379,7 @@ begin
     end if;
 
     update public.organization_resource_reservations
-    set status = 'rescheduled',
+    set status = 'cancelled',
         revision = current_row.revision + 1,
         updated_at = v_stamp
     where organization_id = p_org and id = current_row.id;
@@ -387,8 +392,8 @@ begin
       next_starts_at, next_ends_at,
       note
     ) values (
-      p_org, current_row.id, 'rescheduled', actor,
-      current_row.status, 'rescheduled',
+      p_org, current_row.id, 'cancelled', actor,
+      current_row.status, 'cancelled',
       current_row.resource_id, v_target_resource,
       current_row.starts_at, current_row.ends_at,
       p_starts_at, p_ends_at,
@@ -480,6 +485,12 @@ begin
     end if;
     v_next_status := 'confirmed';
     v_event_action := 'confirmed';
+  elsif p_action = 'start' then
+    if current_row.kind <> 'reservation' or current_row.status <> 'confirmed' then
+      raise sqlstate '40001';
+    end if;
+    v_next_status := 'in_progress';
+    v_event_action := 'started';
   elsif p_action = 'no_show' then
     if current_row.kind <> 'reservation' then
       raise sqlstate '40001';

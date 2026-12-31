@@ -30,7 +30,7 @@ export const knowledge: readonly Answer[] = [
   [
     "Quem precisa de retorno de manutenção?",
     "retorno retornos manutencao lembrete whatsapp",
-    "Confira a Lista de retorno manual na tela Hoje ou em Clientes e veículos. Edite a mensagem, abra o WhatsApp manualmente e marque se o contato gerou uma nova reserva.",
+    "Confira os Lembretes na tela Hoje ou em Clientes e veículos. Edite a mensagem, abra o WhatsApp manualmente e marque se o contato gerou uma nova reserva.",
     "agenda",
   ],
   [

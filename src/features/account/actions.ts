@@ -78,6 +78,23 @@ export async function submitAccount(mode: string, _state: string, form: FormData
   redirect(data.session ? "/onboarding" : "/verify-email");
 }
 
+export async function resendVerification(_state: string, form: FormData): Promise<string> {
+  if (!authEnabled()) return "O acesso a contas está indisponível neste ambiente.";
+  const address = String(form.get("email") ?? "").trim();
+  if (!email.safeParse(address).success) return "Informe um endereço de e-mail válido.";
+  const site = siteOrigin();
+  if (!site) return "O endereço de confirmação ainda não está configurado.";
+  const client = await authClient();
+  const { error } = await client.auth.resend({
+    type: "signup",
+    email: address,
+    options: { emailRedirectTo: site + "/auth/confirm" },
+  });
+  if (error?.status === 429) return "Aguarde alguns minutos antes de pedir outro e-mail.";
+  if (error) return "Não foi possível reenviar agora. Confira o endereço e tente novamente.";
+  return "Se o cadastro existir, enviamos um novo link de confirmação. Confira também o spam.";
+}
+
 export async function signOut() {
   const { client } = await requireUser();
   const { error } = await client.auth.signOut({ scope: "local" });

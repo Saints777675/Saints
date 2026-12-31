@@ -226,7 +226,7 @@ export function StudioReturnsPanel({
           <span className="returns-panel-kicker">Manutenção</span>
           <span className="returns-manual-pill">Manual</span>
         </div>
-        <HeadingTag id={headingId}>Lista de retorno manual</HeadingTag>
+        <HeadingTag id={headingId}>Lembretes</HeadingTag>
         <p className="returns-panel-subtitle">
           Próximas manutenções registradas ao entregar cada veículo.
         </p>
@@ -313,6 +313,9 @@ export function StudioReturnsPanel({
                     </p>
                     <p className="returns-item-meta">
                       {item.contact_name} · {item.service_name}
+                    </p>
+                    <p className="returns-item-meta">
+                      WhatsApp: {item.contact_phone || "não informado"}
                     </p>
                   </div>
                   <span className="today-status-pill" data-tone={dueInfo.bucket}>

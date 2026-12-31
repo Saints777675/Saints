@@ -37,7 +37,7 @@ export function Contacts({organization,record,data,dispatch,writable,canDeleteHi
   }
 
   if(record) return current?<section className="sa-card" aria-label="Perfil do contato">
-    <div className="commercial-detail-heading"><div><p>{current.customer_at?"Cliente":"Contato"}</p><h2>{current.name}</h2></div><Link prefetch={false} className="button secondary" href={commercialUrl(organization,"contacts")}>Ver todos</Link></div>
+    <div className="commercial-detail-heading"><div><p>{current.customer_at?"Cliente":"Contato"}</p><h2>{current.name}</h2></div><Link prefetch={false} className="button secondary" href={commercialUrl(organization,"contacts")}>Voltar para clientes</Link></div>
     <dl className="commercial-data"><div><dt>E-mail</dt><dd>{current.email||"Não informado"}</dd></div><div><dt>{studio?"WhatsApp":"Telefone"}</dt><dd>{current.phone||"Não informado"}</dd></div>{!studio&&<div><dt>Empresa</dt><dd>{data.companies.find(item=>item.id===current.company_id)?.name||"Não informada"}</dd></div>}</dl>
     {current.notes&&<p className="commercial-note">{current.notes}</p>}
     {writable&&<>
@@ -52,14 +52,15 @@ export function Contacts({organization,record,data,dispatch,writable,canDeleteHi
     </>}
     {studio && <CustomerVehicles vehicles={data.vehicles} page={vehiclePage} more={data.moreVehicles}
       onPage={onVehiclePage} writable={writable&&!current.archived_at}
-      onLink={vehicle=>dispatch({action:"link_vehicle",contact:current.id,vehicle})}/>}
+      onLink={vehicle=>dispatch({action:"link_vehicle",contact:current.id,vehicle})}
+      onUpdate={(id,vehicle)=>dispatch({action:"update_vehicle",id,vehicle})}/>}
     {!studio&&<ContactReviewControls organization={organization} contactId={current.id} writable={writable} canDeleteHistory={canDeleteHistory}/>}
     <p role="status">{message}</p>
   </section>:null;
 
   return <>
     {writable&&<details className="sa-card" open={rows.length===0||undefined}><summary>{studio?"Novo cliente":"Cadastrar contato ou cliente"}</summary>
-      <p>Preencha o nome para começar. Os demais dados podem ser incluídos depois.</p>
+      <p>Comece pelo nome. Você pode completar os dados depois.</p>
       <Form label={studio?"Salvar cliente":"Cadastrar contato"} onSave={async values=>{
         const response=await dispatch({action:"create_contact",contact:{name:field(values,"name"),email:field(values,"email"),phone:field(values,"phone"),company:field(values,"company"),customer:studio||values.has("customer")}});
         if(response&&typeof response==="object"&&"id" in response&&typeof response.id==="string")router.push(commercialUrl(organization,"contacts",{id:response.id}));
@@ -70,7 +71,7 @@ export function Contacts({organization,record,data,dispatch,writable,canDeleteHi
         {!studio&&<label className="checkbox"><input name="customer" type="checkbox"/> Já é cliente</label>}
       </Form>
     </details>}
-    <section className="sa-card"><h2>{studio?"Clientes e contatos do estúdio":"Contatos do espaço"}</h2>{rows.length?<ul className={studio?"commercial-rows studio-contact-list":"commercial-rows"}>{rows.map(item=><li key={item.id}>
+    <section className="sa-card"><h2>{studio?"Clientes":"Contatos do espaço"}</h2>{rows.length?<ul className={studio?"commercial-rows studio-contact-list":"commercial-rows"}>{rows.map(item=><li key={item.id}>
       <Link href={commercialUrl(organization,"contacts",{id:item.id})} prefetch={false}>{item.name}</Link>
       <span>{item.customer_at?"Cliente":"Contato"}{item.favorite?" · Favorito":""}{item.archived_at?" · Arquivado":""}</span>
       {studio && item.phone ? <p>{item.phone}</p> : item.email && <p>{item.email}</p>}

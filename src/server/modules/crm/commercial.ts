@@ -237,7 +237,7 @@ export async function commercialExport(org:string,raw:unknown) {
 export async function executeCommercial(org:string,raw:unknown) {
   const command = parse(commercialCommand,raw);
   const quoteAction = command.action==="save_studio_quote"||command.action==="share_studio_quote";
-  const {client,userId,segment} = await organizationAccess(org,"write",command.action==="link_vehicle"||quoteAction);
+  const {client,userId,segment} = await organizationAccess(org,"write",command.action==="link_vehicle"||command.action==="update_vehicle"||quoteAction);
   if (quoteAction&&!segment) throw new ApiError("forbidden");
   limitWrite(userId);
   async function rpc(name:string,args:Record<string,unknown>) {return verified(await client.rpc(name,{org,...args}));}
@@ -276,6 +276,13 @@ export async function executeCommercial(org:string,raw:unknown) {
       }).select("id").single();
       if (result.error?.code==="23505") throw new ApiError("duplicate_plate");
       return verified(result);
+    }
+    case "update_vehicle": {
+      if (segment !== "estetica_automotiva") throw new ApiError("forbidden");
+      const result = verified(await client.from("customer_assets").update(command.vehicle)
+        .eq("organization_id",org).eq("id",command.id).select("id").maybeSingle());
+      if (!result) throw new ApiError("not_found");
+      return result;
     }
     case "update_contact": {
       const {action:_,id,...values}=command;

@@ -63,13 +63,17 @@ const MONTH_SHORT = [
 ] as const;
 
 function formatPeriodOverline(view: AgendaView, date: string, rangeStart: string, rangeEnd: string): string {
+  const weekday = (isoDate: string) =>
+    new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(
+      new Date(`${isoDate}T12:00:00Z`),
+    );
   const parseParts = (isoDate: string) => {
     const [, m, d] = isoDate.split("-").map(Number);
     return { day: d, month: MONTH_UPPER[(m ?? 1) - 1] ?? "" };
   };
   if (view === "day") {
     const p = parseParts(date);
-    return `OPERAÇÃO POR BOX · ${p.day} DE ${p.month}`;
+    return `OPERAÇÃO POR BOX · ${weekday(date)} · ${p.day} DE ${p.month}`;
   }
   const start = parseParts(rangeStart);
   const end = parseParts(rangeEnd);
@@ -81,7 +85,10 @@ function formatPeriodOverline(view: AgendaView, date: string, rangeStart: string
 
 function formatDayPillLabel(date: string): string {
   const [, m, d] = date.split("-").map(Number);
-  return `Dia · ${String(d).padStart(2, "0")} ${MONTH_SHORT[(m ?? 1) - 1] ?? ""}`;
+  const dayName = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" })
+    .format(new Date(`${date}T12:00:00Z`))
+    .replace(".", "");
+  return `${dayName} · ${String(d).padStart(2, "0")} ${MONTH_SHORT[(m ?? 1) - 1] ?? ""}`;
 }
 
 const HOUR_PRESETS = [
@@ -114,10 +121,20 @@ export function AgendaWorkspace({
   quotePrefillError,
 }: AgendaWorkspaceProps) {
   const router = useRouter();
-  const [snapshot, setSnapshot] = useState<AgendaSnapshot>(initialSnapshot);
+  const [snapshot, setSnapshot] = useState<AgendaSnapshot>(() => ({
+    ...initialSnapshot,
+    reservations: initialSnapshot.reservations.filter(
+      item => item.status !== "cancelled" && item.status !== "rescheduled",
+    ),
+  }));
   const [options, setOptions] = useState<AgendaFormOptions>(initialOptions);
   const [selectedId, setSelectedId] = useState<string | null>(() =>
-    pickInitialSelection(initialSnapshot.reservations, initialReservationId),
+    pickInitialSelection(
+      initialSnapshot.reservations.filter(
+        item => item.status !== "cancelled" && item.status !== "rescheduled",
+      ),
+      initialReservationId,
+    ),
   );
   const [hourPreset, setHourPreset] = useState<string>("8-18");
   const [pendingSunday, setPendingSunday] = useState<boolean | null>(null);
@@ -206,7 +223,9 @@ export function AgendaWorkspace({
           resourceId: data.resourceId,
           canWrite: data.canWrite,
           resources: data.resources,
-          reservations: data.reservations,
+          reservations: data.reservations.filter(
+            item => item.status !== "cancelled" && item.status !== "rescheduled",
+          ),
         };
         setSnapshot(nextSnapshot);
         if (data.options) setOptions(data.options);
@@ -371,6 +390,14 @@ export function AgendaWorkspace({
       );
       const json = await response.json();
       if (!response.ok) {
+        if (response.status === 409 && json.error?.code === "reservation_conflict") {
+          await fetchBoard({
+            view: snapshot.view,
+            date: snapshot.date,
+            resourceId: snapshot.resourceId,
+            includeSunday: snapshot.includeSunday,
+          });
+        }
         setBoardError(json.error?.message ?? "Não foi possível atualizar a reserva.");
         return false;
       }
@@ -400,6 +427,7 @@ export function AgendaWorkspace({
 
       const actionMessages: Record<TransitionReservationInput["action"], string> = {
         confirm: "Reserva confirmada no box.",
+        start: "Serviço marcado como em andamento.",
         reschedule: "Horário remarcado com validação de disponibilidade.",
         no_show: "Falta registrada e horário liberado no box.",
         cancel: "Cancelamento registrado e horário liberado.",

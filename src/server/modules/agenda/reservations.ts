@@ -73,7 +73,8 @@ function verifiedAgenda<T>({ data, error }: { data: T; error: { code?: string } 
   if (error.code === "P0422") throw new ApiError("quote_not_approved");
   if (error.code === "42501") throw new ApiError("forbidden");
   if (error.code === "P0002" || error.code === "23503") throw new ApiError("not_found");
-  if (error.code && ["23505", "40001", "40P01"].includes(error.code)) throw new ApiError("conflict");
+  if (error.code === "40001") throw new ApiError("reservation_conflict");
+  if (error.code && ["23505", "40P01"].includes(error.code)) throw new ApiError("conflict");
   if (error.code && ["23514", "22008", "22P02", "23502"].includes(error.code)) {
     throw new ApiError("invalid");
   }
@@ -282,6 +283,12 @@ export async function readAgendaBoard(org: string, rawQuery: unknown = {}): Prom
   if (query.resourceId) {
     reservationQuery = reservationQuery.eq("resource_id", query.resourceId);
   }
+
+  // Cancelamentos e versões antigas de reagendamento continuam consultáveis pelo
+  // histórico, mas não são reservas operacionais e não devem aparecer na grade.
+  reservationQuery = reservationQuery
+    .neq("status", "cancelled")
+    .neq("status", "rescheduled");
 
   const [resources, reservationsRes] = await Promise.all([
     readActiveCatalog(organizationId, "boxes"),

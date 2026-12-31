@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { Button, Checkbox, Field } from "@/components/ui/controls";
-import { submitAccount, saveWorkspace } from "./actions";
+import { submitAccount, saveWorkspace, resendVerification } from "./actions";
 import { newPasswordLength } from "./password-policy";
 
 type SocialProvider = { id: string; label: string };
@@ -48,6 +48,15 @@ export function AccountForm({ mode, enabled, providers }: { mode: string; enable
     </form>
     {providers.length > 0 && <SocialSignIn providers={providers} remember={remember} />}
   </>;
+}
+
+export function VerificationResendForm({ enabled }: { enabled: boolean }) {
+  const [message, action, pending] = useActionState(resendVerification, "");
+  return <form action={action} className="sa-form">
+    <Field name="email" label="E-mail cadastrado" help="Enviaremos um novo link de confirmação." type="email" autoComplete="email" required />
+    <p role="status">{message}</p>
+    <Button type="submit" disabled={!enabled || pending}>{pending ? "Enviando…" : "Reenviar confirmação"}</Button>
+  </form>;
 }
 
 function SocialSignIn({ providers, remember }: { providers: readonly SocialProvider[]; remember: boolean }) {

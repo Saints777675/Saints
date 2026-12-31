@@ -82,6 +82,7 @@ export const commercialCommand = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("convert_lead"),id,funnel:id,stage:name(40)}),
   z.strictObject({action:z.literal("create_contact"),contact}),
   z.strictObject({action:z.literal("link_vehicle"),contact:id,vehicle:vehicleInput}),
+  z.strictObject({action:z.literal("update_vehicle"),id,vehicle:vehicleInput}),
   z.strictObject({action:z.literal("update_contact"),id,name:name(90),email,phone:text(40),company_id:id.nullable(),notes:text(2000)}),
   z.strictObject({action:z.literal("save_company"),id:id.optional(),name:name(120),website:url}),
   z.strictObject({action:z.literal("save_weights"),weights}),

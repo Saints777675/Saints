@@ -132,6 +132,8 @@ export async function handleAgendaRest(ctx: RestContext): Promise<Response | nul
         startsFilters.every(f => matchesFilter(f, item.starts_at)) &&
         endsFilters.every(f => matchesFilter(f, item.ends_at)),
       )
+      // Cancelamentos permanecem no histórico, mas nunca ocupam a grade da agenda.
+      .filter(item => statusFilter || (item.status !== "cancelled" && item.status !== "rescheduled"))
       .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.id.localeCompare(b.id));
     return postgrestRows(request, method, searchParams, rows);
   }
@@ -209,7 +211,7 @@ export function handleAgendaRpc(rpcName: string, body: AnyRow, store: OpenStudio
     const expectedRev = Number(body.p_expected_revision ?? 0);
     const current = store.reservations.get(resId);
     if (!current) return jsonResponse(404, { code: "P0002" });
-    if (current.revision !== expectedRev || !activeSlotStatuses.has(current.status)) {
+    if (current.revision !== expectedRev || (!activeSlotStatuses.has(current.status) && !(action === "cancel" && current.status === "no_show"))) {
       return jsonResponse(409, { code: "40001" });
     }
     const stamp = new Date().toISOString();
@@ -231,7 +233,7 @@ export function handleAgendaRpc(rpcName: string, body: AnyRow, store: OpenStudio
       }
       const startsIso = new Date(Date.parse(nextStarts)).toISOString();
       const endsIso = new Date(Date.parse(nextEnds)).toISOString();
-      store.reservations.set(current.id, { ...current, status: "rescheduled", revision: current.revision + 1, updated_at: stamp });
+      store.reservations.set(current.id, { ...current, status: "cancelled", revision: current.revision + 1, updated_at: stamp });
       const newId = randomUUID();
       const nextStatus: ReservationRow["status"] = current.kind === "block" ? "blocked" : "pending_confirmation";
       store.reservations.set(newId, {
@@ -256,6 +258,7 @@ export function handleAgendaRpc(rpcName: string, body: AnyRow, store: OpenStudio
 
     const nextStatusMap: Record<string, ReservationRow["status"] | undefined> = {
       confirm: current.kind === "reservation" && current.status === "pending_confirmation" ? "confirmed" : undefined,
+      start: current.kind === "reservation" && current.status === "confirmed" ? "in_progress" : undefined,
       no_show: current.kind === "reservation" ? "no_show" : undefined,
       complete: current.kind === "reservation" ? "completed" : undefined,
       cancel: "cancelled",
@@ -267,7 +270,7 @@ export function handleAgendaRpc(rpcName: string, body: AnyRow, store: OpenStudio
     const eventId = randomUUID();
     store.reservationEvents.set(eventId, {
       id: eventId, organization_id: OPEN_STUDIO_ORG_ID, reservation_id: current.id, action: nextStatus,
-      actor_id: OPEN_STUDIO_USER_ID, previous_status: current.status, next_status: nextStatus,
+        actor_id: OPEN_STUDIO_USER_ID, previous_status: current.status, next_status: "cancelled",
       previous_resource_id: null, next_resource_id: null, previous_starts_at: null, previous_ends_at: null,
       next_starts_at: null, next_ends_at: null, note, created_at: stamp,
     });

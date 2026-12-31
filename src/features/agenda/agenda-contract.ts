@@ -22,6 +22,7 @@ export type ReservationKind = z.infer<typeof reservationKindSchema>;
 export const reservationStatuses = [
   "pending_confirmation",
   "confirmed",
+  "in_progress",
   "rescheduled",
   "no_show",
   "cancelled",
@@ -31,11 +32,12 @@ export const reservationStatuses = [
 export const reservationStatusSchema = z.enum(reservationStatuses);
 export type ReservationStatus = z.infer<typeof reservationStatusSchema>;
 
-export const activeSlotStatuses = ["pending_confirmation", "confirmed", "blocked"] as const;
+export const activeSlotStatuses = ["pending_confirmation", "confirmed", "in_progress", "blocked"] as const;
 
 export const reservationEventActions = [
   "created",
   "confirmed",
+  "started",
   "rescheduled",
   "no_show",
   "cancelled",
@@ -48,6 +50,7 @@ export type ReservationEventAction = z.infer<typeof reservationEventActionSchema
 export const reservationStatusLabels: Record<ReservationStatus, string> = {
   pending_confirmation: "Aguardando confirmação",
   confirmed: "Confirmado",
+  in_progress: "Em andamento",
   rescheduled: "Remarcado",
   no_show: "Não compareceu",
   cancelled: "Cancelado",
@@ -63,6 +66,7 @@ export const reservationKindLabels: Record<ReservationKind, string> = {
 export const reservationEventLabels: Record<ReservationEventAction, string> = {
   created: "Agendamento criado",
   confirmed: "Presença confirmada",
+  started: "Serviço iniciado",
   rescheduled: "Horário remarcado",
   no_show: "Não compareceu",
   cancelled: "Cancelado",
@@ -165,6 +169,12 @@ const noShowTransitionSchema = z.strictObject({
   note: eventNoteField.default(""),
 });
 
+const startTransitionSchema = z.strictObject({
+  action: z.literal("start"),
+  expected_revision: expectedRevision,
+  note: eventNoteField.default(""),
+});
+
 const cancelTransitionSchema = z.strictObject({
   action: z.literal("cancel"),
   expected_revision: expectedRevision,
@@ -198,6 +208,7 @@ export const transitionReservationSchema = z.discriminatedUnion("action", [
   confirmTransitionSchema,
   rescheduleTransitionSchema,
   noShowTransitionSchema,
+  startTransitionSchema,
   cancelTransitionSchema,
   completeTransitionSchema,
   updateDetailsTransitionSchema,

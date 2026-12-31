@@ -9,6 +9,7 @@ const errors = {
   forbidden: [403,"Você não tem permissão para esta ação."],
   not_found: [404,"O recurso não está disponível neste workspace."],
   conflict: [409,"Já existe um modelo com este nome ou ele mudou. Atualize a página e tente novamente."],
+  reservation_conflict: [409,"A reserva foi atualizada. A agenda foi recarregada; confirme a conclusão novamente."],
   duplicate_plate: [409,"Esta placa já está vinculada a um veículo deste estúdio."],
   duplicate_catalog_name: [409,"Já existe um cadastro com este nome no estúdio. Edite o cadastro da lista ou use outro nome."],
   quote_decided: [409,"Este orçamento já recebeu uma decisão."],

@@ -326,7 +326,7 @@ export function StudioTodayWorkspace({ initialSnapshot }: StudioTodayWorkspacePr
     const vehicleLabel = `${entry.vehicle_brand} ${entry.vehicle_model}`.trim();
     if (result.maintenance_return) {
       setStatusMessage(
-        `Entrega registrada para ${vehicleLabel}. Retorno manual salvo para ${formatYmdPtBr(result.maintenance_return.due_on)}.`,
+        `Entrega registrada para ${vehicleLabel}. Lembrete salvo para ${formatYmdPtBr(result.maintenance_return.due_on)}.`,
       );
     } else {
       setStatusMessage(
@@ -365,7 +365,7 @@ export function StudioTodayWorkspace({ initialSnapshot }: StudioTodayWorkspacePr
 
       {!snapshot.canWrite && (
         <p role="status" className="today-banner">
-          Acesso somente para consulta. Acompanhe o andamento dos boxes e a lista de retorno manual.
+          Acesso somente para consulta. Acompanhe o andamento dos boxes e os lembretes.
         </p>
       )}
 

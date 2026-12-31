@@ -99,7 +99,7 @@ export type QuoteDocRow = {
 
 export type ReservationRow = {
   id: string; organization_id: string; resource_id: string; kind: "reservation" | "block";
-  status: "pending_confirmation" | "confirmed" | "blocked" | "no_show" | "completed" | "cancelled" | "rescheduled";
+  status: "pending_confirmation" | "confirmed" | "in_progress" | "blocked" | "no_show" | "completed" | "cancelled" | "rescheduled";
   starts_at: string; ends_at: string; contact_id: string | null; asset_id: string | null;
   service_id: string | null; quote_document_id: string | null; service_description: string;
   operational_notes: string; block_reason: string; rescheduled_from_id: string | null;

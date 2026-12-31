@@ -16,11 +16,12 @@ import {
   type TransitionReservationInput,
 } from "./agenda-contract";
 
-export type AgendaVisualTone = "confirmed" | "pending_confirmation" | "no_show" | "cancelled" | "block";
+export type AgendaVisualTone = "confirmed" | "pending_confirmation" | "in_progress" | "no_show" | "cancelled" | "block";
 
 export function getReservationTone(reservation: Pick<AgendaReservation, "kind" | "status">): AgendaVisualTone {
   if (reservation.kind === "block" || reservation.status === "blocked") return "block";
   if (reservation.status === "confirmed" || reservation.status === "completed") return "confirmed";
+  if (reservation.status === "in_progress") return "in_progress";
   if (reservation.status === "pending_confirmation") return "pending_confirmation";
   if (reservation.status === "no_show") return "no_show";
   return "cancelled";
@@ -31,6 +32,8 @@ export function getReservationStatusText(reservation: Pick<AgendaReservation, "k
   switch (reservation.status) {
     case "confirmed":
       return "Confirmado";
+    case "in_progress":
+      return "Em andamento";
     case "pending_confirmation":
       return "Aguardando recepção";
     case "no_show":
@@ -409,10 +412,12 @@ export function AgendaDetailPanel({
   });
 
   const canConfirm = writable && !isBlock && reservation.status === "pending_confirmation";
+  const canStart = writable && !isBlock && reservation.status === "confirmed";
+  const canComplete = writable && !isBlock && reservation.status === "in_progress";
   const canReschedule = writable && activeSlot;
   const canNoShow = writable && !isBlock && activeSlot;
   const canEdit = writable && (activeSlot || reservation.status === "completed");
-  const canCancel = writable && activeSlot;
+  const canCancel = writable && (activeSlot || reservation.status === "no_show");
 
   return (
     <aside className="agenda-detail-panel" aria-labelledby="agenda-detail-heading">
@@ -690,7 +695,7 @@ export function AgendaDetailPanel({
       {panelMode === "confirm_cancel" && (
         <div className="agenda-inline-confirm" role="region" aria-label="Confirmar cancelamento">
           <p>
-            Cancelar {isBlock ? "este bloqueio" : "esta reserva"} libera o horário no <strong>{reservation.resource_name}</strong>.
+            {isBlock ? "Cancelar este bloqueio" : "Excluir este serviço"} libera o horário no <strong>{reservation.resource_name}</strong> e mantém o histórico da falta.
           </p>
           <label className="agenda-field">
             <span>Motivo (opcional)</span>
@@ -713,7 +718,7 @@ export function AgendaDetailPanel({
               disabled={busy}
               onClick={() => void handleCancelConfirm()}
             >
-              {busy ? "Cancelando…" : isBlock ? "Cancelar bloqueio" : "Cancelar reserva"}
+              {busy ? "Excluindo…" : isBlock ? "Cancelar bloqueio" : "Excluir serviço"}
             </Button>
           </div>
         </div>
@@ -725,6 +730,18 @@ export function AgendaDetailPanel({
             <Button variant="primary" disabled={busy} onClick={() => void handleConfirm()}>
               <CheckCircle2 size={16} aria-hidden="true" />
               {busy ? "Confirmando…" : "Confirmar reserva no box"}
+            </Button>
+          )}
+          {canStart && (
+            <Button variant="primary" disabled={busy} onClick={() => void onTransition(reservation.id, { action: "start", expected_revision: reservation.revision, note: "" })}>
+              <Clock size={16} aria-hidden="true" />
+              {busy ? "Salvando…" : "Marcar em andamento"}
+            </Button>
+          )}
+          {canComplete && (
+            <Button variant="primary" disabled={busy} onClick={() => void onTransition(reservation.id, { action: "complete", expected_revision: reservation.revision, note: "" })}>
+              <CheckCircle2 size={16} aria-hidden="true" />
+              {busy ? "Salvando…" : "Marcar como finalizado"}
             </Button>
           )}
           {(canReschedule || canNoShow) && (
@@ -768,7 +785,7 @@ export function AgendaDetailPanel({
                     setPanelMode("confirm_cancel");
                   }}
                 >
-                  Cancelar
+                  {isBlock ? "Cancelar bloqueio" : "Excluir serviço"}
                 </Button>
               )}
             </div>
