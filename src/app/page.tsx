@@ -6,8 +6,6 @@ import { brand } from "@/config/brand";
 import { platformDescription } from "@/config/landing";
 import { canIndex, isDemoMode, siteOrigin } from "@/config/site";
 
-export const dynamic = "force-dynamic";
-
 export function generateMetadata() {
   const origin = siteOrigin();
   return {

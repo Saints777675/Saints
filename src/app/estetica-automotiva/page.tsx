@@ -18,8 +18,6 @@ import { brand } from "@/config/brand";
 import { automotiveSegment } from "@/config/segments";
 import { canIndex, isDemoMode, siteOrigin } from "@/config/site";
 
-export const dynamic = "force-dynamic";
-
 const title = `${brand.name} para ${automotiveSegment.name}`;
 const description =
   "Conheça o que é a Saints na Estética Automotiva, o que ela resolve e todas as funcionalidades para gerenciar orçamentos, boxes, operação diária e retornos do seu estúdio.";

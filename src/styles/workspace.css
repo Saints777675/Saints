@@ -21,6 +21,8 @@
 .workspace-nav-group > p {font-size:11px;letter-spacing:.04em;text-transform:uppercase;margin:12px 0 3px;padding-inline:12px}
 .workspace-nav-group a {gap:8px;overflow-wrap:anywhere}
 .workspace-nav-group a svg {flex:none}
+.workspace-nav-progress {width:6px;height:6px;margin-left:auto;border-radius:50%;background:var(--white);opacity:0;transform:scale(.7);transition:opacity 140ms ease,transform 140ms ease}
+.workspace-nav-progress[data-pending="true"] {opacity:1;transform:scale(1)}
 .workspace-more>summary {border-top:1px solid var(--border);margin-top:8px}
 .sa-form fieldset {min-inline-size:0}
 .workspace-nav-group .workspace-nav-active > a {background:var(--interactive);color:var(--white)}
@@ -87,6 +89,12 @@
 .workspace-body .workspace-heading-private>strong {display:block;margin-left:0}
 .avatar {width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--muted);border-radius:50%;flex:none}
 .workspace-body main {padding:22px max(clamp(16px,3vw,64px),env(safe-area-inset-right)) max(56px,calc(32px + env(safe-area-inset-bottom))) max(clamp(16px,3vw,64px),env(safe-area-inset-left));max-width:1360px;margin:auto}
+.workspace-loading {display:grid;gap:14px;max-width:760px;padding-top:8px}
+.workspace-loading p {margin:0;color:var(--secondary)}
+.workspace-loading-bar {height:18px;border-radius:8px;background:var(--surface);border:1px solid var(--border)}
+.workspace-loading-bar:first-of-type {width:min(44%,260px);height:38px}
+.workspace-loading-bar:last-of-type {width:72%}
+@media (prefers-reduced-motion:reduce) {.workspace-nav-progress {transition:none}}
 .workspace-state {font-size:13px;margin-bottom:10px}
 .support-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px;align-items:start}
 .support-layout>.sa-card {margin:0}

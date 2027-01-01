@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { connection } from "next/server";
 import { ScrollReveal } from "@/components/marketing/ScrollReveal";
 import localFont from "next/font/local";
 import { brand } from "@/config/brand";
@@ -38,7 +37,6 @@ export const metadata: Metadata = {
   },
 };
 export const viewport: Viewport = { themeColor: palette.bg, colorScheme: "dark" };
-export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  await connection();
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="pt-BR" style={colors} className={`${geistSans.variable} ${geistMono.variable}`}><body><ScrollReveal/>{children}</body></html>;
 }

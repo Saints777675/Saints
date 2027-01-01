@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-31 · Otimização local de carregamento e navegação
+
+- A home e a página de Estética Automotiva são geradas estaticamente na build; o painel e as rotas com sessão continuam dinâmicos.
+- A abertura do painel consulta workspace, vínculos e cabeçalhos em paralelo, preservando a validação de acesso por organização.
+- A navegação entre abas mostra progresso acessível e um estado leve de carregamento. A build de demonstração no CI fixa o modo de acesso para refletir o conteúdo estático.
+- Lint, tipos, 89 testes unitários e build passaram. Inspeção local em 390 e 1440 px não encontrou overflow ou erros de JavaScript. O teste `automotive-only.spec.ts` ainda contém expectativas de textos antigos da home e falha por isso.
+
 ## 2026-12-31 · Cadastro com acesso imediato
 
 - Novos cadastros provisionam automaticamente o workspace automotivo e abrem `/app` com a organização selecionada. O login também provisiona o espaço quando uma conta antiga ainda não o possui. A tela de espera por ativação da equipe foi retirada. A migration `20261231120000_automotive_self_serve.sql` associa espaços anteriores com Dono ao segmento. Com autorização do fundador, as 30 migrations pendentes foram aplicadas ao Supabase Saints; as 36 versões remotas correspondem às locais.

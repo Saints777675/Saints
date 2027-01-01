@@ -176,3 +176,7 @@ O WebP de 9.198 bytes atende às telas de até 560 px e até 820 px com densidad
 O pipeline de qualidade também passou no GitHub Actions para o commit inicial da V2.1. [Execução da V2.1](https://github.com/Saints777675/Saints/actions/runs/46158760370)
 
 Em 3 de dezembro, o projeto Saints no Supabase estava ativo e as oito tabelas existentes no esquema público tinham RLS habilitada. O acesso por e-mail exigia confirmação. Google e GitHub estavam desativados. As tabelas do histórico persistente da IA e os novos índices do histórico de retornos aguardam migrations remotas. A entrega de e-mail e as métricas de campo dependem de homologação com usuários.
+
+## Verificação local de carregamento e navegação
+
+Na build de produção local, `/` e `/estetica-automotiva` passaram a aparecer como rotas estáticas (`○`) no relatório do Next.js; `/app` permaneceu dinâmica (`ƒ`). `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd test:unit` (89/89) e `pnpm.cmd build` passaram. A prévia local compilada em modo demonstração foi inspecionada no Chromium em 390 e 1440 px: home, segmento e navegação Hoje → Agenda sem overflow horizontal e sem exceções no navegador. A primeira resposta de navegação da home foi 139 ms em 390 px e 11 ms em 1440 px, sem limitação de rede ou CPU; são amostras de laboratório, não valores de campo nem comparação controlada com a versão anterior. O teste legado `automotive-only.spec.ts` falhou em expectativas de conteúdo da home que não existe mais (selo de dados fictícios e outros textos antigos); precisa ser atualizado ao conteúdo aprovado.

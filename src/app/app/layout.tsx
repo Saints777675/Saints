@@ -16,11 +16,13 @@ export const dynamic = "force-dynamic";
 
 export default async function Layout({ children }: { children: ReactNode }) {
   const openAccess = isOpenStudioMode();
-  const { workspace } = await loadWorkspace();
-  const memberships = await listOrganizations(true).catch(() => []);
+  const [{ workspace }, memberships, currentPage] = await Promise.all([
+    loadWorkspace(),
+    listOrganizations(true).catch(() => []),
+    headers().then(value => value.get("x-saints-page")),
+  ]);
   const organizations = memberships.filter(item => item.segment === "estetica_automotiva");
   const active = await currentWorkspace(undefined, organizations);
-  const currentPage = (await headers()).get("x-saints-page");
 
   if (!active) {
     if (memberships.length > 0 && currentPage === "/app/assistant") {

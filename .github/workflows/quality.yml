@@ -43,6 +43,9 @@ jobs:
       - run: pnpm test:unit
       - run: pnpm test:db
       - run: pnpm build
+        env:
+          SAINTS_DEMO_MODE: '1'
+          SAINTS_REQUIRE_AUTH: '0'
       - run: pnpm typecheck
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test --project Chrome --project Firefox --project WebKit

@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { Bot, CalendarDays, ClipboardList, Gauge, Settings, Users } from "lucide-react";
@@ -7,6 +7,14 @@ import { useWorkspaceNavigation } from "./WorkspaceTools";
 import { canOpenWorkspaceSettings, segmentNavigation, workspacePath } from "./command-catalog";
 
 const segmentIcons = [Gauge, CalendarDays, ClipboardList, Users, Bot, Settings] as const;
+
+function NavigationProgress() {
+  const { pending } = useLinkStatus();
+  return <>
+    <span className="workspace-nav-progress" data-pending={pending} aria-hidden="true" />
+    <span className="sr-only" role="status">{pending ? "Abrindo seção…" : ""}</span>
+  </>;
+}
 
 function Menu({ label, close }: { label: string; close?: () => void }) {
   const active = useWorkspaceNavigation()?.active;
@@ -23,7 +31,7 @@ function Menu({ label, close }: { label: string; close?: () => void }) {
       const Icon = segmentIcons[index];
       return <div key={href} className={current ? "workspace-nav-active" : undefined}>
         <Link prefetch={false} href={workspacePath(href, active.id)} aria-current={current ? "page" : undefined} onClick={close}>
-          <Icon aria-hidden="true" size={16}/>{name}
+          <Icon aria-hidden="true" size={16}/>{name}<NavigationProgress />
         </Link>
       </div>;
     })}
