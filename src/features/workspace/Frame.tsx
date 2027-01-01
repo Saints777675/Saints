@@ -2,7 +2,6 @@ import Link from "next/link";
 import "@/styles/workspace.css";
 import { Signature } from "@/components/layout/Signature";
 import { SignOutForm } from "@/features/account/SignOutForm";
-import { AssistantQuickLauncher } from "@/features/assistant/AssistantQuickLauncher";
 import { WorkspaceNav, WorkspaceBreadcrumbs } from "./WorkspaceNav";
 import { WorkspaceToolbar, WorkspaceTitle, WorkspaceAccountLink, WorkspaceSignOut } from "./WorkspaceTools";
 import type { ReactNode } from "react";
@@ -26,7 +25,6 @@ export function WorkspaceFrame({ children, name, displayName, openAccess = false
           <WorkspaceBreadcrumbs />
         </div>
         <div className="workspace-account">
-          <AssistantQuickLauncher />
           <WorkspaceToolbar />
           {displayName && <WorkspaceAccountLink displayName={displayName} />}
           {!openAccess && <WorkspaceSignOut><SignOutForm /></WorkspaceSignOut>}

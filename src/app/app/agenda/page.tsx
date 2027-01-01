@@ -68,24 +68,8 @@ export default async function AgendaPage({
   const parsedBox = z.uuid().safeParse(params.box ?? params.resourceId).data;
   const quoteParam = params.quote ?? params.quoteId;
 
-  const board = await readAgendaBoard(active.id, {
-    view: parsedView,
-    ...(parsedDate ? { date: parsedDate } : {}),
-    ...(parsedBox ? { resourceId: parsedBox } : {}),
-    includeSunday,
-  }).catch(() => null);
-
-  if (!board) {
-    return (
-      <section className="sa-card">
-        <h1>Agenda</h1>
-        <p role="alert">A agenda por box está indisponível neste ambiente. Atualize a página para tentar novamente.</p>
-      </section>
-    );
-  }
-
   const emptyOptions: AgendaFormOptions = {
-    resources: board.resources,
+    resources: [],
     services: [],
     contacts: [],
     approvedQuotes: [],
@@ -94,9 +78,15 @@ export default async function AgendaPage({
   let prefillQuote: AgendaQuotePrefill | null = null;
   let quotePrefillError = "";
 
-  const [options] = await Promise.all([
-    board.canWrite ? readAgendaFormOptions(active.id).catch(() => emptyOptions) : Promise.resolve(emptyOptions),
-    quoteParam && board.canWrite
+  const [board, rawOptions] = await Promise.all([
+    readAgendaBoard(active.id, {
+      view: parsedView,
+      ...(parsedDate ? { date: parsedDate } : {}),
+      ...(parsedBox ? { resourceId: parsedBox } : {}),
+      includeSunday,
+    }).catch(() => null),
+    readAgendaFormOptions(active.id).catch(() => emptyOptions),
+    quoteParam
       ? readAgendaPrefillFromQuote(active.id, quoteParam)
           .then(result => {
             prefillQuote = result;
@@ -109,6 +99,23 @@ export default async function AgendaPage({
           })
       : Promise.resolve(),
   ]);
+
+  if (!board) {
+    return (
+      <section className="sa-card">
+        <h1>Agenda</h1>
+        <p role="alert">A agenda por box está indisponível neste ambiente. Atualize a página para tentar novamente.</p>
+      </section>
+    );
+  }
+
+  const options: AgendaFormOptions = board.canWrite
+    ? rawOptions
+    : { ...emptyOptions, resources: board.resources };
+  if (!board.canWrite) {
+    prefillQuote = null;
+    quotePrefillError = "";
+  }
 
   return (
     <AgendaWorkspace

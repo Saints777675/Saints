@@ -3,7 +3,7 @@ export const navigation = [
 ] as const;
 
 export const platformDescription =
-  "A Saints é uma plataforma de gestão com IA para negócios de serviços. Reúna clientes, orçamentos e agenda em um só lugar.";
+  "A Saints une gestão e IA para acelerar o dia a dia do seu negócio: organize clientes, orçamentos e agenda enquanto a Saints IA prepara mensagens, encontra horários livres e sugere ações.";
 
 export const automotiveHomeSteps = [
   [
@@ -52,6 +52,10 @@ export const automotiveStudioHighlights = [
 ] as const;
 
 export const questions = [
+  [
+    "O que a Saints IA faz pelo meu estúdio?",
+    "Ela consulta agenda, clientes e orçamentos reais, indica horários livres, avisa sobre orçamentos sem resposta, prepara mensagens editáveis para o WhatsApp e gera prévias de mídia — sem enviar ou alterar nada sem sua confirmação.",
+  ],
   [
     "Preciso fazer login para usar a Saints Estética Automotiva?",
     "Não. O acesso ao site e ao painel da Saints Estética Automotiva é totalmente livre. Clique em Entrar para abrir direto Hoje, Agenda, Orçamentos, Clientes e veículos, Saints IA e Configurações.",

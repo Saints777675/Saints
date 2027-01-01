@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-31 · Contraste dos controles do painel
+
+- Corrige o carregamento dos tokens de cor: a política de segurança bloqueava as variáveis CSS inseridas por estilo inline no documento. A paleta agora é declarada no CSS servido pelo site e comparada com `palette.json` por teste unitário, sem flexibilizar a política de segurança.
+- Confirma visualmente o fundo e o texto dos estados ativos da Agenda, navegação e ações principais. Orçamentos, Clientes e veículos, Saints IA e Configurações foram inspecionados na prévia local.
+
 ## 2026-12-31 · Otimização local de carregamento e navegação
 
 - A home e a página de Estética Automotiva são geradas estaticamente na build; o painel e as rotas com sessão continuam dinâmicos.

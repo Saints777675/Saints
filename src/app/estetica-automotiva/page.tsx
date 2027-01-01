@@ -20,14 +20,14 @@ import { canIndex, isDemoMode, siteOrigin } from "@/config/site";
 
 const title = `${brand.name} para ${automotiveSegment.name}`;
 const description =
-  "Conheça o que é a Saints na Estética Automotiva, o que ela resolve e todas as funcionalidades para gerenciar orçamentos, boxes, operação diária e retornos do seu estúdio.";
+  "Orçamentos, boxes e retornos em um só lugar — com a Saints IA agilizando horários e mensagens.";
 const message = "Olá! Conheci a Saints para Estética Automotiva e quero saber como ela pode ajudar meu estúdio.";
 const whatsappUrl = `https://wa.me/${brand.pilotWhatsApp}?text=${encodeURIComponent(message)}`;
 
 const problems = [
   ["Orçamentos organizados", "Envie o link pelo WhatsApp e acompanhe a decisão do cliente."],
   ["Agenda sem sobreposição", "Reserve cada box e evite conflitos de horário."],
-  ["Controle do pátio e dos retornos", "Acompanhe cada veículo até a entrega e registre a próxima manutenção."],
+  ["Controle do pátio e dos retornos", "Acompanhe cada veículo até a entrega e deixe a Saints IA lembrar retornos e orçamentos sem resposta."],
 ] as const;
 
 const modules = [
@@ -53,7 +53,7 @@ const modules = [
   ],
   [
     "Saints IA",
-    "Consulta dados, prepara mensagens e sugere ações sempre com confirmação humana.",
+    "Encontra horários livres, aponta orçamentos parados, cria prévias de fotos/vídeos e prepara mensagens no WhatsApp — sempre com sua confirmação.",
     Bot,
   ],
   [
@@ -110,7 +110,7 @@ export default function AutomotivePage() {
           <span className="overline overline-pill"><span className="overline-dot" aria-hidden="true"/>O que é</span>
           <h2 id="automotive-what-is">A plataforma operacional da Saints para estúdios automotivos</h2>
         </div>
-        <p>Em vez de planilhas, cadernos e mensagens soltas no WhatsApp, seu estúdio opera em um único espaço privado configurado para a rotina de estética automotiva.</p>
+        <p>Um único painel com <strong>IA no dia a dia</strong>: menos trabalho manual, respostas rápidas e tudo sob seu controle.</p>
       </div>
       <StudioBentoShowcase/>
     </section>
@@ -153,8 +153,8 @@ export default function AutomotivePage() {
       <div>
         <h2 id="studio-start">Comece a organizar seu estúdio</h2>
         <p>{demoMode
-          ? "O painel da Saints Estética Automotiva está com acesso totalmente livre. Clique em Entrar e use Hoje, Agenda, Orçamentos, Clientes e Saints IA diretamente."
-          : "Crie sua conta para cadastrar seu estúdio ou entre com seu acesso para abrir o painel da Saints Estética Automotiva."}</p>
+          ? "O painel da Saints Estética Automotiva está com acesso totalmente livre. Clique em Entrar e teste Hoje, Agenda, Orçamentos, Clientes e a Saints IA em poucos cliques."
+          : "Crie sua conta para cadastrar seu estúdio ou entre com seu acesso para abrir o painel da Saints Estética Automotiva com a Saints IA."}</p>
         <div className="hero-actions">
           {demoMode ? (
             <Link prefetch={false} className="button primary button-sheen" href="/app">Entrar <ArrowRight size={16} aria-hidden="true"/></Link>

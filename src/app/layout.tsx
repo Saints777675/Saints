@@ -4,8 +4,6 @@ import localFont from "next/font/local";
 import { brand } from "@/config/brand";
 import "@/styles/foundation.css";
 import palette from "@/styles/palette.json";
-import type { CSSProperties } from "react";
-const colors = Object.fromEntries(Object.entries(palette).map(([key, value]) => ["--" + key, value])) as CSSProperties;
 const geistSans = localFont({
   src: "../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2",
   variable: "--font-geist-sans",
@@ -38,5 +36,5 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: palette.bg, colorScheme: "dark" };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="pt-BR" style={colors} className={`${geistSans.variable} ${geistMono.variable}`}><body><ScrollReveal/>{children}</body></html>;
+  return <html lang="pt-BR" className={`${geistSans.variable} ${geistMono.variable}`}><body><ScrollReveal/>{children}</body></html>;
 }

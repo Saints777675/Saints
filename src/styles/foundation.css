@@ -4,6 +4,10 @@
 
 :root {
   color-scheme: dark;
+  /* Espelho de palette.json; tests/unit/palette-css.test.mjs verifica a correspondência. */
+  --black:#000000; --bg:#08090B; --subtle:#0D0E10; --surface:#111214;
+  --elevated:#17181B; --interactive:#202124; --border:#292A2D; --strong:#35363A;
+  --primary:#F5F5F5; --secondary:#A3A3AA; --muted:#73737B; --white:#FFFFFF; --error:#FFB8B3;
   --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px;
   --space-8:32px; --space-10:40px; --space-12:48px; --space-16:64px; --space-20:80px; --space-24:96px; --space-32:128px;
   --radius:8px; --duration:150ms; --focus:currentColor; --columns:4;

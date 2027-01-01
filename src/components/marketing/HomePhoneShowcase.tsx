@@ -1,8 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, CheckCircle2, Settings } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Settings } from "lucide-react";
+
+const SERVICE_OPTIONS = [
+  { id: "polimento", label: "Polimento Técnico", price: "R$ 1.850" },
+  { id: "vitrificacao", label: "Vitrificação", price: "R$ 2.900" },
+  { id: "ppf", label: "PPF Frontal", price: "R$ 5.400" },
+  { id: "lavagem", label: "Lavagem Detalhada", price: "R$ 420" },
+] as const;
 
 type GlobeDot = {
   key: string;
@@ -176,46 +183,11 @@ function PhoneDottedGlobe({ uid, approved }: { uid: string; approved: boolean })
 }
 
 export function HomePhoneShowcase({ variant = "card", demoMode = false }: { variant?: "card" | "peek"; demoMode?: boolean }) {
-  const [approved, setApproved] = useState(false);
-  const [userInteracted, setUserInteracted] = useState(false);
-  const [elapsed, setElapsed] = useState(5);
-
-  useEffect(() => {
-    if (variant !== "card" || userInteracted) return;
-    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (motionQuery.matches) return;
-
-    const intervalId = window.setInterval(() => {
-      if (motionQuery.matches) return;
-      setApproved((current) => {
-        const next = !current;
-        if (next) setElapsed(1);
-        return next;
-      });
-    }, 4500);
-
-    const handleMotionChange = () => {
-      if (motionQuery.matches) window.clearInterval(intervalId);
-    };
-    motionQuery.addEventListener("change", handleMotionChange);
-
-    return () => {
-      window.clearInterval(intervalId);
-      motionQuery.removeEventListener("change", handleMotionChange);
-    };
-  }, [variant, userInteracted]);
-
-  useEffect(() => {
-    if (variant !== "card" || !approved) return;
-    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (motionQuery.matches) return;
-
-    const timerId = window.setInterval(() => {
-      setElapsed((prev) => prev + 1);
-    }, 1000);
-
-    return () => window.clearInterval(timerId);
-  }, [variant, approved]);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [selectedService, setSelectedService] = useState<string>("polimento");
+  const [selectedBox, setSelectedBox] = useState<number>(1);
+  const currentService = SERVICE_OPTIONS.find((s) => s.id === selectedService) ?? SERVICE_OPTIONS[0];
+  const isCompleted = step >= 3;
 
   if (variant === "peek") {
     return (
@@ -241,12 +213,12 @@ export function HomePhoneShowcase({ variant = "card", demoMode = false }: { vari
     <section className="wrap home-phone-scene" aria-labelledby="home-phone-heading">
       <div
         className="home-phone-card"
-        data-approved={approved ? "true" : "false"}
+        data-approved={isCompleted ? "true" : "false"}
         data-spotlight=""
         data-scroll-reveal=""
       >
         <div className="home-starfield" aria-hidden="true" />
-        <PerspectiveGrid className="home-perspective-grid" uid="card" approved={approved} />
+        <PerspectiveGrid className="home-perspective-grid" uid="card" approved={isCompleted} />
 
         <div className="home-phone-copy">
           <h2 id="home-phone-heading" className="home-phone-headline">
@@ -266,48 +238,191 @@ export function HomePhoneShowcase({ variant = "card", demoMode = false }: { vari
         </div>
 
         <div className="home-phone-device-wrap">
-          <div className="home-phone-frame" data-approved={approved ? "true" : "false"}>
+          <div className="home-phone-frame home-phone-frame--interactive" data-approved={isCompleted ? "true" : "false"}>
             <div className="home-phone-topbar" aria-hidden="true">
               <Settings size={14} />
               <span>SAINTS</span>
-              <CheckCircle2 size={14} />
+              <span className="home-phone-step-badge">{step === 4 ? "✓" : `${step}/3`}</span>
             </div>
             <div className="home-phone-vehicle-pill">BMW 320i · ABC-4D21</div>
-            <PhoneDottedGlobe uid="card" approved={approved} />
-            <div className="home-phone-status-readout" aria-live="polite">
-              <strong>{approved ? "Orçamento aprovado" : "Aguardando aprovação"}</strong>
-              <span
-                style={
-                  approved
-                    ? { fontFamily: "var(--font-geist-mono), monospace", fontVariantNumeric: "tabular-nums" }
-                    : undefined
+
+            <div className="home-phone-viewport home-phone-viewport--3steps">
+              {/* Etapa 1: Escolha do serviço */}
+              <div
+                className={
+                  step === 1
+                    ? "home-phone-screen is-active"
+                    : "home-phone-screen is-exiting"
                 }
+                aria-hidden={step !== 1}
               >
-                {approved ? formatElapsedTime(elapsed) : "Orçamento #1042 · R$ 1.850"}
-              </span>
+                <div className="home-phone-services" aria-live="polite">
+                  <strong>Escolha o serviço</strong>
+                  <div className="home-phone-service-list" role="radiogroup" aria-label="Serviços disponíveis">
+                    {SERVICE_OPTIONS.map((service) => {
+                      const active = selectedService === service.id;
+                      return (
+                        <button
+                          key={service.id}
+                          type="button"
+                          role="radio"
+                          tabIndex={step === 1 ? 0 : -1}
+                          aria-checked={active}
+                          className={active ? "home-phone-service-item is-selected" : "home-phone-service-item"}
+                          onClick={() => {
+                            setSelectedService(service.id);
+                            setStep(2);
+                          }}
+                        >
+                          <span>{service.label}</span>
+                          <small>{service.price}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Etapa 2: Escolha do box */}
+              <div
+                className={
+                  step === 2
+                    ? "home-phone-screen is-active"
+                    : step > 2
+                      ? "home-phone-screen is-exiting"
+                      : "home-phone-screen is-entering"
+                }
+                aria-hidden={step !== 2}
+              >
+                <div className="home-phone-services" aria-live="polite">
+                  <strong>Escolha o box</strong>
+                  <p className="home-phone-step-subtitle">
+                    Serviço: {currentService.label}
+                  </p>
+                  <div className="home-phone-box-list" role="radiogroup" aria-label="Boxes disponíveis">
+                    {[1, 2, 3].map((box) => {
+                      const active = selectedBox === box;
+                      return (
+                        <button
+                          key={box}
+                          type="button"
+                          role="radio"
+                          tabIndex={step === 2 ? 0 : -1}
+                          aria-checked={active}
+                          className={active ? "home-phone-box-choice is-selected" : "home-phone-box-choice"}
+                          onClick={() => {
+                            setSelectedBox(box);
+                            setStep(3);
+                          }}
+                        >
+                          <span>Box {box}</span>
+                          <small>Disponível</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="home-phone-actions">
+                    <button
+                      type="button"
+                      tabIndex={step === 2 ? 0 : -1}
+                      className="home-phone-action-btn"
+                      onClick={() => setStep(1)}
+                    >
+                      <ArrowLeft size={14} aria-hidden="true" />
+                      Voltar
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Etapa 3: Resumo do orçamento */}
+              <div
+                className={
+                  step === 3
+                    ? "home-phone-screen is-active"
+                    : step > 3
+                      ? "home-phone-screen is-exiting"
+                      : "home-phone-screen is-entering"
+                }
+                aria-hidden={step !== 3}
+              >
+                <div className="home-phone-services" aria-live="polite">
+                  <strong>Resumo do orçamento</strong>
+                  <dl className="home-phone-summary-card">
+                    <div>
+                      <dt>Carro</dt>
+                      <dd>BMW 320i</dd>
+                    </div>
+                    <div>
+                      <dt>Placa</dt>
+                      <dd>ABC-4D21</dd>
+                    </div>
+                    <div>
+                      <dt>Serviço</dt>
+                      <dd>{currentService.label}</dd>
+                    </div>
+                    <div>
+                      <dt>Box</dt>
+                      <dd>Box {selectedBox}</dd>
+                    </div>
+                    <div className="is-total">
+                      <dt>Valor</dt>
+                      <dd>{currentService.price}</dd>
+                    </div>
+                  </dl>
+                  <div className="home-phone-actions">
+                    <button
+                      type="button"
+                      tabIndex={step === 3 ? 0 : -1}
+                      className="home-phone-action-btn"
+                      onClick={() => setStep(2)}
+                    >
+                      <ArrowLeft size={14} aria-hidden="true" />
+                      Voltar
+                    </button>
+                    <button
+                      type="button"
+                      tabIndex={step === 3 ? 0 : -1}
+                      className="home-phone-action-btn is-primary"
+                      onClick={() => setStep(4)}
+                    >
+                      <Check size={14} aria-hidden="true" />
+                      Confirmar
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Etapa 4: Orçamento confirmado */}
+              <div
+                className={
+                  step === 4
+                    ? "home-phone-screen is-active"
+                    : "home-phone-screen is-entering"
+                }
+                aria-hidden={step !== 4}
+              >
+                <div className="home-phone-confirmed" aria-live="polite">
+                  <span className="home-phone-confirmed-icon" aria-hidden="true">
+                    <Check size={24} strokeWidth={2.4} />
+                  </span>
+                  <strong>Orçamento confirmado</strong>
+                  <p>
+                    {currentService.label} · Box {selectedBox} · {currentService.price}
+                  </p>
+                  <div className="home-phone-actions">
+                    <button
+                      type="button"
+                      tabIndex={step === 4 ? 0 : -1}
+                      className="home-phone-action-btn"
+                      onClick={() => setStep(1)}
+                    >
+                      Voltar ao início
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <button
-              type="button"
-              className="home-phone-ring-btn"
-              aria-pressed={approved}
-              aria-label={
-                approved
-                  ? "Alternar demonstração para aguardando aprovação"
-                  : "Simular aprovação do orçamento no celular"
-              }
-              onClick={() => {
-                setUserInteracted(true);
-                const reducedMotion =
-                  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-                setApproved((current) => {
-                  const next = !current;
-                  if (next) setElapsed(reducedMotion ? 5 : 1);
-                  return next;
-                });
-              }}
-            >
-              <Check size={22} strokeWidth={2.2} aria-hidden="true" />
-            </button>
           </div>
         </div>
       </div>

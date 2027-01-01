@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
 import { SectionPage } from "@/features/workspace/SectionPage";
 import { OfferComposer } from "@/features/assistant/OfferComposer";
-import { OperationalAssistantPanel } from "@/features/assistant/OperationalAssistantPanel";
 import { offerChoices,openOffer } from "@/server/modules/crm/workflow";
 import { z } from "zod";
 import { GeminiChat } from "@/features/assistant/GeminiChat";
@@ -42,17 +41,8 @@ export default async function Page({params,searchParams}:{params:Promise<{sectio
   }
   const contextual=offer!==undefined;
   const composer=choices?<OfferComposer key={selected??"sem-selecao"} choices={choices} selected={selected} unavailable={contextual&&!selected}/>:<p role="status">Os orçamentos para preparar propostas estão indisponíveis.</p>;
-  const operational=activeWorkspace?<OperationalAssistantPanel
-   key={activeWorkspace.id}
-   organizationId={activeWorkspace.id}
-   organizationName={activeWorkspace.name}
-   segment={activeWorkspace.segment??"geral"}
-   role={activeWorkspace.role}
-   screen="assistant"
-   variant="page"
-  />:null;
   return <GeminiChat key={user.id} accountId={user.id} offer={composer} actions={<WorkspaceActions choices={choices??[]}/>}
-   operational={operational} backHref={workspacePath("/app",activeWorkspace?.id)}
+   operational={null} backHref={workspacePath("/app",activeWorkspace?.id)}
    contextual={contextual} transport={geminiTransport()??"local"}/>;
  }
  return <SectionPage demo={false} section={section} organization={organization} page={page} conversationId={conversationId}/>;

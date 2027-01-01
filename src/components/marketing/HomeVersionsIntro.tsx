@@ -12,7 +12,7 @@ export function HomeVersionsIntro() {
           Uma base única, adaptada para cada segmento
         </h2>
         <p className="home-studio-preview-lead">
-          A Saints reúne operação, agenda e orçamentos em versões dedicadas.
+          A Saints reúne operação, agenda, orçamentos e IA em versões dedicadas.
           Atualmente, a versão para <strong>Estética Automotiva</strong> já está
           disponível e pronta para uso abaixo.
         </p>

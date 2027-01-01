@@ -1,37 +1,46 @@
 "use client";
-import Link, { useLinkStatus } from "next/link";
-import { usePathname } from "next/navigation";
-import { useRef } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import { Bot, CalendarDays, ClipboardList, Gauge, Settings, Users } from "lucide-react";
 import { useWorkspaceNavigation } from "./WorkspaceTools";
 import { canOpenWorkspaceSettings, segmentNavigation, workspacePath } from "./command-catalog";
 
 const segmentIcons = [Gauge, CalendarDays, ClipboardList, Users, Bot, Settings] as const;
 
-function NavigationProgress() {
-  const { pending } = useLinkStatus();
-  return <>
-    <span className="workspace-nav-progress" data-pending={pending} aria-hidden="true" />
-    <span className="sr-only" role="status">{pending ? "Abrindo seção…" : ""}</span>
-  </>;
-}
-
 function Menu({ label, close }: { label: string; close?: () => void }) {
   const active = useWorkspaceNavigation()?.active;
   const pathname = usePathname();
+  const router = useRouter();
+  const [optimisticNav, setOptimisticNav] = useState<{ target: string; from: string } | null>(null);
+  const optimisticBase = optimisticNav && optimisticNav.from === pathname ? optimisticNav.target : null;
+
   if (!active) return null;
   const items = segmentNavigation[active.segment ?? "estetica_automotiva"];
   return <nav aria-label={label} className="workspace-nav-group">
     {items.map(([name, href], index) => {
       if (href === "/app/settings/workspace" && !canOpenWorkspaceSettings(active)) return null;
       const base = href.split("?", 1)[0];
-      const current = base === pathname
-        || (href === "/app/settings/workspace" && pathname === "/app/settings")
-        || (href === "/app/assistant" && pathname.startsWith("/app/assistant/"));
+      const target = workspacePath(href, active.id);
+      const current = optimisticBase
+        ? optimisticBase === base
+        : base === pathname
+          || (href === "/app/settings/workspace" && pathname === "/app/settings")
+          || (href === "/app/assistant" && pathname.startsWith("/app/assistant/"));
       const Icon = segmentIcons[index];
       return <div key={href} className={current ? "workspace-nav-active" : undefined}>
-        <Link prefetch={false} href={workspacePath(href, active.id)} aria-current={current ? "page" : undefined} onClick={close}>
-          <Icon aria-hidden="true" size={16}/>{name}<NavigationProgress />
+        <Link
+          prefetch={true}
+          href={target}
+          aria-current={current ? "page" : undefined}
+          onMouseEnter={() => router.prefetch(target)}
+          onFocus={() => router.prefetch(target)}
+          onClick={() => {
+            setOptimisticNav({ target: base, from: pathname });
+            close?.();
+          }}
+        >
+          <Icon aria-hidden="true" size={16}/>{name}
         </Link>
       </div>;
     })}

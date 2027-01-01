@@ -1,5 +1,9 @@
 # Saints · MVP demonstrativo
 
+## Contraste da prévia local · 31 de dezembro de 2026
+
+A política CSP bloqueava o `style` inline do elemento `html`; por isso, `--white`, `--primary` e outras variáveis não chegavam aos controles. O estado ativo tinha texto escuro e fundo transparente. Os tokens foram movidos para `foundation.css` e testados contra `palette.json` (90 testes unitários passaram). `pnpm.cmd lint` e `pnpm.cmd build` passaram. Na prévia local compilada com login, o menu selecionado, o dia ativo e a ação Nova reserva aparecem com fundo branco e texto escuro. Foram inspecionadas também Orçamentos, Clientes e veículos, Saints IA e Configurações. A CSP permanece restritiva.
+
 ## Acesso direto ao estúdio · 31 de dezembro de 2026
 
 O cadastro provisiona automaticamente o espaço automotivo e abre `/app` no próprio estúdio. O fluxo foi validado no provedor local simulado e em PostgreSQL embarcado; [o relatório de acesso imediato](stages/AUTH_SELF_SERVE_REPORT.md) registra arquivos, comandos e limites. O fundador autorizou a aplicação das 30 migrations pendentes no Supabase hospedado. O histórico remoto agora corresponde às 36 migrations locais. A conta atual, já autenticada, abriu o painel **Hoje** e as demais abas automotivas após atualizar a prévia; operações de gravação reais não foram exercitadas.

@@ -3198,3 +3198,309 @@
   font-size: 12px;
   line-height: 1.2;
 }
+
+/* Interactive service picker inside phone mockup */
+.home-phone-services {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding-block: 4px;
+}
+
+.home-phone-services strong {
+  text-align: center;
+  font-size: 14px;
+  color: #f5f7fb;
+}
+
+.home-phone-service-list {
+  display: grid;
+  gap: 7px;
+}
+
+.home-phone-service-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #e6eaf2;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.home-phone-service-item small {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11px;
+  color: #a8afbd;
+}
+
+.home-phone-service-item.is-selected {
+  border-color: rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.home-phone-service-item.is-selected small {
+  color: #f5f7fb;
+}
+
+.home-phone-service-item:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Smooth vertical slide transition between approval and service/box picker */
+.home-phone-viewport {
+  position: relative;
+  width: 100%;
+  min-height: 256px;
+  overflow: hidden;
+}
+
+.home-phone-screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+}
+
+.home-phone-screen.is-active {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.home-phone-screen.is-exiting {
+  opacity: 0;
+  transform: translateY(105%);
+  pointer-events: none;
+}
+
+.home-phone-screen.is-entering {
+  opacity: 0;
+  transform: translateY(-105%);
+  pointer-events: none;
+}
+
+.home-phone-box-picker {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.home-phone-box-picker > span {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #a8afbd;
+  text-align: center;
+  font-family: var(--font-geist-mono), monospace;
+}
+
+.home-phone-box-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.home-phone-box-btn {
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: #dce1eb;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.home-phone-box-btn.is-selected {
+  border-color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.home-phone-box-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-phone-screen {
+    transition: none;
+  }
+}
+
+/* 3-step interactive phone flow */
+.home-phone-frame--interactive {
+  justify-items: stretch;
+}
+
+.home-phone-step-badge {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11px;
+  color: #dce1eb;
+}
+
+.home-phone-viewport--3steps {
+  min-height: 295px;
+}
+
+.home-phone-step-subtitle {
+  margin: -4px 0 2px;
+  text-align: center;
+  font-size: 12px;
+  color: #a8afbd;
+}
+
+.home-phone-box-list {
+  display: grid;
+  gap: 8px;
+}
+
+.home-phone-box-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: #f5f7fb;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.home-phone-box-choice small {
+  font-size: 11px;
+  color: #a8afbd;
+}
+
+.home-phone-box-choice.is-selected {
+  border-color: rgba(255, 255, 255, 0.68);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.home-phone-box-choice:focus-visible,
+.home-phone-action-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.home-phone-summary-card {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.home-phone-summary-card > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-phone-summary-card dt {
+  font-size: 12px;
+  color: #a8afbd;
+}
+
+.home-phone-summary-card dd {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #f5f7fb;
+  text-align: right;
+}
+
+.home-phone-summary-card > div.is-total {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.home-phone-summary-card > div.is-total dd {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 15px;
+  font-weight: 650;
+  color: #ffffff;
+}
+
+.home-phone-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.home-phone-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e6eaf2;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.home-phone-action-btn.is-primary {
+  background: #ffffff;
+  color: #08090c;
+  border-color: #ffffff;
+}
+
+/* Confirmed screen inside interactive phone */
+.home-phone-confirmed {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 12px 8px;
+}
+
+.home-phone-confirmed-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #08090c;
+  box-shadow: 0 0 28px rgba(255, 255, 255, 0.28);
+}
+
+.home-phone-confirmed strong {
+  font-size: 16px;
+  color: #ffffff;
+}
+
+.home-phone-confirmed p {
+  margin: 0;
+  font-size: 12px;
+  color: #a8afbd;
+}
